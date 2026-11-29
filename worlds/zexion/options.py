@@ -376,7 +376,7 @@ RANDOM_START = 0  # then each room n at n + 1: the menu's Starting Location valu
 def _make_start_room() -> type[Choice]:
     attrs: dict[str, Any] = {"option_random_start": RANDOM_START}
     attrs |= {f"option_{name}": i + 1 for i, name in enumerate(ROOM_NAMES)}
-    attrs["default"] = RANDOM_START  # the game's: its menu and its three presets
+    attrs["default"] = RANDOM_START  # the game's menu's (docs/re/randocells.md)
     attrs["display_name"] = "Starting Location"
     attrs["__module__"] = __name__  # so the class pickles: it is found as options.StartRoom
     attrs["__qualname__"] = "StartRoom"

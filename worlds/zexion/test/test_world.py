@@ -113,11 +113,20 @@ class TestDefaultStart(ZexionTestBase):
 
     def test_slot_data_names_the_start(self) -> None:
         slot = self.world.fill_slot_data()
-        start = self.world.start
-        self.assertEqual(
-            (slot["start_index"], slot["start_column"], slot["start_row"]),
-            (start["index"], start["column"], start["row"]),
-        )
+        index = slot["start_index"]
+        # The index names the drawn room in the menu's start table (its cell, by the game's
+        # table, not the world's room dicts), and the column and row are that room's.
+        self.assertEqual(data.START_TABLE[index][:2], self.world.start["cell"])
+        room = data.START_ROOMS[index]
+        self.assertEqual((slot["start_column"], slot["start_row"]), (room["column"], room["row"]))
+        # The room table against start records read from saves (docs/re/save-format.md, "The
+        # seed's start"): slot 28's Random Start drew Landing Pod, index 6, column 191, row 329,
+        # and slot 29's index 4, column 148, row 869, cell (10, 43).
+        self.assertEqual(ROOM_NAMES.index("landing_pod"), 6)
+        for i, cell, column, row in ((6, (13, 16), 191, 329), (4, (10, 43), 148, 869)):
+            known = data.START_ROOMS[i]
+            self.assertEqual((known["cell"], known["column"], known["row"]), (cell, column, row))
+            self.assertEqual(data.START_TABLE[i][:2], cell)
         self.assertIsNone(slot["second_start"])
         self.assertEqual(len(slot["locations"]), 154)
 
@@ -394,7 +403,7 @@ class TestStartRooms(unittest.TestCase):
     def test_random_is_random_start(self) -> None:
         self.assertEqual(StartRoom.from_any("random").value, StartRoom.option_random_start)
         self.assertEqual(len(ROOM_NAMES), len(data.START_ROOMS))
-        # The game's default: its menu, and each of its presets, starts on Random Start
+        # The game's default: its menu shows Random Start, and fresh saves hold it
         # (docs/re/randocells.md, "The randomizer menu's settings").
         self.assertEqual(StartRoom.default, StartRoom.option_random_start)
 
