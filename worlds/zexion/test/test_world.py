@@ -715,7 +715,7 @@ class TestTheStartIsOpened(ZexionTestBase):
         # Custom on Easy's base, starting with the Zenith Thrusters and the Gravity Harness: 48
         # locations from Landing Pod.
         starts = {"Zenith Thrusters": "start", "Gravity Harness": "start"}
-        self.options = {"mode": "custom", "custom_items": starts}
+        self.options = {"mode": "custom", "custom_items": starts, "start_room": "landing_pod"}
         self.assertEqual(self.fill_in_order(1), [])
 
 
