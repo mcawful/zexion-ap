@@ -370,15 +370,12 @@ ROOM_NAMES = (
     "fijedar_lab", "fijedar_entry", "deep_crysmoon", "rtalva", "phobyss_entry",
     "magma_chamber", "vulknor_entry", "waste_zone",
 )  # fmt: skip
-RANDOM_START = 0
-AUTOMATIC = len(ROOM_NAMES) + 1
-AUTOMATIC_ROOM = ROOM_NAMES.index("landing_pod")  # automatic's room, where it can be
+RANDOM_START = 0  # then each room n at n + 1: the menu's Starting Location values
 
 
 def _make_start_room() -> type[Choice]:
     attrs: dict[str, Any] = {"option_random_start": RANDOM_START}
     attrs |= {f"option_{name}": i + 1 for i, name in enumerate(ROOM_NAMES)}
-    attrs["option_automatic"] = AUTOMATIC
     attrs["default"] = RANDOM_START  # the game's: its menu and its three presets
     attrs["display_name"] = "Starting Location"
     attrs["__module__"] = __name__  # so the class pickles: it is found as options.StartRoom
@@ -392,13 +389,13 @@ def _make_start_room() -> type[Choice]:
         "the game's 34 rooms, by its name in the menu: a room from which your starting items\n"
         "reach no location, or every item does not reach the core (core goal) or the Landing\n"
         "Pod (OS Install Disks goal), is refused (where the starting weapon is drawn, as in\n"
-        "Standard, only if none suits it). automatic: landing_pod, or a random start where\n"
-        "that room is refused. In any game, alone or in a multiworld, the few items that open\n"
-        "your start are placed in your own world, in the area around your start: each where\n"
-        "you can already reach it. Items your non_local_items keep out of your world are not.\n"
-        "If every item that opens your start (alone, or with another) is, or you exclude or\n"
-        "plando every location your starting items reach, or so many that two items that open\n"
-        "it together no longer fit, the generator warns, naming which, and generation may fail."
+        "Standard, only if none suits it). In any game, alone or in a multiworld, the few\n"
+        "items that open your start are placed in your own world, in the area around your\n"
+        "start: each where you can already reach it. Items your non_local_items keep out of\n"
+        "your world are not. If every item that opens your start (alone, or with another)\n"
+        "is, or you exclude or plando every location your starting items reach, or so many\n"
+        "that two items that open it together no longer fit, the generator warns, naming\n"
+        "which, and generation may fail."
     )
 
     @classmethod

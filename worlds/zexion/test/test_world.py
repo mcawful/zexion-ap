@@ -41,7 +41,7 @@ from ..items import (
 )
 from ..locations import LOCATION_ID_BASE, location_name
 from ..logic import FIRST_SPECIAL
-from ..options import AUTOMATIC, AUTOMATIC_ROOM, ROOM_NAMES, Goal, StartRoom
+from ..options import ROOM_NAMES, Goal, StartRoom
 from ..world import (
     CORE_REGION,
     DISC_REPLACES,
@@ -328,7 +328,7 @@ class TestStartRooms(unittest.TestCase):
                 self.assertEqual(len(rooms), count)
                 one = [r for r in rooms if len(world.seed_reach.sphere0(r["cell"]).locations) == 1]
                 self.assertTrue(one)
-                self.assertIn(data.START_ROOMS[AUTOMATIC_ROOM], rooms, "Landing Pod")
+                self.assertIn(data.START_ROOMS[ROOM_NAMES.index("landing_pod")], rooms)
             if gun == "Progressive Force Blaster":  # the fresh save's draw, which data.MODES holds
                 sphere0 = data.MODES["standard"]["sphere0_indices"]
                 indices = [i for i, s in enumerate(sphere0) if s]
@@ -379,22 +379,6 @@ class TestStartRooms(unittest.TestCase):
                 ):
                     world.generate_early()
 
-    def test_automatic_is_landing_pod_or_else_a_random_start(self) -> None:
-        world = fake_world(start_room="automatic")
-        world.generate_early()
-        self.assertEqual(world.start["cell"], (13, 16))
-        landing = data.START_ROOMS[6]
-        real = ZexionWorld.passes
-
-        def not_landing(w: ZexionWorld, room: dict) -> bool:
-            return room is not landing and real(w, room)
-
-        with mock.patch.object(ZexionWorld, "passes", not_landing):
-            world = fake_world(start_room="automatic")
-            with self.assertLogs(level="WARNING"):
-                world.generate_early()
-        self.assertNotEqual(world.start, landing)
-
     def test_random_start_never_picks_a_flagged_room_below_the_score(self) -> None:
         for mode in ("easy", "standard", "ohko"):
             for seed in range(10):
@@ -413,7 +397,17 @@ class TestStartRooms(unittest.TestCase):
         # The game's default: its menu, and each of its presets, starts on Random Start
         # (docs/re/randocells.md, "The randomizer menu's settings").
         self.assertEqual(StartRoom.default, StartRoom.option_random_start)
-        self.assertEqual(StartRoom.from_any("automatic").value, AUTOMATIC)
+
+    def test_the_values_are_the_menus_starting_location(self) -> None:
+        # Random Start is 0 and room n of the start table n + 1, as the menu stores them
+        # (docs/re/randocells.md, "Starting Location and the second teleport target"); the
+        # menu's value and slot data's start_index follow from it. Nothing else.
+        expected = {"random_start": 0} | {name: i + 1 for i, name in enumerate(ROOM_NAMES)}
+        self.assertEqual(StartRoom.options, expected)
+        self.assertEqual(StartRoom.options["landing_pod"], 7)
+        self.assertEqual(StartRoom.options["waste_zone"], 34)
+        with self.assertRaises(KeyError):
+            StartRoom.from_any("automatic")
 
 
 class TestNames(unittest.TestCase):
