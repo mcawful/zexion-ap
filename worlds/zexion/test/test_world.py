@@ -94,8 +94,8 @@ def two_zexion_players(options: dict[str, Any]) -> MultiWorld:
 
 
 class TestDefaultStart(ZexionTestBase):
-    """The default options: Standard from its default room, the core goal, DeathLink off and
-    assists locked; a few locations reachable with the starting items alone."""
+    """The default options: Standard from a Random Start, the core goal, DeathLink off and
+    assists locked; a location reachable with the starting items alone."""
 
     def test_starting_items_reach_some_locations(self) -> None:
         reachable = [
@@ -103,11 +103,21 @@ class TestDefaultStart(ZexionTestBase):
             for loc in self.multiworld.get_locations(self.player)
             if loc.can_reach(self.multiworld.state)
         ]
-        self.assertGreaterEqual(len(reachable), 3)
+        self.assertGreaterEqual(len(reachable), 1)
+
+    def test_the_start_is_a_random_start(self) -> None:
+        # Standard's starting score is below 27, so Random Start leaves the flagged rooms out.
+        self.assertEqual(self.world.options.start_room.value, StartRoom.option_random_start)
+        self.assertFalse(data.START_TABLE[self.world.start["index"]][2])
+        self.assertTrue(self.world.passes(self.world.start))
 
     def test_slot_data_names_the_start(self) -> None:
         slot = self.world.fill_slot_data()
-        self.assertEqual((slot["start_column"], slot["start_row"]), (191, 329))
+        start = self.world.start
+        self.assertEqual(
+            (slot["start_index"], slot["start_column"], slot["start_row"]),
+            (start["index"], start["column"], start["row"]),
+        )
         self.assertIsNone(slot["second_start"])
         self.assertEqual(len(slot["locations"]), 154)
 
@@ -192,9 +202,12 @@ class TestDefaultStart(ZexionTestBase):
         self.assertEqual((len(menu["start"]), len(menu["pool"])), (27, 27))
         standard = data.MODES["standard"]["menu"]
         self.assertEqual((menu["start"], menu["pool"]), (standard["start"], standard["pool"]))
-        # Starting Location names the start room, Landing Pod (value 7); nothing else changes.
+        # Starting Location names the start room (value index + 1); nothing else changes.
         location = [t - 10 for t in range(22, 28)]
-        self.assertEqual([menu["settings"][i] for i in location], [1, 1, 1, 0, 0, 0])
+        value = self.world.start["index"] + 1
+        self.assertEqual(
+            [menu["settings"][i] for i in location], [value >> b & 1 for b in range(6)]
+        )
         others = [i for i in range(64) if i not in location]
         self.assertEqual(
             [menu["settings"][i] for i in others], [standard["settings"][i] for i in others]
@@ -367,7 +380,7 @@ class TestStartRooms(unittest.TestCase):
                     world.generate_early()
 
     def test_automatic_is_landing_pod_or_else_a_random_start(self) -> None:
-        world = fake_world()
+        world = fake_world(start_room="automatic")
         world.generate_early()
         self.assertEqual(world.start["cell"], (13, 16))
         landing = data.START_ROOMS[6]
@@ -377,7 +390,7 @@ class TestStartRooms(unittest.TestCase):
             return room is not landing and real(w, room)
 
         with mock.patch.object(ZexionWorld, "passes", not_landing):
-            world = fake_world()
+            world = fake_world(start_room="automatic")
             with self.assertLogs(level="WARNING"):
                 world.generate_early()
         self.assertNotEqual(world.start, landing)
@@ -397,7 +410,10 @@ class TestStartRooms(unittest.TestCase):
     def test_random_is_random_start(self) -> None:
         self.assertEqual(StartRoom.from_any("random").value, StartRoom.option_random_start)
         self.assertEqual(len(ROOM_NAMES), len(data.START_ROOMS))
-        self.assertEqual(StartRoom.default, AUTOMATIC)
+        # The game's default: its menu, and each of its presets, starts on Random Start
+        # (docs/re/randocells.md, "The randomizer menu's settings").
+        self.assertEqual(StartRoom.default, StartRoom.option_random_start)
+        self.assertEqual(StartRoom.from_any("automatic").value, AUTOMATIC)
 
 
 class TestNames(unittest.TestCase):
@@ -424,7 +440,7 @@ class TestOHKO(ZexionTestBase):
     def test_the_two_starts_reach_enough_with_the_starting_items(self) -> None:
         start, second, seed = self.world.start, self.world.second, self.world.seed_reach
         both = seed.sphere0(start["cell"]).locations | seed.sphere0(second["cell"]).locations
-        self.assertGreaterEqual(len(both), 3)
+        self.assertGreaterEqual(len(both), 1)  # the game's rule (ZexionWorld.passes)
 
     def test_slot_data_names_the_second_target(self) -> None:
         slot = self.world.fill_slot_data()
@@ -603,7 +619,7 @@ class TestTheStartIsOpened(ZexionTestBase):
     def test_not_in_excluded_locations(self) -> None:
         # Easy from Landing Pod: its starting items reach 3 locations; with 2 excluded, which
         # take no progression, the start is opened through the third.
-        self.options = {"mode": "easy"}
+        self.options = {"mode": "easy", "start_room": "landing_pod"}
         self.world_setup(1)
         excluded = {"Kresezoa 25,25", "Machinus 27,24"}
         exclusion_rules(self.multiworld, self.player, excluded)
@@ -625,7 +641,7 @@ class TestTheStartIsOpened(ZexionTestBase):
         # not excluded are reached, since excluded locations take no progression. On seed 5
         # (Easy, Landing Pod) the opened start reaches exactly 20, so counting the excluded ones
         # would stop it at 12 that are not. No traps: they change the seed's draws.
-        self.options = {"mode": "easy", "trap_percentage": 0}
+        self.options = {"mode": "easy", "start_room": "landing_pod", "trap_percentage": 0}
         self.world_setup(5)
         order = fill_recording(self.multiworld)
         self.assertEqual(len(self.reached_with(order)), START_REACH)
@@ -639,7 +655,7 @@ class TestTheStartIsOpened(ZexionTestBase):
 
     def test_a_start_left_with_nothing_to_take_warns(self) -> None:
         # Every location Landing Pod's starting items reach (Easy: 3) excluded.
-        self.options = {"mode": "easy"}
+        self.options = {"mode": "easy", "start_room": "landing_pod"}
         self.world_setup(1)
         excluded = {"Kresezoa 25,25", "Machinus 27,24", "Machinus 24,29"}
         exclusion_rules(self.multiworld, self.player, excluded)
@@ -1122,7 +1138,7 @@ def assert_disks_took_in_order(test: ZexionTestBase, placed: int) -> None:
 
 class TestDiscHuntStandard(ZexionTestBase):
     # No traps: they take the Scrap the disks leave, any of its kinds (test_traps.py).
-    options = {**disks(), "trap_percentage": 0}
+    options = {**disks(), "start_room": "landing_pod", "trap_percentage": 0}  # home at once
 
     def test_the_keys_are_gone_and_the_discs_are_in(self) -> None:
         pool = pool_names(self)
