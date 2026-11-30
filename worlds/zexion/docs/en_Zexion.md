@@ -121,9 +121,9 @@ as in the game (OHKO takes Safety `light` or `off`).
 ## Where does the game start?
 
 In one of the game's 34 start rooms, chosen with the Starting Location option (`start_room`), by
-its name in the game's menu, as in `landing_pod`. The default, `automatic`, is Landing Pod, or
-where your settings rule Landing Pod out, a random start (as `random_start` below; the
-generator's log warns that it did so). Any room works from which your starting items reach at
+its name in the game's menu, as in `landing_pod`. The default is `random_start`, as in the
+game's menu: a room picked as the game's Random Start does (below).
+Any room works from which your starting items reach at
 least one location (and from which you can reach Zexion's core with the core goal, or the
 Landing Pod with the OS Install Disks goal); another stops generation with an error (where the
 starting weapon is drawn, as in Standard, only if no weapon suits it). With

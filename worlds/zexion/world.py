@@ -61,8 +61,6 @@ from .locations import (
 )
 from .options import (
     AMOUNTS,
-    AUTOMATIC,
-    AUTOMATIC_ROOM,
     CUSTOM_ONLY,
     RANDOM_START,
     ROOM_NAMES,
@@ -401,9 +399,9 @@ class ZexionWorld(World):
 
     @property
     def named_room(self) -> dict | None:
-        """The start room start_room names, or None for random_start and automatic."""
+        """The start room start_room names, or None for random_start."""
         choice = self.options.start_room.value
-        return None if choice in (RANDOM_START, AUTOMATIC) else data.START_ROOMS[choice - 1]
+        return None if choice == RANDOM_START else data.START_ROOMS[choice - 1]
 
     def start_problems(self) -> list[str]:
         """Why the client could not give the drawn starting items with the start options' (one
@@ -658,17 +656,7 @@ class ZexionWorld(World):
         teleport target (docs/re/locations.md, "Which start rooms the world offers"). A named
         room suits the draw (``draw_items``)."""
         who = self.who
-        choice = self.options.start_room.value
         start = self.named_room
-        if choice == AUTOMATIC:
-            room = data.START_ROOMS[AUTOMATIC_ROOM]
-            if self.passes(room):
-                start = room
-            else:
-                logging.warning(
-                    f"{who}: start room {StartRoom.name_lookup[AUTOMATIC_ROOM + 1]} does not "
-                    f"suit {self.mode_name} mode's settings; starting in a random room instead"
-                )
         if start is None:
             # The seed's own starting items, as the game's score counts them: not start_inventory.
             score = custom.score(self.start_inventory)

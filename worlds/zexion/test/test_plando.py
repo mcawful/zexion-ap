@@ -20,7 +20,7 @@ from ..locations import location_name, location_name_groups
 from ..world import FOREIGN, FOREIGN_PROGRESSION, ZexionWorld
 from .bases import block, generate, index_of
 
-# The three locations Landing Pod's starting items reach in Easy (the default start room's).
+# The three locations Landing Pod's starting items reach in Easy.
 POD = ["Kresezoa 25,25", "Machinus 27,24", "Machinus 24,29"]
 
 
@@ -41,7 +41,8 @@ class TestPlandoPlaces(PlandoTestCase):
     def test_an_own_item_in_an_own_location(self) -> None:
         # The Gravity Harness at Kresezoa 25,25, by name: there, and written there as itself.
         # Kresezoa 25,25 is in the start the world opens: the opener counts there.
-        options = {"mode": "easy", "plando_items": [block({"Gravity Harness": 1}, POD[:1])]}
+        harness = block({"Gravity Harness": 1}, POD[:1])
+        options = {"mode": "easy", "start_room": "landing_pod", "plando_items": [harness]}
         multiworld = generate([options])
         world = multiworld.worlds[1]
         location = world.get_location(POD[0])
@@ -135,7 +136,11 @@ class TestPlandoAndTheStart(PlandoTestCase):
 
     def test_a_start_filled_by_plando_warns(self) -> None:
         # Scrap Metal in all three of Landing Pod's start locations.
-        options = {"mode": "easy", "plando_items": [block({"Scrap Metal": 3}, POD)]}
+        options = {
+            "mode": "easy",
+            "start_room": "landing_pod",
+            "plando_items": [block({"Scrap Metal": 3}, POD)],
+        }
         multiworld = generate([options])
         with self.assertLogs(level="WARNING") as logs, contextlib.suppress(FillError):
             distribute_items_restrictive(multiworld)

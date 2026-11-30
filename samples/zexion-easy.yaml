@@ -84,21 +84,22 @@ Zexion:
     custom: 0
 
   start_room:
-    # Any mode. random_start: Start in a random location: the game's own rule, a room from
-    # which your starting items reach locations, and no room the game flags unless you
-    # start with 27 or more of Energy Tanks, missiles, Mega Bombs and items together
-    # ('random' is random_start too). Or one of the game's 34 rooms, by its name in the
-    # menu: a room from which your starting items reach no location, or every item does
-    # not reach Zexion's core (core goal) or the Landing Pod (OS Install Disks goal), is
-    # refused (where the starting weapon is drawn, as in Standard, only if none suits it).
-    # automatic (the default): landing_pod, or a random start where that room is
-    # refused. In any game, alone or in a multiworld, the few items that open your start are
-    # placed in your own world, in the area around your start: each where you can already
-    # reach it. Items your non_local_items keep out of your world are not. If every item
-    # that opens your start (alone, or with another) is, or you exclude or plando every
-    # location your starting items reach, or so many that two items that open it together
-    # no longer fit, the generator warns, naming which, and generation may fail.
-    random_start: 0
+    # Any mode. random_start (the default, as in the game's menu): Start in a random
+    # location: the game's own rule, a room from which your starting items reach locations
+    # and every item reaches Zexion's core (core goal) or the Landing Pod (OS Install Disks
+    # goal), and no room the game flags unless you start with 27 or more of Energy Tanks,
+    # missiles, Mega Bombs and items together ('random' is random_start too). Or one of
+    # the game's 34 rooms, by its name in the menu: a room from which your starting items
+    # reach no location, or every item does not reach the core (core goal) or the Landing
+    # Pod (OS Install Disks goal), is refused (where the starting weapon is drawn, as in
+    # Standard, only if none suits it). In any game, alone or in a multiworld, the few
+    # items that open your start are placed in your own world, in the area around your
+    # start: each where you can already reach it. Items your non_local_items keep out of
+    # your world are not. If every item that opens your start (alone, or with another)
+    # is, or you exclude or plando every location your starting items reach, or so many
+    # that two items that open it together no longer fit, the generator warns, naming
+    # which, and generation may fail.
+    random_start: 50
     exodia: 0
     upper_tower: 0
     below_junkyard: 0
@@ -133,7 +134,6 @@ Zexion:
     magma_chamber: 0
     vulknor_entry: 0
     waste_zone: 0
-    automatic: 50
 
   safety:
     # Any mode; 'preset': the mode's. OHKO takes Light or Off only.

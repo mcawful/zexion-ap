@@ -370,34 +370,32 @@ ROOM_NAMES = (
     "fijedar_lab", "fijedar_entry", "deep_crysmoon", "rtalva", "phobyss_entry",
     "magma_chamber", "vulknor_entry", "waste_zone",
 )  # fmt: skip
-RANDOM_START = 0
-AUTOMATIC = len(ROOM_NAMES) + 1
-AUTOMATIC_ROOM = ROOM_NAMES.index("landing_pod")  # automatic's room, where it can be
+RANDOM_START = 0  # then each room n at n + 1: the menu's Starting Location values
 
 
 def _make_start_room() -> type[Choice]:
     attrs: dict[str, Any] = {"option_random_start": RANDOM_START}
     attrs |= {f"option_{name}": i + 1 for i, name in enumerate(ROOM_NAMES)}
-    attrs["option_automatic"] = AUTOMATIC
-    attrs["default"] = AUTOMATIC
+    attrs["default"] = RANDOM_START  # the game's menu's (docs/re/randocells.md)
     attrs["display_name"] = "Starting Location"
     attrs["__module__"] = __name__  # so the class pickles: it is found as options.StartRoom
     attrs["__qualname__"] = "StartRoom"
     attrs["__doc__"] = (  # one line each, as a docstring is (the YAML templates' comments)
-        "Any mode. random_start: Start in a random location: the game's own rule, a room from\n"
-        "which your starting items reach locations, and no room the game flags unless you\n"
-        "start with 27 or more of Energy Tanks, missiles, Mega Bombs and items together\n"
-        "('random' is random_start too). Or one of the game's 34 rooms, by its name in the\n"
-        "menu: a room from which your starting items reach no location, or every item does\n"
-        "not reach Zexion's core (core goal) or the Landing Pod (OS Install Disks goal), is\n"
-        "refused (where the starting weapon is drawn, as in Standard, only if none suits it).\n"
-        "automatic (the default): landing_pod, or a random start where that room is\n"
-        "refused. In any game, alone or in a multiworld, the few items that open your start are\n"
-        "placed in your own world, in the area around your start: each where you can already\n"
-        "reach it. Items your non_local_items keep out of your world are not. If every item\n"
-        "that opens your start (alone, or with another) is, or you exclude or plando every\n"
-        "location your starting items reach, or so many that two items that open it together\n"
-        "no longer fit, the generator warns, naming which, and generation may fail."
+        "Any mode. random_start (the default, as in the game's menu): Start in a random\n"
+        "location: the game's own rule, a room from which your starting items reach locations\n"
+        "and every item reaches Zexion's core (core goal) or the Landing Pod (OS Install Disks\n"
+        "goal), and no room the game flags unless you start with 27 or more of Energy Tanks,\n"
+        "missiles, Mega Bombs and items together ('random' is random_start too). Or one of\n"
+        "the game's 34 rooms, by its name in the menu: a room from which your starting items\n"
+        "reach no location, or every item does not reach the core (core goal) or the Landing\n"
+        "Pod (OS Install Disks goal), is refused (where the starting weapon is drawn, as in\n"
+        "Standard, only if none suits it). In any game, alone or in a multiworld, the few\n"
+        "items that open your start are placed in your own world, in the area around your\n"
+        "start: each where you can already reach it. Items your non_local_items keep out of\n"
+        "your world are not. If every item that opens your start (alone, or with another)\n"
+        "is, or you exclude or plando every location your starting items reach, or so many\n"
+        "that two items that open it together no longer fit, the generator warns, naming\n"
+        "which, and generation may fail."
     )
 
     @classmethod
