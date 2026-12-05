@@ -7,7 +7,10 @@ every one must match exactly once in .text and all must lead to the same address
 another refers to the start, so a layout change makes them disagree. Recorded with evidence
 in docs/re/memory.md. ``rvas`` is what each target resolved to on each build it was checked
 on, by the build's name in ``KNOWN_BUILDS`` (tools/check_patterns.py compares them), for
-checking only: code never uses it as an address.
+checking only: code never uses it as an address. The Windows helper scans the game with the same
+patterns to find its own addresses: tools/gen_native_patterns.py writes them into
+native/src/findaddr_patterns.h, which tests/test_gen_native_patterns.py checks is current, so run
+it after any change here.
 """
 
 from __future__ import annotations
@@ -30,6 +33,24 @@ KNOWN_BUILDS = (
         "6d8a94bd4d641ee2125b4f966b099e2d58530ddfb20531d1d619fc54edde469b",
         0x6A3F82DE,
         0x1204000,
+    ),
+)
+
+
+@dataclass(frozen=True)
+class LinuxBuild:
+    name: str  # the Windows build it is the Linux counterpart of
+    sha256: str  # of the Linux binary, Zexion, on disk
+    build_id: str  # its GNU build id, hex: what the Linux helper identifies it by
+
+
+# Linux binaries docs/re/linux.md maps (docs/re/builds.md, "B1 on Linux"). Their addresses come
+# from the binary's own symbol table, never from here (CLAUDE.md, "Rules").
+KNOWN_LINUX_BUILDS = (
+    LinuxBuild(
+        "B1",
+        "cd64cd9ec469b4f1c006ba381b5b1223fd9b47b51b8c8308adc5520d112670e7",
+        "4c4416eed9e8a1fa1b373ae3b1badec33510fc90",
     ),
 )
 

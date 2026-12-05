@@ -14,16 +14,20 @@ from pathlib import Path
 
 import pytest
 
+import build_apworld as bap
 import release_notes as rn
 from build_apworld import client_version
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 
-# sha256 of each release's message as published on GitHub (the release's "body"), 2026-11-09.
+# sha256 of each release's message as published on GitHub (the release's "body"), 2026-11-09,
+# for the messages the notes and the install guide here still rebuild. A message carries the
+# install guide (.github/release-footer.md) as it was then, so a change to the guide retires the
+# pins of messages made with it: 1.1.0's ("2e46f2cc…", from v1.0.0) went with the guide's Linux
+# steps; 1.0.0's has no install guide.
 PUBLISHED = {
     ("1.0.0", None): "01672568b4672d4f5fda6eae420f1317d600a86d1ce88b492e0805d077620a55",
-    ("1.1.0", "v1.0.0"): "2e46f2cc8fab48f71331b0a3f662050574359b7784565b511ad6a82becba0677",
 }
 
 NOTES = """\
@@ -80,6 +84,10 @@ def test_a_release_without_update_steps_gets_the_guides_alone(tmp_path: Path) ->
     assert "blob/v1.2.0/worlds/zexion/docs/setup_en.md" in message
     assert "- Then connect the client once with Zexion running.\n\nSomething wrong?" in message
     assert "{{" not in message
+    # It sends each player to the release's archive for their system, by the name the builder
+    # gives it for this version.
+    for platform in bap.PLATFORMS:
+        assert f"`{bap.archive_name(platform, '1.2.0')}`" in message
     assert message.endswith(
         "**Full list of changes:** [v1.1.0...v1.2.0]"
         "(https://github.com/mcawful/zexion-ap/compare/v1.1.0...v1.2.0)\n"

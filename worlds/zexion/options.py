@@ -370,34 +370,32 @@ ROOM_NAMES = (
     "fijedar_lab", "fijedar_entry", "deep_crysmoon", "rtalva", "phobyss_entry",
     "magma_chamber", "vulknor_entry", "waste_zone",
 )  # fmt: skip
-RANDOM_START = 0
-AUTOMATIC = len(ROOM_NAMES) + 1
-AUTOMATIC_ROOM = ROOM_NAMES.index("landing_pod")  # automatic's room, where it can be
+RANDOM_START = 0  # then each room n at n + 1: the menu's Starting Location values
 
 
 def _make_start_room() -> type[Choice]:
     attrs: dict[str, Any] = {"option_random_start": RANDOM_START}
     attrs |= {f"option_{name}": i + 1 for i, name in enumerate(ROOM_NAMES)}
-    attrs["option_automatic"] = AUTOMATIC
-    attrs["default"] = AUTOMATIC
+    attrs["default"] = RANDOM_START  # the game's menu's (docs/re/randocells.md)
     attrs["display_name"] = "Starting Location"
     attrs["__module__"] = __name__  # so the class pickles: it is found as options.StartRoom
     attrs["__qualname__"] = "StartRoom"
     attrs["__doc__"] = (  # one line each, as a docstring is (the YAML templates' comments)
-        "Any mode. random_start: Start in a random location: the game's own rule, a room from\n"
-        "which your starting items reach locations, and no room the game flags unless you\n"
-        "start with 27 or more of Energy Tanks, missiles, Mega Bombs and items together\n"
-        "('random' is random_start too). Or one of the game's 34 rooms, by its name in the\n"
-        "menu: a room from which your starting items reach no location, or every item does\n"
-        "not reach Zexion's core (core goal) or the Landing Pod (OS Install Disks goal), is\n"
-        "refused (where the starting weapon is drawn, as in Standard, only if none suits it).\n"
-        "automatic (the default): landing_pod, or a random start where that room is\n"
-        "refused. In any game, alone or in a multiworld, the few items that open your start are\n"
-        "placed in your own world, in the area around your start: each where you can already\n"
-        "reach it. Items your non_local_items keep out of your world are not. If every item\n"
-        "that opens your start (alone, or with another) is, or you exclude or plando every\n"
-        "location your starting items reach, or so many that two items that open it together\n"
-        "no longer fit, the generator warns, naming which, and generation may fail."
+        "Any mode. random_start (the default, as in the game's menu): Start in a random\n"
+        "location: the game's own rule, a room from which your starting items reach locations\n"
+        "and every item reaches Zexion's core (core goal) or the Landing Pod (OS Install Disks\n"
+        "goal), and no room the game flags unless you start with 27 or more of Energy Tanks,\n"
+        "missiles, Mega Bombs and items together ('random' is random_start too). Or one of\n"
+        "the game's 34 rooms, by its name in the menu: a room from which your starting items\n"
+        "reach no location, or every item does not reach the core (core goal) or the Landing\n"
+        "Pod (OS Install Disks goal), is refused (where the starting weapon is drawn, as in\n"
+        "Standard, only if none suits it). In any game, alone or in a multiworld, the few\n"
+        "items that open your start are placed in your own world, in the area around your\n"
+        "start: each where you can already reach it. Items your non_local_items keep out of\n"
+        "your world are not. If every item that opens your start (alone, or with another)\n"
+        "is, or you exclude or plando every location your starting items reach, or so many\n"
+        "that two items that open it together no longer fit, the generator warns, naming\n"
+        "which, and generation may fail."
     )
 
     @classmethod
@@ -460,14 +458,27 @@ class OSInstallDisks(Range):
     Standard 27 filler items, on average about 17 Scrap (traps take some of it: Trap Percentage),
     5 Area Maps and 5 Energy Shields, and OHKO 32, 4 of them for the locations it leaves out. In
     Easy, Standard and OHKO the 30 disks always fit; in Custom your pool sets the numbers.
-    Excluded locations can hold only filler: Scrap, traps and Area Maps (Intel Chips with Area Map
-    Hints on). A seed has about 26 of them, counting the keys' places (as few as 17), and the
-    disks take some, so many excluded locations can stop one seed and not another: generation
-    then stops with an error saying so, unless the other players' filler makes up the difference.
-    Where there is not enough filler for the disks, ten Missile Containers or Mega Bombs become a
-    box and nine Scrap Metal, as the game makes filler when it runs short. The disks placed and
-    any in start_inventory can be 99 at most, the most the pause screen and the file select
-    show."""
+    Excluded locations can hold only filler: Scrap, traps, Area Maps (Intel Chips with Area Map
+    Hints on) and Energy Shields. An Easy or Standard seed has 31 of them (32 in OHKO; in Custom
+    your pool sets it), counting the keys' places, and each disk takes one, so many excluded
+    locations can stop a seed with many disks:
+    generation then stops with an error saying so, unless the other players' filler makes up the
+    difference. Where there is not enough filler for the disks, ten Missile Containers or Mega
+    Bombs become a box and nine Scrap Metal, as the game makes filler when it runs short. The
+    disks placed and any in start_inventory can be 99 at most, the most the pause screen and the
+    file select show.
+
+    A limit with other players: once progression is placed, Archipelago lets only filler, traps
+    and the items of players on accessibility minimal go in the locations of a player on minimal
+    that are still empty and that it finds unreachable (none in most seeds, up to about 35 in
+    the others, in the runs below). With this goal and accessibility full, in a multiworld with
+    such a player, the disks take the filler those locations need, and generation can stop with
+    "No more spots to place 1 items", naming a Navcore (your only item classified useful), or
+    with "Unable to fill all locations" or "Not enough locations for progression items". With
+    two Zexion players, one on full and one on minimal, both at 16 disks 1 seed in 100 stopped,
+    and both at 30, 28 in 100 (5 in 100 with the other player on the core goal). Fewer disks
+    make it rarer. It did not happen in 100 seeds with the other player on accessibility items,
+    or with you on the core goal."""
 
     display_name = "OS Install Disks"
     range_start = 1
@@ -576,3 +587,7 @@ _OPTIONS = ZexionOptions.type_hints.items()
 AMOUNTS = tuple(n for n, t in _OPTIONS if issubclass(t, Amount) and t is not StartKeys)
 # The settings of Edit Options, by option name: Custom only, unlike start_room and safety.
 SETTINGS = tuple(n for n, t in _OPTIONS if t is not Safety and hasattr(t, "bits"))
+# What a preset mode refuses to have changed (world.py, read_menu): Custom mode's own options but
+# custom_base, which only Custom reads and a preset ignores. The website and the YAML templates
+# group these and custom_base after the options of every mode (web_world.py).
+CUSTOM_ONLY = (*AMOUNTS, *SETTINGS, "custom_items")

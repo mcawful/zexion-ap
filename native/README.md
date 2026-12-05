@@ -1,14 +1,17 @@
 # The native helper
 
-`zexion_ap.dll`, **the helper**, runs inside Zexion and does what the client cannot from
+`zexion_ap.dll`, **the helper**, runs inside Zexion (its Windows build; the Linux build's helper
+runs every part of it but unloading: "The Linux helper", below) and does what the client cannot from
 outside: work on the game's own thread, between frames. It gets in two ways: **the proxy**
 `version.dll` in the game's folder loads it as the game starts, or the client loads it on
 attaching (`client/native.py`; `tools/helper.py` too, for tests). The client talks to it over a
-named pipe. With no client it changes the title screen, the look of AP saves (the file select's
-disk count too) and, in every save, how the game's text window cuts tall text ("Popups"); it sets
-this world's own traps off at their pickup ("Traps") and shows an own OS Install Disk's count
-popup at its pickup ("The OS Install Disks goal"); and it keeps Feats and Steam achievements out
-of AP saves.
+named pipe. It finds the game's addresses itself ("Finding its own addresses"), so with no client,
+from the first start on a PC no client has ever run on (stand-in tests; not yet run in the game from
+a first start), it is meant to change the title screen, the look of AP saves (the file select's
+disk count too) and, in every save, how the game's text window cuts tall text ("Popups"); to set
+this world's own traps off at their pickup ("Traps") and show an own OS Install Disk's count popup
+at its pickup ("The OS Install Disks goal"); and to keep Feats and Steam achievements out of AP
+saves.
 
 An **AP save** is a randomizer save whose item table and start match a seed a client has
 played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game_layout.h`,
@@ -89,6 +92,95 @@ The helper reads the game's PE header and hooks nothing unless the build is one 
 (`src/build.cpp`, kept in step with `KNOWN_BUILDS` in `client/patterns.py`;
 `tests/test_cross_checks.py` checks them).
 
+### Finding its own addresses
+
+`src/findaddr.cpp`; the patterns are `client/patterns.py`'s, written into `src/findaddr_patterns.h`
+by `tools/gen_native_patterns.py` (never typed by hand; `tests/test_gen_native_patterns.py` fails
+while the header is out of date: run the tool after any change to `client/patterns.py`, and for a
+new build, `docs/re/new-build.md`). So the helper needs no client, and no file a client left, to
+know where the game's state and functions are.
+
+- **When:** on the helper's own thread, right after it hooks the game and before it reads the
+  offline files and serves the pipe, so before any frame call takes its result and before a
+  client can ask. Never in `DllMain`: that only starts the thread, which runs after the loader
+  lock is released. Only in a build the helper knows (`identify_build`): in another it scans
+  nothing and hooks nothing.
+- **How:** the client's rules (`client/game.py`, `locate_all`), on a copy of the image's `.text`
+  read fault-safe: each pattern of a target must match exactly once (overlapping matches count),
+  every pattern must lead to the same address (`kAt`: the match plus the addend; `kRip`: the end
+  of the referring instruction plus its 32-bit field plus the addend), and a target one pattern
+  of which fails is not found. All of `client/patterns.py`'s targets the helper takes
+  (`CONFIG_KEYS`: all but `cell_state` and `pickup_counter`, which only the client reads) are
+  found this way: every one is a pattern's match, a followed `rip` field or a function start with
+  an addend, none needs more.
+- **What then:** with no client yet, the first frame call after the files are read configures
+  the helper from the scan, inactive as the cache did (only what runs with no client uses it).
+  `Game::configure` gives the same checks to these addresses as to a client's (`check_key`): each
+  lies in the image with 16 bytes after it, in the kind of section its key needs (a function in
+  code, data in writable data, an import slot outside code), with the room `kConfigKeys` gives
+  it. They compare no bytes: the cache's comparison with the bytes a client read
+  (`check_offline_cache`) is not applied to the scan, which has no such record, its patterns
+  having matched the code itself. A scan that missed a required key,
+  or whose addresses fail those checks, configures nothing: the helper then tries the offline
+  cache ("AP saves without the client", "The pipe"), and then waits for a client. Missing only
+  an optional key (`text_cut_code`, the AILMENTS keys) it configures without it, as the cache
+  did.
+- **A client's `config` still takes over,** with its own addresses, as before. If they differ
+  from the scan's for any key (or the scan lacks one the client sent, or the reverse), the reply
+  is `ok differs KEY,KEY…` instead of `ok`: the helper took them all the same, and the client
+  logs a warning naming the keys. Both find them by the same patterns, so a difference is a bug
+  in one of the two scans (the client keeps its own: it reads and writes the game itself, and runs
+  with no helper). When the scan did not run (the hook-test build, a build the helper does not
+  know), the reply is always `ok`.
+- **Why it did not work, in `hello`:** `scan=` is `-` before it ran; `ok`; `ok_without_NAME,NAME`
+  (only optional keys not found: configured without them); `refused_<why>` (it did not configure:
+  `refused_NAME:_pattern_2_matched_0_times`, `refused_NAME:_patterns_disagree_(...)`, or the
+  check of an address `configure` made); `failed_NAME:_<why>` (a target was not found, and
+  nothing has tried to configure from the scan yet, or a client's `config` came first); or why
+  it did not run (`not_a_build_the_helper_knows`). `addresses=` is `-` while not configured,
+  then where the configuration came from: `scan`, `cache` or `client`. The client logs a
+  warning when it attaches to a helper whose scan did not find everything (`ok_without_…`
+  too), saying by `addresses=` whether the mod then uses a cache or only the client's addresses
+  (`client/native.py`, `scan_warning`).
+- **An exception in the scan** (an allocation of the copy of `.text` failing, say) is caught: `scan`
+  then reads `scan_failed`, and the helper goes on to read the files and serve the pipe, as it
+  would after a scan that found nothing (stand-in tests do not reach it: nothing makes the
+  scan throw there). The reads of the files are guarded the same way.
+- **The Linux helper does not scan:** it already finds each address by name in the game's symbol
+  table at start, after the binary's GNU build id matched a known build (`configure_self`,
+  `read_own_symbols` in `linux/src/helper.cpp`; "The Linux helper"), and refuses a client's
+  `config` that gives any key another address (`parse_config`), so a mismatch there is an
+  error, not a warning. Like the Windows helper's, its configuring needs no seed file and no
+  client: a first start on a machine no client has run on (no data folder, no seed file, no synced
+  copy in the save folder: a fresh Steam Deck) configures from the first frames, once the game's
+  player pointer reads the player state, so the title lines show with no client having connected
+  (stand-in tests only; the Steam Deck run of 2026-11-20 loaded the mod, but whether the title
+  lines showed with no client was not reported; on a Steam Deck on 2026-12-05, 2.0.0's test build
+  logged `configured from the game's symbols, no client` and showed the title lines with no
+  client, but whether that was a first start, or a seed file had been taken, was not reported:
+  "The Linux helper"). It used to wait for a seed
+  file to have been read; that rule dated from before the Windows scan, when a config came only
+  from files a client had written.
+- **Cost, and the pipe's start:** the pipe comes up after the scan, so a helper loaded late (the
+  client's injection, `/reload_mod`) answers about that much later. On a copy of B1's exe
+  (2026-11-20, the development PC, `tests/findaddr_tests.cpp`, 248 patterns): `find_all` 205 ms and
+  `find_in_image` on the exe mapped as an image 197 ms in a Release build, 382 ms and 407 ms in a
+  Debug build, whose checked containers slow `count_matches`. The client's wait for the pipe is
+  `CONNECT_SECONDS` (`client/native.py`), 5 s since this change (3 s before the helper scanned at
+  start): about 24 times the Release scan, 13 the Debug one. Not measured: the scan in the game under load.
+
+Evidence, on build B1 only: the helper's scanner, run in `tests/findaddr_tests.cpp` on a copy of
+the exe's `.text`, and through `find_in_image` on that copy mapped as an image (`SEC_IMAGE`: the
+known-build check, the section walk over the in-memory headers and the fault-safe copy), finds all
+95 addresses, at the RVAs the client's `locate_all` finds
+(`tests/test_native_scan.py`, with `ZEXION_EXE` naming the copy: skipped where there is none, so
+never in CI), and the rules' cases run on synthetic code in CI: exactly once, none, overlapping
+matches, wildcards, both kinds, the addend, disagreeing patterns, the ends of the code, texts the
+helper cannot read, an unknown build. **Not run in the game**: the helper configuring itself from
+its scan on a PC with no client's files, and the title lines, the text window's repair, the
+Feats guard and the map markers running from it, are stand-in tests only (the hook-test build
+checks `hello`'s fields).
+
 ### The frame call
 
 The game calls `SDL_GL_SwapWindow` only through its import-table slot, once per frame, on its
@@ -113,13 +205,13 @@ second waits; the client reports the pipe busy).
   splits the popups of a big release into `apply` batches under it, the writes in the first
   (`Session.give_through_helper`; stand-in tests only, not run in game).
 
-The requests (`src/requests.cpp` parses them; "frame" ones run on the game's thread, below):
+The requests (`src/requests.cpp` parses them; `src/game_requests.cpp` is their table, the Linux helper's too; "frame" ones run on the game's thread, below):
 
 | Request | Reply | Part |
 |---|---|---|
-| `hello` | `zexion-ap <version> build=<B1\|unknown> hooked= configured= feats=<off\|on\|on:why> folder= offline=<-\|N[:FILE]> active= title=<0\|1\|why> lang=<-\|NAME\|?> reads=<R/S>` (flags 0 or 1), then ` read_error=<why>` after a failed read | below |
+| `hello` | `zexion-ap <version> build=<B1\|unknown> hooked= configured= feats=<off\|on\|on:why> folder= offline=<-\|N[:FILE]> active= title=<0\|1\|why> lang=<-\|NAME\|?> reads=<R/S> scan=<-\|ok\|why> addresses=<-\|scan\|cache\|client>` (flags 0 or 1), then ` read_error=<why>` after a failed read | below |
 | `ping` | `pong frames=<calls since load>` | |
-| `config name=rva …` (frame) | `ok`, or `error <why>` | below |
+| `config name=rva …` (frame) | `ok`, `ok differs KEY,KEY…` (taken; the helper's own scan found other addresses for those keys), or `error <why>` | below; "Finding its own addresses" |
 | `offline_put config` or `offline_put seed NAME`, a newline, the file | `stored`, `unchanged`, `error <why>` | AP saves without the client |
 | `apply` and lines `cas ITEM EXPECTED VALUE` (inventory bytes 0 to 49), `refresh`, `intel`, `popup ITEM SUFFIX` (ITEM a record, 0 to 50, or a trap, 102 or 103), `notice ITEM TEXT` (frame) | `applied`, or `refused <why>` with nothing written | Grants; Popups; Traps |
 | `ap_newgame` and lines `identify`, `expect`, `write` or `menu OFFSET HEX`, `start_table HEX`, `choice` (frame; a plan needs `write`, `menu` and `identify` lines) | `armed`, `refused <why>`, `error <why>` | New games |
@@ -128,10 +220,11 @@ The requests (`src/requests.cpp` parses them; "frame" ones run on the game's thr
 | `shield`, `die` (frame) | `spawned`, `died`, `refused <why>` | Received Energy Shields; DeathLink |
 | `drop_status` (frame) | `queued N; last <outcome>`, the outcome `none`, `spawned ITEM` or `refused <why> ITEM`: the received scraps' drops, for live checks | Received scrap |
 | `trap_status` (frame) | `queued N; last <outcome>`, the outcome `none`, `set ITEM`, or `nothing ITEM`: the traps set off, for live checks | Traps |
+| `feats_status`, `title_status` (frame) | `hello`'s `feats` and `title` fields alone, as the Linux helper's: `on`, `off`, `on:why`; `1`, `0` or why not | The Feats guard; the title screen |
 | `assists lock`, `assists free` (frame) | `locked`, `free`, `refused <why>` | The assist menu |
 | `intel on`, `intel off` (frame) | the same, or `refused <why>` | Intel Chips |
 | `discs COUNT REQUIRED HEX TOLD`, `discs` (frame) | `discs on`, `discs off`, `refused <why>` | The OS Install Disks goal |
-| `discs_status`, `mission_prompt COLUMN ROW`, `mission_status` (frame) | `shown N` or `not shown…`; `queued`, `refused not configured` or `error <why>`; `not asked`, `asked`, `opening after the fade`, `opening without the fade: …`, `shown`, `lapsed: the player left the landing pod`, `yes: ending when idle` (`, the screen kept black` or another note after it), `ending started` (until another save is loaded; the client reads it), … | The OS Install Disks goal |
+| `discs_status`, `mission_prompt COLUMN ROW`, `mission_status` (frame) | `shown N` or `not shown…`; `queued`, `refused not configured` or `error <why>`; `not asked`, `asked`, `opening after the fade`, `opening without the fade: …`, `shown`, `put back: the prompt was up, YES is NO` (an unload or a client gone left it open with YES put back to NO's callback), `put back: YES was pressed, the ending had not started` (a cancel dropped the YES), `lapsed: the player left the landing pod`, `yes: ending when idle` (`, the screen kept black` or another note after it), `ending started` (until another save is loaded; the client reads it), … | The OS Install Disks goal |
 | `mission_black` (frame) | how the last black after RETURN HOME's YES ended: `none`, `kept black` or `ended: …` | The OS Install Disks goal |
 | `client_back`, `other_save` (frame) | `shown`, `none`; `told`, `already told`, `unknown` (no known seed: a plain randomizer game, left alone); or `refused <why>` | AP saves without the client |
 | `unload` | `bye`, or `error <why>` | Unloading |
@@ -150,22 +243,25 @@ The requests (`src/requests.cpp` parses them; "frame" ones run on the game's thr
   (not configured, or nothing readable; and with no frame). The
   client warns in any translation but English(HD) (`client/ticks.py`, `language_tick`).
 - `reads`: the reads a frame has taken, and the seeds the last one found.
+- `scan`, `addresses`: the helper's own scan of the game, and where the addresses it is
+  configured with came from ("Finding its own addresses").
 
 `config` carries the addresses the client resolved by byte pattern (`CONFIG_KEYS` in
 `client/native.py`). The whole configuration is refused unless:
 
-- every name is there, from a client's `config` or from the offline cache a client wrote ("AP
-  saves without the client"), which holds them all, but `text_cut_code` and the three AILMENTS
-  keys (below). A cache lacking one is refused (`read_error=cache:_missing_NAME`) until a client
-  has run once and rewritten it. A release that adds a key decides for that key alone: accept
-  that, with everything the helper does without a client off until the player's first client run
-  after updating (the offline look of AP saves, the file select's AP logo and disk counts, the map
-  markers, the pause row from the seed file, the major-item list, the title lines, the Feats
-  guard, the ASSIST lock and Intel Chips), or let the helper configure without that key, with a
-  null check where it is read. 1.1.0's `text_cut_code` is the second kind (`optional` in
+- every name is there, from a client's `config`, from the helper's own scan ("Finding its own
+  addresses"), or from the offline cache a client wrote ("AP saves without the client"), which
+  holds them all, but `text_cut_code` and the three AILMENTS keys (below). A cache lacking one is
+  refused (`read_error=cache:_missing_NAME`) until a client has run once and rewritten it; that
+  matters only when the scan found nothing, since the scan holds every key of this release. A
+  release that adds a key adds its patterns to `client/patterns.py` and regenerates the header, and
+  decides for that key alone whether a cache written before it is refused (with everything
+  the helper does without a client off until the player's first client run after updating, were
+  the scan to fail there too) or lets the helper configure without that key, with a null check
+  where it is read. 1.1.0's `text_cut_code` is the second kind (`optional` in
   `kConfigKeys`, `src/game_calls.cpp`): without it the rest configures (`hello` `configured=1`, no
   `read_error`) and the text window's cut stays the game's ("Popups", "Tall text") until a
-  client's config, which holds it (stand-in tests, `tests/offline_tests.cpp`). `ailments`,
+  client's config, which holds it (stand-in tests, `tests/offline_look_tests.cpp`). `ailments`,
   `ailments_hit_code` and `ailments_wave_code`, added after 1.1.0 for the traps, are too: without
   them a trap runs with AILMENTS as the game applies it ("Traps");
 - each lies inside the game's image: functions in its code, data outside it and writable;
@@ -181,7 +277,13 @@ is not hooked gets `error not hooked, so nothing runs on the game's thread`.
 
 A "frame" request (and `hello`'s `configured`, `feats`, `active`, `offline`, `title`,
 and `lang`) goes to the game's thread through a one-slot mailbox
-(`src/mailbox.cpp`) and runs at the next frame call. If no frame takes it within a second (the game paused in the
+(`src/mailbox.cpp`) and runs at the next frame call. The requests that act on the game are one
+table for both helpers (`src/game_requests.cpp`: each one's name, whether it needs the helper
+configured, whether it sets something a client's going puts back, and what it runs); the hosts add
+`config`, `offline_put` and their own replies. The trap status and the other read-only statuses
+(`trap_status`, `drop_status`, `newgame_status`, `feats_status`, `title_status`, `discs_status`)
+need no `config` (stand-in tests only on Windows for `trap_status`, `feats_status` and `title_status`); the ones that read the game or set something (`mission_status`, `intel`,
+`assists`, `ap_labels`, `discs`, ...) answer `refused not configured` until one has come. If no frame takes it within a second (the game paused in the
 background, say), it is withdrawn, the reply is `refused no frame`, and it never runs
 afterwards.
 
@@ -191,10 +293,15 @@ with one atomic exchange, and only one thread at a time does the work.
 ### A client going away
 
 When the pipe's client disconnects (the client exited or crashed, let the helper go while it
-had no server connection, or `tools/helper.py` was done), the next frame call, before it serves
+had no server connection), and had sent a request that sets something (`zap::sets_client_state`,
+`src/game_requests.cpp`: `config`, `offline_put`, `ap_newgame`, `ap_labels`, `discs`,
+`mission_prompt`, `other_save`, `client_back`, `assists` and `intel`; a ping, a `hello`, a status, a
+grant, a death, a shield or an `apply` set nothing, so `tools/helper.py status` and a connection made
+again in the middle of a poll leave the game as it was), the next frame call, before it serves
 any request, puts back everything the parts below set in the game's memory and drops what the
-client asked for (`Game::client_gone`: `put_back_game`, then `forget_client`, in
-`src/game_calls.cpp`). A change held by a menu no longer open is gone with it. A running trap's
+client asked for (`Game::client_gone`, each part guarded on its own: stand-in tests only, not run in the game on Windows; on Linux, the look's put-back (the labels, INTEL CHIP, the ASSIST lock, the file select's entries and AP logo) run in the game on a Steam Deck, 2026-12-05, 2.0.0's test build: "The Linux helper"; the rest of it (`put_back_game`'s other parts, `forget_client`, `forget_client_seed`) stand-in tests only there too; `put_back_game`, then `forget_client`, and
+`forget_client_seed`, which closes the look's gate until the next client has put its
+seed, in `src/game_calls.cpp`). A change held by a menu no longer open is gone with it. A running trap's
 AILMENTS patch stays, as the trap does ("Traps"). It goes inactive
 until a client sends `config` again (the client resends every request after it attaches). The
 client's popups not shown yet stay queued and still show ("Popups"): their items are already
@@ -220,6 +327,19 @@ would show wrong until reopened (seen in game 2026-10-26, before this check). Th
 the pause screen open, the client keeping the helper and the screen unchanged, then a reload in
 play: working in game 2026-10-27 (0.30.0, `native.Helper.unload`; `docs/re/memory.md`, "The
 client in a live game").
+
+It first stops the copy thread ("Seed files in the save folder") with a wait of at most half a
+second (`kCopyStopMs`; an idle thread stops at once, its event wakes it). The reply then comes
+after that and, with the thread stopped, the wait for a frame (1 s): under the 2 s the client waits
+in `_unload_refusal` and `tools/helper.py` (`REPLY_SECONDS`), and the 3 s of `Helper.unload`
+(`APPLY_SECONDS`). Stuck in a file call that does not return (an antivirus filter, a cloud
+placeholder on the save folder) the thread would keep the DLL from being freed, so the unload is
+refused (`error the copy thread is busy; not unloading`) and the helper works on: the thread is
+asked to go on, and every request (`handle`) starts a new one if there is none, which covers a
+stuck one that ended on its own after the wait. After the unload has put everything back, the pipe thread stops and joins the copy thread
+again (already gone: no wait) before it frees the DLL; if that wait times out the DLL stays
+loaded, as when the hook was replaced, and is never freed under the thread, which is left asked to
+stop.
 
 It also refuses (`error <why>; not unloading`) while the game may still call into the helper, or
 hold something of the helper's. That is an open menu's panel or entry, the pause menu's way back
@@ -339,9 +459,61 @@ are what the helper adds. It leaves out what the new game started with (the sect
 start-with array, `rando::started_with`), as the game does (Standard's Machine Gun); and an
 older save's items, owned before this helper, go in by item ID, not in the order they came. So an AP save's row fills as items arrive, and an
 older one's the first time it is played with this helper; it shows on the file select once the
-game saves. It runs without a client too, from the offline cache. The list is
+game saves. It runs without a client too (the helper's own addresses, "Finding its own addresses"). The list is
 the game's own data, so a client going away or an unload leaves it (`docs/re/memory.md`, "The
 pickup record holds the major-item list").
+
+Two known limits of the ITEMS row, found by review, not seen in game, and left as they are
+(issues #166, closed, and #167, open). The first is cosmetic (no item is given, lost or doubled;
+the list grants nothing); the second is by the code a Linux question only, and is not traced
+there:
+- **An own item can be listed twice, only by a second copy of it.** The helper appends an owned
+  item's icon only if it is not in the list, and the game's pickup appends without that check
+  (Linux B1 `0x6428FA`; Windows `0x1F761`: `docs/re/linux.md`, "Mapped by disassembly: the
+  major-item list"; `docs/re/memory.md`, "The pickup record holds the major-item list"). So the
+  icon is listed twice when a copy of an item is given by the client (the helper lists it) and
+  this world's own object for that item is then picked up in its room. The client gets no item
+  from its own world (`items_handling = 0b001`, `client/zexion_client.py`), so no checked own
+  location, `!collect` included, gives it one: the second copy has to come from outside the
+  seed's plan, by a console `/send`, `!getitem`, an item link or an old seed's plando. (The
+  first reading of #166 had `!collect` granting by the inventory byte; that route does not
+  exist, as the code shows: read on the code, not run in game.) Avoiding it means knowing, in
+  the helper, the cell of each own location (the seed's files carry none but the disks' and
+  traps') and holding the listing while that cell is uncollected, or telling a legitimate
+  repeated icon from this one (not traced); more machinery than the row is worth. The duplicate
+  also takes one of the row's 26 places (the game's append and the helper's both stop there, and
+  B1 has 27 listable kinds), so a later item's icon can miss the row.
+- **A save state taken in another save, loaded while an AP save is current.** Save states are a
+  player-facing assist (SAVE STATES, `docs/re/memory.md`, "The assist menu"). `loadState` restores
+  the whole of `gGameState`: the inventory, the major-item list, the map grid, the flags, the
+  randomizer marker and `save_loaded`. The section the client and the helper match a save by,
+  `gCurrentRando`, lies outside it.
+  - **Windows B1, by the code (read in the disassembly, not run in game):** the load copies the
+    state's own section into `gCurrentRando` when the restored marker is 1 (`0x2007D0`, `0x20112A`
+    to `0x20114E`; `memory.md`, "The assist menu", "Save states"). So the seed test (marker and
+    section, `client/session.py`, `Session.step`) sees the state's own seed: a normal save's
+    state leaves no seed's save, another seed's state reads as another seed's save (no check, no
+    grant), and the same seed's is that seed's own finds, which the client already accepts from
+    any of its saves. The helper's start-with test then reads the state's own section too, so
+    the ITEMS row lists what that save started with. No false check and no wrong grant comes
+    from a state by this path. The load is reached from two callers (`0x7AB3A` and `0x7CADC`)
+    behind one gate, which opens on the word `+0x3E2DBA` (SAVE STATES, inferred from its place)
+    or on the byte `+0x345EF4`, which a Ctrl+D toggle may set (a lead, not traced, and not known
+    to be live in release B1: `memory.md`, "The assist menu", "Save states"). A locked AP save has
+    the word off. The states are 16 files, named with no slot, so one can come from another
+    day's save.
+  - **Linux B1: not traced.** `loadState` inflates `gGameState` at `0x4AF4EE` to `0x4AF4FD`
+    (`docs/re/linux.md`, "Mapped by disassembly: the major-item list"); whether it then copies the
+    state's section into `gCurrentRando` as Windows' does has not been read. If it does not,
+    the client would take a state of another randomizer save for the current save's (the
+    marker is 1, the section the current save's, the stamp unchanged) and could send the checks
+    of the cells that state collected and give items into its inventory, which the game saves
+    into the current slot, until the next death or load brings the state's section in; the
+    ITEMS row would list the wrong starting items. That needs the load key to work (by the
+    word: assists allowed, Allow Assists or Assist Unlock received, and SAVE STATES turned on in
+    the AP save; or by the byte, if that lead is live) and a state made in another randomizer
+    save: deliberate steps either way.
+  - Not fixed; the issue stays open for the Linux question.
 
 Working in game: 2026-10-22, everything above but the major-item list ("Game functions the helper
 calls", "The client in a live game"); the major-item list, 2026-11-04 (B1, `zexion_ap.dll`
@@ -400,7 +572,7 @@ select filled; the Machine Gun's row in a Standard save not singled out).
   popup) a line flashes back whole while the box opens and closes; the game's own popups never
   get there (`docs/re/memory.md`, "Game functions the helper calls"). While configured (with or
   without a client, in every save; not from a 1.0.0 cache, which lacks the key: "The pipe"), the
-  helper repairs that cut in the game's code (`text_cut_code`, 24 bytes; `TextCut` in
+  helper repairs that cut in the game's code (`text_cut_code`, 24 bytes on Windows; `TextCut` in
   `src/text.h`, built by `src/text.cpp`): each frame call it patches it if it still reads as the game's, and puts it
   back with the rest of the game ("Unloading"). Every line then opens and closes with the box
   as the game's short popups do. A translation draws its own text, never through this window;
@@ -634,7 +806,10 @@ dealt on the next load ("DeathLink").
   running helper, and the client sends a file over 48 KB all the same while the pipe takes
   the request (64 KB). A seed the helper took but cannot keep (no folder, too large) is not
   put again until its text changes, and one put again before a frame took the last replaces
-  it in the helper's queue (`note_put_seed`). Until the client's first `offline_put` of a seed, which waits for
+  it in the helper's queue (`OfflineInbox::put_seed`). A seed taken but not kept stays the
+  helper's until the game closes, on both helpers: read from the folder again each time a
+  client goes, it is added again after the files (`OfflineInbox::take`; stand-in tests only, not run
+  in the game on Windows). Until the client's first `offline_put` of a seed, which waits for
   the received items' list and the scouted locations (asked for every 5 s), a helper with no
   file of that seed from an earlier run knows no own trap: one picked up in those seconds
   does nothing. A seed's file merged with another list of traps starts the two looks over,
@@ -698,7 +873,7 @@ dealt on the next load ("DeathLink").
   respawn behind its menu, so none of them has such a stretch; room changes leave the timer alone
   (the same heading). A cutscene other than the ending's is not told apart from play either: none
   was measured. Without the AILMENTS keys (an offline cache written before the traps, configuring a
-  helper that a client has not configured since), a trap runs with AILMENTS as the game applies it.
+  helper whose own scan failed, that a client has not configured since), a trap runs with AILMENTS as the game applies it.
 - **Once:** a received trap rides on its popup: the client hands each received item's popup over
   once (its count in the server's data storage), and the helper queues the popup as the `apply`
   takes it and runs the trap once, in the frame it shows the popup and takes it off the queue. So
@@ -834,7 +1009,10 @@ the restart doubles above.
   cursor skips it (only when each entry it moves is live and numbered by its place).
 - **When:** each frame call while the options menu is on top (`src/menu.cpp`). `locked` means
   armed: whether an entry was found shows only in the game. The client locks it while a seed
-  that disallows assists has its save loaded, until the slot receives Assist Unlock.
+  that disallows assists has its save loaded, until the slot receives Assist Unlock. The helper
+  locks it only while the loaded save is the look's own (`Game::seed_look_loaded`, "Intel
+  Chips"), and puts it back, the padlock too, in another save or none, whatever the client last
+  said: its server dropping leaves the ask as it was. Stand-in tests only, not run in game.
 - **Found again each frame:** never taken on the pointer kept from the frame it was locked. Leaving
   Video, GENERAL (which holds the language) or the assist menu closes the options menu and builds
   another (`0x124D30`), whose widgets may take the freed ones' places: its VERSION 1.20, 12 glyphs
@@ -875,6 +1053,8 @@ Working in game: 2026-10-23, the lock and Assist Unlock; 2026-10-25, unlocked in
 
 ### New games
 
+The plan, the seed's placement and the RANDOMIZER route are `src/newgame.cpp`'s, and the
+ARCHIPELAGO choice `src/choice.cpp`'s, both shared with the Linux helper ("The Linux helper").
 While a plan is armed (`ap_newgame`), each frame call:
 
 - **RANDOMIZER:** watches for a randomizer new game the game has queued (by the player's own
@@ -890,7 +1070,7 @@ While a plan is armed (`ap_newgame`), each frame call:
   when the two differ), and the seed's second start must be one of its rooms. Working in
   game: 2026-10-27 (`docs/re/memory.md`, "Starting a new game").
 - **ARCHIPELAGO:** with `choice`, offers ARCHIPELAGO in place of RANDOMIZER on the
-  game-mode panel shown after an empty slot is picked (`src/menu.cpp`), after checking every
+  game-mode panel shown after an empty slot is picked (`src/choice.cpp`), after checking every
   handler, size and pointer on the way with fault-safe reads. The panel's handler is then a
   wrapper that fits the border drawn around the button under the mouse to ARCHIPELAGO's eleven
   letters. In a translation the label's translated text is built again as Archipelago (the game
@@ -1303,8 +1483,28 @@ Working in game: 2026-10-23 ("Live item objects").
   (3551, the map reveal) (`src/intel.cpp`), only if the record reads as the game loads it or as
   the helper left it.
 - **When:** each frame call while the client has sent `intel on` (this seed's save loaded, its
-  Area Maps Intel Chips).
-- **Put back:** `intel off`, with the rest; an unload refuses while it cannot.
+  Area Maps Intel Chips) and the loaded save is the look's own (`Game::seed_look_loaded`):
+  - with a client, the save of the seed whose file it has put (`offline_put seed`, the helper
+    keeps the last one a client put as the client's seed until it goes away); until it has put it,
+    the save of the seed the helper holds labels for (taken from whichever randomizer save is
+    loaded when `ap_labels` lands, so before the file is put the look can follow another seed's
+    save). With neither, the game's own: the client asks for the look from the toggle ticks, the
+    seed's file follows once the server has listed the items and, for a seed with other players'
+    items, what each location holds (`offline_seed`: the client looks again each poll until it
+    has the text, then every 5 s; also every 5 s when the config cannot be built, and for a put
+    the helper refused), and labels sent with no randomizer save loaded are for no seed. A seed
+    file put after its client went away (the game was in the background) is nobody's seed. In
+    that window an Area Map picked up in the seed's own save reveals as the game's does;
+  - with no client (or a client that said `other_save`), the save of the seed the offline look
+    has dressed ("AP saves without the client").
+
+  It does the same for the ASSIST lock and the disk count ("The assist menu", "The OS Install
+  Disks goal"): the helper does not wait for the client to say the save left, so with the server
+  down another save, whether a normal one, a plain randomizer one or another known seed's, has
+  the game's own Area Map, ASSIST and scanner line, and they come back when the seed's save is
+  loaded. Stand-in tests only, not run in game.
+- **Put back:** `intel off`, with the rest, and each frame call in a save that is not the seed's
+  (above); an unload refuses while it cannot.
 - **Received:** a client's `popup 49` in an `apply` with `intel` (sent for a seed whose Area
   Maps are Intel Chips) reads INTEL CHIP (Intel Chip in a translation), with `intel on` or not
   when it shows, as after a load before the client sends it again ("Popups"). Working in game
@@ -1466,15 +1666,23 @@ the helper:
   turned back when the helper takes its opener back, another transition's fade left alone, a death's
   own fade left alone, and `discs` turned off after such a save.
 
-For every seed it has a file for, with a client or none, it shows
-each save's own count on the file select, COPY FILE and DELETE FILE in place of the keys
-(`src/files.cpp`, wrapping each entry's handler): DISK over KEYS, and the count. The count's two
-digits sit 5 px below their row (`kCountDrop`), centered on the items bracket beside them (`0xD9`
-over `0xDA`, rows 3 and 4: its middle 7.5 px below row 3's top, a digit's 3, so 4.5; 5 chosen in
-game). Nothing shows for a save with no disk. The count is the save's own: what the seed's
-file holds (the disks the slot starts with and those received, which the client keeps up to
-date while connected) plus each of this player's own disks the save's map shows collected
-(`offline_disk_count`).
+For every seed it has a file for, with a client or none, it shows each save's own count on the
+file select, COPY FILE and DELETE FILE in place of the keys (`src/files.cpp`, wrapping each
+entry's handler): DISK over KEYS, and the count. The count's two digits sit 5 px below their row
+(`kCountDrop`), centered on the items bracket beside them (`0xD9` over `0xDA`, rows 3 and 4: its
+middle 7.5 px below row 3's top, a digit's 3, so 4.5; 5 chosen in game). Nothing shows for a save
+with no disk. The count is the save's own: what the seed's file holds (the disks the slot starts
+with and those received, which the client keeps up to date while connected) plus each of this
+player's own disks the map of the record the entry shows reads collected (`FileEntries`,
+`DiskCount`, read from the entry's own block each frame: on the Linux build that block is the
+slot's checkpoint record while it is in use, which can hold a disk the full save does not,
+`docs/re/linux.md`, "Mapped by disassembly: the file select's AP logo and disk counts"; whether
+the Windows build's entry does the same is not recorded, `docs/re/memory.md`, "The file select",
+and the entry's block is read either way). This read is stand-in tested
+(`native/tests/files_tests.cpp`) and ran in the game on the Linux build, 2026-11-20
+(`docs/re/linux.md`, "Seen in the running game, 2026-11-20": a checkpoint's disk shown that the
+full save did not hold); on Windows not run since: the in-game runs there (2026-10-24 to
+2026-11-04) were of the earlier read, the slot array's full save.
 
 **The count follows the save** (the owner's decision, 2026-11-14): the disks the slot starts
 with, those received from other players, and this world's own disk locations collected in the
@@ -1516,7 +1724,7 @@ ending writes its save was not measured). In such an old save the goal is sent a
 game has saved the pickup: kept so (the owner's decision, 2026-11-15: once the ending has
 begun, how the count is reached no longer matters). The server's checked locations and the
 client's found record no longer count a disk. Stand-in tests (`tests/test_ticks.py`,
-`test_discs.py`, `test_zexion_client.py`; `tests/offline_tests.cpp` for the file select).
+`test_discs.py`, `test_zexion_client.py`; `tests/offline_look_tests.cpp` for the file select).
 Working in game, 2026-11-14 (B1, slot 6, the seed `lab/ap/live64`; the owner's reports and a
 read-only watcher's times, `lab/ingame-collected-checks.md`). With the client and
 `zexion_ap.dll` `5f19e4d4…` (bbaf3c5): the own disk at Kresezoa 24,24 picked up, reloaded
@@ -1534,6 +1742,15 @@ it is now, the goal sent from a save's count, RETURN HOME WITH THE DISKS?, the e
 screen's count after a reload, a death, and a disk received right after a reload; nor the
 second review round's fix (the counted set started over when the helper is attached again,
 unless that attach loaded it), stand-in tested only.
+
+The scanner's line, the equipment screen's disk, the pause row's count and the disk glyph show
+only while the loaded save is the look's own (`Game::seed_look_loaded`, "Intel Chips"); in
+another save or none the game's own are back whatever the client last sent (stand-in tests only,
+not run in game). The scanner's text is looked at every 30th frame call (`kScanFrames`), so its
+line follows the save up to 30 frame calls late; the rest follow it in the same frame call.
+`discs_status` describes the last equipment screen built in such a save, so it is not updated
+while another save's screen is up. Another slot of the same seed loaded during a drop shows the
+last slot's count (the client's, for the slot it set it in).
 
 Put back: `discs` with no arguments, and with the rest. An unload refuses while
 the scanner's text or the pause screen's branch is still the helper's, or the pause menu's way
@@ -1578,7 +1795,15 @@ turned back after a save at the pod during it (the owner's report).
 - **Which saves:** every 16th frame call, each slot in use that is a randomizer save and whose
   own copy of the section is a known seed's: one the helper has a seed file for, or one a client
   has put (the Feats guard's test, `Game::known_section`, on the slot's copy). So it works with
-  no client, and normal and plain randomizer saves are never marked.
+  no client, and normal and plain randomizer saves are never marked. Not the slot a new game is
+  starting in (`newgame_fn` queued, `current_slot`): the game marks that slot in use for the
+  fade, and a deleted AP save there keeps its section, so it would show that save's logo and
+  count until the new game loads (`Game::slot_section`; stand-in tests; Linux B1's marking by
+  disassembly, Windows' not checked). The entry must also show a randomizer save in use itself
+  (`in_use`, the record the entry holds, which is the checkpoint record on Linux while that is in
+  use), as well as the slot's full save being a known seed's. Whether a copy can leave an entry
+  showing a checkpoint record of another game over a slot whose full save is an AP save's (then
+  the logo and the count would be this seed's over that game's record) is not traced; cosmetic.
 - **Colors:** written only over blank cells in palette 26 at style `0x15` (white), which draw
   a glyph in its own colors; anything else (another palette, style or frame there) is left
   alone.
@@ -1604,6 +1829,20 @@ game's own save getting the logo, and a plain randomizer save beside it none: wo
 
 `src/offline.cpp`, `src/game_offline.cpp`; the client side is `client/offline.py`.
 
+**Changed in 2.0.0 development, stand-in tests only, not run in the game on Windows** (on Linux,
+the look's place in the frame, the look's put-back when a client goes (the labels, INTEL CHIP, the
+ASSIST lock, the file select's entries and AP logo) and `helper.py status` leaving the look ran in
+the game on a Steam Deck, 2026-12-05, 2.0.0's test build, by the owner's report: "The Linux
+helper"; the rest of a client's going, and a seed put and not kept, are stand-in tests only there
+too): the look's place in the frame (`Game::watch_rest`: right
+after the ARCHIPELAGO choice, before the file select's, INTEL CHIP's, the title's and the disks'
+watches; the Windows helper ran it after them); a client's going (`Game::client_gone`, each part
+guarded, only after a request that sets something: `helper.py status` no longer redresses the
+save); a seed put and not kept staying the helper's until the game closes; `trap_status`,
+`feats_status` and `title_status` answering with no config on the Windows pipe. Every "working in
+game" line below about the look, the file select's counts or a client going on Windows (the
+2026-11-14 run among them) describes the old order and the old probe rule.
+
 - **What the client leaves:** while connected, `offline_put` (when they change) sends the
   addresses it resolved for this build, with the first 16 bytes of each game function, and a
   small file per seed: its item table (154 bytes, or 155 with Secret Shuffle) and start, the Intel Chip and ASSIST settings, the OS
@@ -1617,20 +1856,26 @@ game's own save getting the logo, and a plain randomizer save beside it none: wo
   file that parses is handed to the running helper before the checks that concern keeping it
   alone (the folder, the size, the write: "Traps", "This world's own"). The helper
   writes it on the pipe's thread into `%LOCALAPPDATA%\ZexionAP` (`config-<build>.txt`,
-  `seeds\<NAME>.txt`; an absolute `LOCALAPPDATA` only), never the game's folder. The helper
+  `seeds\<NAME>.txt`; an absolute `LOCALAPPDATA` only), and a copy of the file of each seed a save
+  uses into the game's save folder ("Seed files in the save folder"), nothing else there. The helper
   writes them, not the client: a client run from a packaged app has its AppData writes
   redirected (inferred: `docs/re/memory.md`, "AP saves without the client").
 - **Reading:** when it starts and each time a client goes away (anything that used the pipe,
-  `tools/helper.py status` too), at most 256 seed files, newest first. Seed files read with no
+  `tools/helper.py status` too), at most 256 seed files, newest first, from its own folder and
+  from the save folder, the two copies of a seed made one ("Seed files in the save folder").
+  Seed files read with no
   client replace the last ones, a dressed save's seed kept dressed if they still hold it (its
   record as it was); those read while a client is
   connected, and any seed file a client puts, are added to them from the next frame call
   (`Game::merge_offline`: a seed already there takes its old record's place, unless a save of it
   is dressed), so another seed's save started earlier in the same client run is known as one
-  (`other_save`). With no client yet, the cached addresses configure it if the cache is for its
-  build and holds every required key ("The pipe"), and the game holds every checked function's
-  bytes. So the offline look, the map markers, the title lines and the text window's repair (with
-  `text_cut_code` in the cache) all run with no client once the cache checks out.
+  (`other_save`). The last seed a client puts is also its look's seed ("Intel Chips"). With no
+  client yet, the helper's own scan configures it ("Finding its own addresses"); only if that
+  finds no address does the cache, if it is for its build and holds every required key ("The
+  pipe") and the game holds every checked function's bytes. So the offline look, the map
+  markers, the title lines and the text window's repair all run with no client from the first
+  start, before the client has ever sent a file (stand-in tests; not yet in the game from a first
+  start), and with a cache alone only while the scan fails.
 - **The look:** with no client, or a client that said the loaded save is another seed's
   (`other_save`), every 16th frame call a save of one of the seeds is dressed as the client would,
   once it has been in play since it loaded (a menu or a death later keeps the same save, so it is
@@ -1643,11 +1888,16 @@ game's own save getting the logo, and a plain randomizer save beside it none: wo
   (working in game 2026-10-29, 1.0.0 (b790be9): `docs/re/memory.md`, "AP saves without the
   client"). While the save stays dressed, each look sets that look again where it was changed: a
   client of another seed, attaching with the save in play, takes its own look back, which is not
-  this save's (stand-in tests, `tests/offline_tests.cpp`; working in game 2026-10-26). A client
-  with no server connection (the server down, say) lets the helper go, as if it had closed, while
+  this save's (stand-in tests, `tests/offline_look_tests.cpp`; working in game 2026-10-26). A client
+  with no server connection (the server down, say) lets the helper go, as if it had closed (on
+  Linux it closes the Linux helper's connection, and configures it again on connecting, before
+  that poll's step: the step waits for it as after an attach), while
   a save it has not dressed is loaded: one loaded after a drop's save was left, or the one in play
   when the player disconnects. Such a save then gets this look and its notice too. The client
-  keeps the helper for a save it dressed before a drop (its look stays), in the ending (its hold),
+  keeps the helper for a save it dressed before a drop (its look stays, in that seed's save only:
+  another save loaded during the drop, a normal one or another seed's, has the game's own Intel
+  Chip, ASSIST and scanner line, put back by the helper itself; stand-in tests only, not run in
+  game), in the ending (its hold),
   and at the title, where after a drop an armed new game stays armed until a save is loaded. It
   attaches again on connecting, before it gives any item; an attach that fails, for a helper that
   may still come ("Getting in"), holds the items back for up to 30 s (counted afresh at each
@@ -1661,12 +1911,12 @@ game's own save getting the logo, and a plain randomizer save beside it none: wo
   Disconnect then Connect during an ending played again, the item received meanwhile popping up at
   the next load. Not seen in game: a failed attach on connecting, an ending that begins during a
   drop, and an armed new game kept at the title during a drop. The file select shows each such
-  save's count, from its map in the game's copy of the slot, and the AP logo ("AP saves on the
+  save's count, from the map of the record its entry shows, and the AP logo ("AP saves on the
   file select").
 - **Put back:** leaving the save undresses it: no save loaded, or in play reading as no known seed.
   With a menu up, a save in play since its load that reads as no known seed is held as it is until
   play, so the lock never lifts in the options menu for one read (none such is known; stand-in
-  tests, `tests/offline_tests.cpp`). A client's `config` takes the offline look off first and
+  tests, `tests/offline_look_tests.cpp`). A client's `config` takes the offline look off first and
   withdraws the notices not yet shown (the not-connected warning, and the last client's other-seed
   notice and CLIENT CONNECTED.); the client then asks `client_back`, which pops up ARCHIPELAGO
   CLIENT CONNECTED. once if that save was dressed. It asks once a poll has found the save in play,
@@ -1696,6 +1946,157 @@ notice shown, the map's unseen squares named as the game names its own (develop 
 `version.dll` `88d0de4c…`, develop 345fea7), the helper the proxy loaded configured from a cache
 holding every key, with no client, at two starts of the game and one after a close while
 disconnected.
+
+### Seed files in the save folder
+
+`src/offline.cpp` (`save_folder`, `format_offline_seed`, `synced_file_text`, `parse_synced_file`,
+`merge_offline_seeds`, `SavedSeeds`, `join_saves`, `join_synced`, `restrict_to_test_folder`),
+`Game::saved_seeds` (`src/game_calls.cpp`), `src/host_offline.cpp` (`HostOffline`: `save_dir`,
+`offline_dir`, `snapshot_saves`, `copy_loop`), the Linux helper's `g_save_folder`, `g_saved` and
+`copy_loop`, and `copy_pass` (`src/offline.cpp`), the pass both copy threads run;
+`docs/re/save-format.md`, "Steam Auto-Cloud syncs only `*.sav` and `*.png` in the save folder
+itself". Working in game on Windows, between two PCs (2026-11-20, B1 inferred: the helper hooks only B1, develop bf86eb5,
+`zexion_ap.dll` `2d8b696f…`, `version.dll` `b5a196b2…`, `zexion.apworld` `a2bcc022…`; the owner's
+report, `docs/re/save-format.md`, "The helpers keep the file of each seed a save uses here"): AP
+saves made on one PC showed as AP saves on the other after Steam Cloud synced them. Seen once,
+Windows to Linux (2026-11-20, local time, a CachyOS PC, B1 assumed; the owner's report: AP saves synced from
+Windows showed as AP saves there, after the owner cleared some things out, what not reported;
+"Seen on a Steam Deck, and a Linux PC's sync", below). Not run in the game, so stand-in tests only: Linux's
+own writing of the copies and Linux to Windows, whether a client ran on the second PC first,
+which seeds and slots (neither was reported), the new-seed step below, the merge of two machines'
+copies, a cut copy's refusal and that `helper.py status` writes nothing.
+
+- **Why:** Steam Cloud syncs the game's saves, so a save made on one machine is on the next, but
+  the seeds' files, which make it an AP save, are in a folder it does not sync. On that machine
+  the save was a plain randomizer game until a client had connected for its seed (needs the AP
+  room up). So each helper also keeps a seed's file in the game's save folder, where Steam's
+  Auto-Cloud rule (`*.sav`, that folder only: measured) syncs it with the saves.
+- **The file:** `ZexionAP-seed-<NAME>.sav` (`kSyncedPrefix`, `kSyncedSuffix`; NAME as the local
+  file's: `<seed>-<team>-<slot>`, `good_seed_name`), the seed's own file text, then one last line
+  `crc XXXXXXXX`: the CRC-32 of every byte before it. The reader refuses a copy whose last line is
+  missing, wrong or not last, so one cut short by a sync (a labels block, which runs to the end of
+  the file, would otherwise parse) is refused, never read as another seed. The name starts with a
+  prefix no file of the game's has, and ends in the suffix the rule syncs. The helpers never write
+  any other name there, never a `Save Game`, `GameUnlocks` or `Preferences` file, and delete
+  nothing there but their own temporary file, `...sav.tmp` (which no rule syncs), after a write
+  that failed (left there, a failed write would keep a file of ours in a folder Steam watches; it
+  is made again, over, by the next write, and a stale one is removed first on Linux).
+- **Which seeds (the owner's decision, 2026-11-20):** a copy is written only while one of the
+  game's 30 save slots uses the seed: a randomizer save in use (the marker set, the slot not marked
+  empty, not the slot a new game is starting in) whose item table and start are the seed's, the match
+  the file select makes (`offline_matches` against `offline_seed_of` of the slot's section). The
+  slots are read **from the game's memory** (`Game::saved_seeds`: `slot_section` for each of the 30
+  slots), never from the save files: the game opens a save to write with no share mode (SDL's
+  `"wb"`), so a read open by the helper, on its pipe thread, could fail the game's save. The frame
+  call (the game's thread) takes the list on its first frame and every 16th (30 markers and sections,
+  cheap) and publishes it (`SavedSeeds`, under a lock the game thread only tries) for the other
+  threads: a put and a read of the files decide from the last list published, and none is known (the
+  helper not configured yet) writes no copy. That bounds the copies written and refreshed at a time
+  at 30; copies a deleted save leaves, or a seed played out, are read but not refreshed, and
+  nothing is deleted, so more than 30 may stand over time and stay on every machine until a person
+  deletes them (the setup guide says so). A put with no slot using its seed yet (the client's first
+  put comes before the new game's first save) writes no copy then; **the copy thread** writes it:
+  a thread of the helper's own (never the frame call) that looks at the list's generation every 250
+  ms and, when it changed (a save made, a new game, a deleted save), runs a pass of the files (as a
+  read that writes does), so the copy follows within a moment of the slot showing the seed, whether
+  or not a client is still connected, with no further put. A put whose own file could not be kept
+  (no folder, a full disk) is kept in a pending list with its text, which the pass also checks against
+  the slots (`g_pending`; an entry goes once its copy is written or a local file for it exists). On
+  Windows it is started with the helper and stopped before the DLL can unload, with a bounded wait
+  ("Unloading"); on Linux it stays for the game's run. **When a new game's slot shows the seed in
+  memory** (after the new game's fade, from `slot_section`, which leaves out the slot a new game is
+  starting in while it is queued) is measured on Linux by disassembly (`docs/re/linux.md`) and
+  inferred for Windows, not checked there; so the copy may be written before the game's first save of
+  that slot reaches the disk, or only after it (a quit in between leaves a copy and no save, or a
+  save and no copy until the next start: the in-game check in the PR is for this). That check (a
+  new seed, one save, a quit to the desktop from play, then a look for the copy) has not been run.
+  The new-game timing is not run in the game (stand-in game tests only: Windows
+  `apply_in_frames` through the loaded helper, Linux `tests/test_native_linux.py` through the
+  socket).
+- **Where:** the game's own folder, as SDL names it (`SDL_GetPrefPath("Gallant Leaf", "Zexion")`,
+  the call the game makes, B1: `docs/re/save-format.md`), found without calling SDL, which makes
+  the folder: on Windows the Roaming AppData known folder (`SHGetKnownFolderPath`, asked of
+  shell32 at run time) and those names, else `%APPDATA%`, found once, the first time it is asked
+  (the helper asks at start); on Linux `$XDG_DATA_HOME`, else `~/.local/share`, then those names,
+  found once in the constructor with the helper's own folder, before the game's threads run (under
+  Flatpak Steam, the sandbox's home). The helper never makes the folder: with none (no saves yet)
+  nothing is written, and nothing said. A program that is not the game (a production helper loaded
+  into a test host, say: no known build) has no save folder and answers `offline_put` with `error
+  not the game`, so it writes no folder at all.
+- **Test builds** (`zexion_ap_hooktest.dll` and the Linux `libzexion_ap_hooktest.so`) take every
+  folder they write through `restrict_to_test_folder`: an absolute, normalized path strictly inside
+  the system's temporary folder (`GetTempPathW`; on Linux `$TMPDIR`, else `/tmp`, links resolved)
+  and never the folders the OS itself names for this user (`os_save_folders`, `os_offline_folders`: a
+  test points `%LOCALAPPDATA%` and `$XDG_DATA_HOME` at its own, which is allowed inside the
+  temporary folder); else none, and nothing is read or written. Their save folder is only what
+  `ZAP_TEST_SAVE_DIR` names (not `ZEXION_SAVE_DIR`, which the repo's tools define as the real save
+  folder, nor `$HOME`), under the same rule. The rule resolves links (a Windows junction or `subst`
+  drive, a Linux symbolic link: the final path of the longest part that exists), refuses any `..` in
+  the path (never folded as text) and returns the resolved path the caller must use, and refuses
+  everything when a real folder cannot be named or resolved. The real folders are the OS's own:
+  Windows' known folders; on Linux the passwd home's `.local/share`, Flatpak Steam's
+  `.var/app/com.valvesoftware.Steam/.local/share` and its default `XDG_DATA_HOME`,
+  `.var/app/com.valvesoftware.Steam/data`. The rule is also in the write
+  primitives themselves, in the **test-only build of the core** (`zap_core_test`, Linux
+  `zap_shared_test`, `ZAP_TEST_BUILD` set by CMake on those targets alone, which build the
+  seed files' sources, `offline.cpp` and its file system half, with it), which every test
+  program and the test builds of the helpers link; the release build does not. A canary in CTest
+  (`native/tests/canary.cpp`, a fixture every test requires) and in pytest (`tests/conftest.py`)
+  lists the real folders (the seed copies in each real save folder, every file in each real
+  per-user folder, absent ones recorded as absent, on Linux the run's own `$XDG_DATA_HOME` too) and
+  fails the run if any changed.
+- **Written:** by the pipe thread, never the frame call, through a temporary file (flushed to
+  disk) renamed over the old one (on Windows with write-through), and only when the text differs
+  (no churn for Steam to sync): at an `offline_put seed` (after it is made one with the copy
+  already there), and at a read of the files that writes: at the helper's start (which writes local
+  files only: no slot list is known yet, so no copy is written then; the copy thread rewrites the
+  copies a moment after the game's first frames, if a slot uses their seeds), and when a client
+  that set something goes (one of the requests `zap::sets_client_state` names, as "A client
+  going away" lists them, so `helper.py status` writes nothing), and by the copy thread when the game's slots change. One
+  thread at a time reads or writes the seed files (a mutex inside `put_offline_file` and
+  `read_offline_files`). A read that writes makes a seed's missing copy for a seed a slot uses, and
+  a seed that has no local file its file. A copy that was read and does not parse (a bad CRC, a
+  half-synced file) is not trusted: a good local file replaces it (when a save uses the seed), and
+  with none it is left alone. A copy that cannot be read at all (opened by another program with no
+  sharing, locked, access denied, past the size read) is never replaced, by a pass, a put or the
+  pending list: it is seen as present, said (`unreadable`), and tried again at the next pass. A
+  local file is never written from a copy over one that is there and was not read (past the 256
+  read, or one that does not parse). A write that fails is said (`read_error` of `hello` on
+  Windows, stderr on Linux) and the rest goes on: the local file, which stays as before, is the
+  fallback.
+- **Two copies of a seed made one** (`merge_offline_seeds`; the same table and start; the copy
+  last written is the newer, a put one always newer; a name that holds another seed's file is not
+  merged, and said): the newer one's fields, except that Assist Unlock is never taken back
+  (`assists free` wins), the larger disk count stands with its own-disk cells and scanner's line (a
+  tie: the newer's), the labels with more `label` lines stand, and the traps are the older's if the
+  newer has none. The result is written to whichever copy differs from it, so both converge. What
+  changes as a seed is played is the disk count (which only grows), the ASSIST lock (once) and the
+  labels; the table, start, Intel Chip setting and own traps are the slot data's, the same on every
+  machine. Steam itself keeps one side's copy whole at a conflict.
+  - **With no client** the disk count in a seed file changes only when a client puts it: a disk
+    picked up on the second machine with no client is counted in that save by its map (`unfound`)
+    and writes no file. So the merge makes the richer fields of both hold only for counts a client
+    put (`discs`), the labels and the ASSIST lock.
+  - **A rehosted room, or a server restored from an older `.apsave`,** cannot take back a free
+    ASSIST menu or a larger disk count through a put: the merge keeps them (the merge is not
+    changed for it). A client connected to the new room does not lower them in a file either; the
+    setup guide says so in one sentence.
+  - **A tie in the number of labels** is decided by which copy was written last, which across
+    machines is by the file's modification time (assumed to be what Steam sets on a download: not
+    measured): cosmetic (the labels of two
+    copies of one seed differ only in what each has seen), and only with no client.
+- **Limits:** 48 KB a file (`kMaxFile`), and 256 seed files read from each folder. Steam's quota
+  for the game is 97.7 MiB and 640 files, and it tracks the 30 saves and two more already.
+- **Tests:** `native/tests/inbox_tests.cpp` (the seeds the serving thread hands the game's thread: the files, the puts, a seed not kept; both helpers), `native/tests/requests_tests.cpp` (the shared request table and `sets_client_state`), `native/tests/offline_look_tests.cpp` (the look, the watches' order, a watch or a client-gone part that throws, through `Game::set_step_hook`; the text window's cut under a cache's config) and `native/tests/offline_tests.cpp` (the seed file, the folder and its puts; the text, the crc, the merge, the slots' seeds from
+  the stand-in game's memory and `SavedSeeds`, the put and the read with a stand-in save folder and
+  lists, `restrict_to_test_folder` with junctions, the write primitives' refusal),
+  `apply_test.cpp` (through the loaded helper: the frame calls publish the slots and the copy thread
+  writes the copy), `native/linux/tests/offline_tests.cpp` (the POSIX half, symbolic links),
+  `tests/test_native_linux.py` (through the socket on the stand-in game: a put, then a slot, then
+  the copy, byte for byte against `client.offline.seed_text`; the test build ignoring `$HOME` and
+  refusing a folder outside the temporary one or a link out of it), `tests/test_native.py` (a
+  production helper in a test host takes no seed), `tests/test_cross_checks.py` (the name, the
+  writer's lines against the client's, that the helpers never open the game's saves).
 
 ### The map
 
@@ -1763,7 +2164,7 @@ border did not flash.
   copyright line, and above them, only while no client is active, START THE AP CLIENT TO PLAY A
   SEED (`src/title.cpp`). It makes them with the game's own text functions in that line's
   palette and style, and the game frees them with the title.
-- **When:** while configured (by a client or from the cache) and no save is loaded, every 9th
+- **When:** while configured (by a client, the helper's own scan or the cache) and no save is loaded, every 9th
   frame call (every one in English(HD), and at once when the language changes) it looks through
   the game's draw list for the copyright line without the helper's lines, and makes them only
   while no menu is open (`menu_state` 0): made under one (a client configuring the helper with
@@ -1827,7 +2228,9 @@ closed, gone with it open.
     keeps the last save's marker and `current_slot`), the marker word (`rando_marker`) is 1 and
     the slot in `current_slot` holds an AP save, by a table
     of 30 bytes the frame call fills, with no save loaded, from the slots' own copies of their
-    sections (`Game::ap_file_slots`, as for the file select's logo, every 16th frame call). It
+    sections (`Game::ap_file_slots`, as for the file select's logo, every 16th frame call, which
+    leaves out the slot a new game is starting in: stand-in tested, Linux B1's marking of it by
+    disassembly, Windows' not checked). It
     keeps the table while a save loads, and clears it once a frame call finds a save loaded that
     is not an AP save. The slot is hooked whenever the stub can block: the guard on,
     or the table not empty. Since the table is filled only with no save loaded, a helper loaded
@@ -1835,31 +2238,32 @@ closed, gone with it open.
     - the import table names it for that function;
     - it still holds steam_api64's own function (so another hook is never replaced);
     - the context's init function asks for `STEAMUSERSTATS_INTERFACE_VERSION`.
-  - **The Feats of Natu screen.** It still follows an AP ending, with nothing flashing:
-    MISSION COMPLETE's builder always leads on to it (by disassembly). The helper writes
-    ARCHIPELAGO SAVE: NO FEATS EARNED, centered, into the blank last line of its title label,
-    under FEATS OF NATU! (`feats_screen_note`). It writes only on that screen as it follows an
-    ending: the top menu with 4 panels (the title's 3 widgets, EXIT, and two rows of Feats: 7,
-    or 6 on top and 5 or 6 below when the game hides some: 6 and 5 seen), a live title widget
-    whose label is three equal lines (the middle one naming NATU), and MISSION COMPLETE's
-    statistics under it: a panel of 10 lines and, seen after an ending in a seed with Allow
-    Assists on, ASSISTS USED's 8 as a second (read live on B1, 2026-10-27; what makes the game
-    add it is not traced). With the secret row (a secret Feat earned, or the title screen's code
-    typed since the game started) the top menu has a fifth panel of 5 Feats and the game moves
-    the title up 8 and the rows up 16 (read live, 2026-10-28): the last line is still blank, and
-    the note goes there (working in game, 2026-10-28; 0.30.0 showed none there). It writes the
-    whole line or nothing, only over a line that is blank or already its note, and only if every
-    glyph of it is writable and has the font's frames. In a translation, while the note (or the
-    title written over the hint) is there, the title's translated text is built again as
-    LargeText 220's (the game's Feats of Natu!) with "Archipelago save: no Feats earned" (in
-    capitals outside English(HD): "Translations", mixed case) under it, wrapped, the shorter line centered on the longer with leading spaces, the two centered
-    and kept at the title's middle as the game lays out its title ("Translations"); the game's
-    own entry (220, or 219 for the hint) again when the note goes.
-    Without LargeText's count, or with too little room, the title's pixel glyphs are shown in its place instead, the whole title in the pixel
-    font. (Working in game in English(HD): the title and the note in the HD font, 2026-11-02, B1,
-    `zexion_ap.dll` `946b08a1…`; the shorter line centered, 2026-11-03, `fce9e73b…`, the 1.0.0
-    RC at develop 76df074, the owner's screenshot: `docs/re/memory.md`, "Where a rebuilt label
-    goes".)
+  - **The Feats of Natu screen.** It still follows an AP ending, with nothing flashing: MISSION
+    COMPLETE's builder always leads on to it (by disassembly). The helper writes ARCHIPELAGO SAVE:
+    NO FEATS EARNED, centered, into the blank last line of its title label, under FEATS OF NATU!
+    (`feats_screen_note`). It writes only on that screen as it follows an ending: the top menu
+    with 4 panels (the title's 3 widgets, EXIT, and two rows of Feats: 7, or 6 on top and 5 or 6
+    below when the game hides some: 6 and 5 seen), a live title widget whose label is three equal
+    lines (the middle one naming NATU), and MISSION COMPLETE's statistics under it: a panel of 10
+    lines and, seen after an ending in a seed with Allow Assists on, ASSISTS USED's 8 as a second
+    (read live on B1, 2026-10-27; what makes the game add it is not traced on Windows; on Linux it
+    is: `docs/re/linux.md`, "Mapped by disassembly: the Feats of Natu screen's note"). With the
+    secret row (a secret Feat earned, or the title screen's code typed since the game started) the
+    top menu has a fifth panel of 5 Feats and the game moves the title up 8 and the rows up 16
+    (read live, 2026-10-28): the last line is still blank, and the note goes there (working in
+    game, 2026-10-28; 0.30.0 showed none there). It writes the whole line or nothing, only over a
+    line that is blank or already its note, and only if every glyph of it is writable and has the
+    font's frames. In a translation, while the note (or the title written over the hint) is there,
+    the title's translated text is built again as LargeText 220's (the game's Feats of Natu!) with
+    "Archipelago save: no Feats earned" (in capitals outside English(HD): "Translations", mixed
+    case) under it, wrapped, the shorter line centered on the longer with leading spaces, the two
+    centered and kept at the title's middle as the game lays out its title ("Translations"); the
+    game's own entry (220, or 219 for the hint) again when the note goes. Without LargeText's
+    count, or with too little room, the title's pixel glyphs are shown in its place instead, the
+    whole title in the pixel font. (Working in game in English(HD): the title and the note in the
+    HD font, 2026-11-02, B1, `zexion_ap.dll` `946b08a1…`; the shorter line centered, 2026-11-03,
+    `fce9e73b…`, the 1.0.0 RC at develop 76df074, the owner's screenshot: `docs/re/memory.md`,
+    "Where a rebuilt label goes".)
     - **The hint at the title.** In a game that has never reached Ending B (and an AP ending
       does not reach it, so a player whose only endings are AP ones), the title is the game's
       hint COMPLETE ANY ONE OF THESE / TO SEE THE EXPANDED ENDING! on the upper two lines of a
@@ -1879,8 +2283,8 @@ closed, gone with it open.
       frame call while no save is loaded.
 - **An AP save** (`Game::ap_save_loaded`): a randomizer save is loaded (a save, and the marker
   set) whose item table and start are a seed's the helper knows. It knows a seed from:
-  - a seed file read from `%LOCALAPPDATA%\ZexionAP` (at start and each time a client goes
-    away);
+  - a seed file read from `%LOCALAPPDATA%\ZexionAP` or the save folder's copy (at start and each
+    time a client goes away);
   - one a client has put since (`offline_put seed`), known from the next frame call;
   - the seed the labels were set for.
 
@@ -1957,7 +2361,7 @@ Not seen in game:
 
 `src/translation.cpp`; the game's side is `docs/re/memory.md`, "Translations" and the sections
 after it. Run in game 2026-11-02, below ("Run in game"). Stand-in tests (`tests/translation_tests.cpp`, and the
-translation cases in `offline_tests.cpp`, `mission_tests.cpp`, `equip_tests.cpp`,
+translation cases in `mission_tests.cpp`, `equip_tests.cpp`,
 `feats_tests.cpp`, `pause_tests.cpp` and `apitem_tests.cpp`) cover all but the map cursor's
 name (by disassembly only: "The helper's calls in a translation"). Their builder lays out a stand-in font's glyphs
 from the place it is given, wrapping as the game's does, so they check where a rebuilt text
@@ -2175,9 +2579,1148 @@ lands, not only the place passed.
     unload's refusal while a popup shows; Assist Unlock in a translation; a trap's popup (its name
     in the translation's case, `layout_popup`: "Traps"); a save-state load.
 
+## The Linux helper
+
+`libzexion_ap.so` (`linux/`) is the helper of the game's Linux build (`docs/re/linux.md`):
+it reads and writes the running game's memory for the client, counts its frames, starts new games,
+ARCHIPELAGO on the menu or RANDOMIZER ("New games"), gives the client's items with their popups,
+scrap's drops and Energy Shields (`apply`, `shield`: "Grants", "Popups", "Received scrap",
+"Received Energy Shields"), deals DeathLink's deaths (`die`: "DeathLink"), names Intel Chips
+(`intel on`: "Intel Chips"), locks ASSIST (`assists lock`: "The assist menu"), shows other
+players' items as Archipelago items (`ap_labels`: "Other players' items", "Other Zexion players'
+items, as themselves"), sets off traps ("Traps"), shows its text in a translation's font
+("Translations"), runs the OS Install Disks goal, its count and RETURN HOME WITH THE DISKS? ("The
+OS Install Disks goal"), keeps AP saves' look without the client ("AP saves without the client"),
+puts the AP logo and the disk counts on the file select ("The file select's AP logo and disk
+counts", below), fills the major-item list the file select's ITEMS row draws ("The major-item
+list", below), shows the title screen's lines ("The title screen's lines"), keeps Feats and Steam
+achievements out of AP saves ("Feats and achievements in AP saves"), and repairs tall popups' text
+("Popups", "Tall text"). It holds the Windows helper's `Game` (`src/game_calls.h`) and runs every
+part of it but unloading (it stays for the game's run): below. The client reads and writes the
+game through it (`game.Game.attach_linux`), gives its items, labels, seed, shields, deaths, Intel
+Chips, the ASSIST lock, the disks' count, the finds' follow-ups and the Landing Pod's prompt
+through it and asks it the language (`client/linux_helper.py`'s `LinuxMod`), and otherwise runs as
+without a helper; `tools/helper.py status` talks to it too. Tested against a stand-in game
+(`tests/test_native_linux.py`).
+
+Working in game: 2026-11-18, B1 (Linux), Flatpak Steam on the test PC, the branch's build of
+that day (the helper of 647b3a2, then with `callers`, as committed in 6dfc54a) copied into the
+game's folder: loaded by the launch options, it served `hello` (`build=B1 hooked=1 folder=1`),
+counted the frame calls (165 in a second on a 165 Hz display, all from `SWHardwareEnd`, the game
+window's swap, at the title screen and in play: `callers`) and served reads that matched the
+binary (`docs/re/linux.md`, "Read from the running game").
+
+Working in game: 2026-11-19, B1 (Linux), Flatpak Steam on the test PC (CachyOS), the helper of
+207af39 (`libzexion_ap.so` `d6e91080…`), then with the popup's steps (`b98752ac…`, built from the
+commit that records this run), a seed of `samples/zexion-standard.yaml` hosted locally, the client
+from source (`lab/run/`). Seen by the owner: the title screen's lines once the client configured
+it; ARCHIPELAGO on the game-mode panel, and the seed's new game started from it in an empty slot
+(the client: "The new game holds the AP seed (applied slot 5)"); the AP logo on that slot's entry
+on the file select; a received Energy Tank's and Missile Container's popups with their items (the
+first, before the steps, popping in and out whole: `kPopupStepX` in `src/text.h`); the client's
+notices; and, the game started again with the seed's file kept and no client yet, the save dressed
+by the helper alone (configured from the game's symbols), then ARCHIPELAGO CLIENT CONNECTED. once
+the client was back (the client: "This save was played without the client: told the client is
+back"). Read live through the helper: the game state, the pickup counter and the inventory
+(`tools/grant.py watch`), and `menu_state` in play with the mouse used (0; non-zero only in menus:
+`docs/re/linux.md`, `menu_state`). Then, received through the server's console (`/send`), each
+with its popup: a Disorient Trap (the controls reversed) and a Disruption Trap (energy weapons not
+firing), each going off as its popup showed and wearing off; an Energy Shield, up around the
+player (the client: "A received Energy Shield is up."); an Intel Chip, its popup named INTEL CHIP
+and its hint's notice after it (the server's hint: the Progressive Lance at Pulsava 34,15); and,
+in English(HD) and in Japanese, an Energy Tank's and a Missile Container's popups in the
+translation's font, opening and closing (Japanese with the client's warning that the mod's own
+text is English there). Two items picked up in the world reached the server as found (Kresezoa
+25,25 and Machinus 24,29), and after a save at a save point the file select's ITEMS row showed the
+received items too. The client's own lines also said other players' items' labels and the ASSIST
+lock were set for the seed (not looked at in the game). Not checked: the popups' sounds and the
+HUD after the grants.
+
+Run 2, the same day and setup, the helper of 4e0203f's sources (no hash recorded: which binary ran
+is known by its sources only), a two-slot seed (`lab/run2/`: RunA
+played, RunB a plain Archipelago client with DeathLink), both with the OS Install Disks goal (16,
+3 required), DeathLink and the Landing Pod as start. Seen by the owner: the pause screen's disk
+row from 0; received disks' popups with their count notices, the pause row and the file select's
+DISK count following; this world's own two disks by the pod counted at their pickup (the client
+attached); a death RunB sent dealt in the game (the client: "the received death was dealt."), and
+the owner's own death reaching RunB ("RunA died in Zexion."), not dealt back; a received Scrap
+Energy's drop near the player once settled; tall popups' text fine; at 3 disks and a save at the
+pod, RETURN HOME WITH THE DISKS? offered, its YES starting the ending through the helper's
+wrapper, the credits, MISSION COMPLETE and the Feats of Natu screen with ARCHIPELAGO SAVE: NO
+FEATS EARNED, no Feat earned and no Steam achievement shown; the server: "RunA (Team #1) has
+completed their goal." `GameUnlocks.sav` as the ending wrote it was byte for byte the backup taken
+before the run (`cmp`; the title's fold of a run's Feats comes later, and an unlock already set
+before could not show). Not run in the game yet: this world's own traps and disks counted with no
+client, the scanner's line and the equipment screen's disk (not reached), the Steam Runtime
+without Flatpak, a Steam Deck (a Steam Deck run came later: "Seen on a Steam Deck, and a Linux
+PC's sync", below). What both runs saw, with the build and what was not seen, is
+recorded in `docs/re/linux.md`, "Seen in the running game, 2026-11-19".
+
+Both runs predate the socket's token, the client's keep-alive and let-go, and the review fixes
+that followed: the put-back of whatever a connection set when it goes, `write` taking only the
+ranges the client writes, the auth deadline, the token candidates tried in turn, the narrower map
+cache, the Steam check's retry, the client's settings sent only on the configured connection, a
+RETURN HOME prompt put back being offered again, and the look's gate on the seed the client put
+(`offline_put`: Intel Chips, the ASSIST lock and the disks' count only in that seed's save, #162).
+Run 3 (2026-11-20, develop at 5611378) checked the attach with the token, #162, the file select's
+fixes (#164, #165), DeathLink's death count (#169) and the client's seed and labels (#170, #171)
+in the game (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); 2.0.0's test build on a
+Steam Deck (2026-12-05, below) then showed the put-back of the look a connection set when it goes
+(the labels, INTEL CHIP, the ASSIST lock, the file select's entries and AP logo; the rest of
+what a connection sets is put back on stand-ins only), and, since run 3, the `config` that carries only the client's targets for the helper to check
+against its own addresses and the language in the Linux `hello` (#201). The rest of the list has
+run on stand-ins only.
+
+**Seen on a Steam Deck, and a Linux PC's sync (2026-11-20).** Two short runs the
+owner reported (the Deck's helper is `develop` at 246c850, with the self-configure of #189 and the
+seed copies of #187; the CachyOS PC's build was not reported). Recorded in `docs/re/linux.md`,
+"Seen on a Steam Deck and a CachyOS PC, 2026-11-20", with what was not reported:
+
+- *Steam Deck, late on 2026-11-20 (local time).* Zexion's native Linux version installed on the SD
+  card; the helper of 246c850, built by CI in the Steam Runtime (`libzexion_ap.so` SHA-256
+  `92cc1b438ba154c66fc989929f6bddd1cb37378ca7db609236ca2d4165b84364`), copied into the game's
+  folder by the owner. The absolute launch option the guide gave did not match the SD-card
+  install; `LD_PRELOAD="./libzexion_ap.so:$LD_PRELOAD" %command%` "seems to work just fine": the
+  mod loaded. That is all that was reported: the first run of #189's helper, and the first on a
+  Deck. Not recorded: whether the title lines
+  showed with no client, whether synced AP saves showed as AP saves there, the game's build id.
+- *CachyOS PC, 2026-11-20 (local time).* A machine that had run an earlier version of the Linux helper. At
+  first the save sync did not work: AP saves synced from Windows did not show as AP saves. The
+  owner then "cleared some stuff out and it worked fine": AP saves synced through Steam Cloud
+  showed as AP saves (the Linux half of "Seed files in the save folder", below). Not recorded:
+  what was cleared, whether Steam is native or Flatpak there, which helper build ran, which
+  saves. (A guess, not seen: that the earlier helper, which ignores the `ZexionAP-seed-*.sav`
+  copies yet carried the same version number, 1.2.0, as develop's builds then, was still the one loaded until it was replaced.)
+
+**Seen on a Steam Deck: 2.0.0's test build (2026-12-05).** The owner ran sections B to E of the
+2.0.0 test checklist on a Steam Deck, B1 (Linux), with the test build of `develop` at f70c89f (CI
+run 46329819606's `release-dry-run` artifact, installed from `zexion-ap-2.0.0-linux.tar.gz`;
+`libzexion_ap.so` SHA-256 `bdb5a28a560b…`), and reported "everything functioned as expected".
+What the sections check, each item recorded in `docs/re/linux.md`, "Seen on a Steam Deck,
+2026-12-05 (the 2.0.0 test build)": B, what both helpers now share (#200): a client's going
+leaving the look of a save with no client within a second, on the file select too (the entries
+and the AP logo put back, then dressed again), `helper.py status` changing nothing, and the first
+frame with no client right, with no flicker (the counts, INTEL CHIP, the title lines, and the
+checklist's English(HD) step: the scanner's line in that translation's font); C, the attach of #201 (the helper's log saying
+`configured from the game's symbols, no client`, the client's `config` taken, items from another
+slot with their popups, traps too, one note for a translation other than the default English or
+English(HD), `lang=` in the
+`hello`, the look back within a second of the client stopping); D, the client of #198 (no item
+given twice or never, no hold that never ended, no check lost during a reconnect); E, the Linux
+archive of #196 (its files, the `.so` executable, its `README.md` enough to install from).
+Nothing else was reported: not covered are Windows' section A, `grant.py set` on Linux, a first
+start on a machine no client has run on, the helper configured with no seed file at all, and this
+world's own traps and disks with no client.
+
+**Running it in the game.** A build's first run, in this order. A step that changes the game,
+its folder or a save is the owner's, asked first (`CLAUDE.md`, "Ask first"):
+
+1. Build it on Linux with the Linux helper's CMake commands of `CLAUDE.md`, "Checks" ("The
+   Linux helper, on Linux", with `.venv/bin/cmake`): `native/build/libzexion_ap.so`. It loads
+   only under a glibc at least as new as the newest symbol version it asks for: `objdump -T
+   native/build/libzexion_ap.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1` prints that
+   version. Under Flatpak's Steam the game ran on the Flatpak runtime's glibc, 2.44 on the test
+   PC (`org.freedesktop.Platform` 26.08, 2026-11-18; not the host's), and a build asking for up
+   to `GLIBC_2.38` loaded; the runtime the game asks for has 2.31, which a newer host glibc may
+   stand in for (assumed without Flatpak: "Its own runtime", below). A newer version than the
+   game's: it does not load (step 4). A release's build, made in the Steam Runtime's SDK, asks for
+   2.31 at most (`tools/build_apworld.py --check-linux-helper` checks a file).
+2. The owner closes the game, then copies `libzexion_ap.so` into the game's folder (the guard
+   hook blocks Claude's writes into the install); under Flatpak's Steam on the test PC,
+   `~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Zexion`
+   (`docs/re/builds.md`, "B1 on Linux"). Never over a copy a running game has mapped: the helper
+   can't be unloaded, so each build takes a fresh launch. It must be of the client's version: a
+   client of another version refuses it (the client says it can't reach the running game, and its
+   log names both versions).
+3. The owner sets the game's launch options in Steam, the helper first in `LD_PRELOAD` ("Getting
+   in", below): the relative `./libzexion_ap.so` the setup guide gives, or, as the fallback, its
+   full path in that folder (the same inside Steam's container).
+4. Start the game and read its stderr (Steam passes it on as its own: start Steam from a
+   terminal; assumed, not tried here). Each of the helper's lines begins `zexion-ap <version>: `:
+   `serving build B1` once it is in; `not a known build of Zexion (build id <hex>)` for another
+   build; `socket zexion-ap-<pid> not opened: <why>`, `no SDL_GL_SwapWindow after the helper's`
+   or `the game's symbols were not found: no new games` for what failed, and `no token: <why>`
+   (three kinds: the kernel's random bytes, no folder to put it in, the file not written),
+   `memory reads refused: <why>` and `failed to start`, the last three stopping before `serving
+   build` (the helper serves no one). Before it, `write: N ranges, M bytes allowed` (the client's
+   writes the helper takes) and, for a range the game's layout leaves out, `write: 0x... is
+   outside gGameState ...: the client's writes there are refused`. Later, with no client (a seed's
+   file or not): `configured from the game's symbols, no client` (with `, no seed file taken yet`
+   at its end when no seed file had been taken by the frame it configured on: on a machine no
+   client has run on, or when the first frames come before the start's read of the files), or
+   `not configured with no client: <why>`, and `seed files: <why>` for files it could not read. No `serving build` and no
+   failure line: not loaded, turned off by a `zexion_ap.disabled` beside it, or the socket's
+   creation or the serving thread's start failed (the two silent paths in `start`); glibc's loader says why it
+   did not load (`ERROR: ld.so: object … from LD_PRELOAD cannot be preloaded (…): ignored.`,
+   glibc's message, not seen here). Seen 2026-11-18 before the file was copied: no helper mapped
+   in the game (stderr not read; `docs/re/linux.md`, "Read from the running game").
+5. `.venv/bin/python tools/helper.py status`: the game found, its build checked, the socket the
+   game's, the frame calls by call site, and `.rodata` read through the helper.
+6. Asked first, the client from source, as the same user as the game (the helper serves only a
+   client of its own user, `SO_PEERCRED`; the abstract socket is in the game's network namespace,
+   which Flatpak's Steam shared with the host, 2026-11-18), against a seed with a Zexion slot
+   generated and hosted with `.ap/` (`samples/` holds a YAML per mode):
+   `.venv/bin/python -m client.zexion_client --nogui --verbose archipelago://NAME@localhost:38281`
+   (`CLAUDE.md`, "The client"). New games and grants go into an empty lab slot (`/save-lab`;
+   `save_lab.py install` is asked first too).
+7. Then check the seeds' files the client put: the game's `$XDG_DATA_HOME/ZexionAP/seeds/`, else
+   `~/.local/share/ZexionAP/seeds/`, which under Flatpak's Steam is its sandbox's home's:
+   `~/.var/app/com.valvesoftware.Steam/.local/share/ZexionAP/seeds/` (seen there, 2026-11-20:
+   "Seed files", below), `<seed>-<team>-<slot>.txt` (`client/offline.py`, `seed_file_name`), and
+   the stderr line `configured from the game's symbols, no client` once the game runs with it and
+   no client (which no longer waits for a seed's file: on a machine no client has run on, the line ends
+   `, no seed file taken yet`). Only the helper writes them (`CLAUDE.md`, "Rules").
+
+What to try first, each before the next:
+
+1. `helper.py status` (step 5).
+2. The client's attach: `Attached to Zexion.` in its log, and no "Can't reach the running
+   game"; its step waits until the Linux helper is configured, or 30 s (`docs/DEVELOPING.md`,
+   "Platforms").
+3. A new game: ARCHIPELAGO on the game-mode panel, and the seed's placement (`newgame_status`;
+   "New games", below).
+4. The socket's token, with native Steam and with Flatpak Steam (with Flatpak Steam run in the
+   game, 2026-11-20 (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); with native
+   Steam not yet): the stderr line `serving build B1` and no `no token`; `helper.py status`
+   printing the game, the helper and `memory: readable`; the line `write: 5 ranges, 29222 bytes
+   allowed` with no line saying a range is outside `gGameState` (else the layout is not the one
+   recorded, and the client's writes there are refused); `ls -l` of the folder holding `token`
+   showing the file `-rw-------` and the folder `drwx------`; and another connection (`python3 -c`
+   with a socket to `\0zexion-ap-<inner pid>` sending `read 0x400000 16`) refused with `error auth
+   required`.
+5. A grant with its popup, in a lab slot: an item received in play, its popup, sound and HUD
+   ("Grants and popups", below).
+6. Then the rest, each part's bullet below saying what it does.
+
+The first failure it was feared to be: on Linux `menu_state` is the game's cursor mode
+(`gCursorMode`), which the mouse may set to 1; set in play, `apply` would answer `refused not in
+play` and popups wait. On the test PC it stays 0 in play, the game tracking the mouse only in
+menus (2026-11-19: `docs/re/linux.md`, `menu_state`). On another setup, the check before any
+grant: load a save, and with no menu open move the mouse, reading the state through the helper:
+`tools/grant.py watch` prints `state: in play -> menu` if the mouse sets it. With no client
+connected: the helper serves one at a time, so `grant.py` (`set` too) waits while the client is.
+
+- **Getting in.** The game's launch options in Steam preload it. The setup guide gives the
+  relative form, `LD_PRELOAD="./libzexion_ap.so:$LD_PRELOAD" %command%`, which finds the file
+  in Zexion's folder wherever the Steam library is; it relies on Steam starting the game with
+  its install folder as the working directory (inferred from the run that worked, not measured on
+  its own). A Steam Deck with Zexion on the SD card ran it so, the mod loading (2026-11-20, late,
+  local time; "Seen on a Steam Deck, and a Linux PC's sync", above). The absolute form,
+  `LD_PRELOAD="/path/to/libzexion_ap.so:$LD_PRELOAD" %command%`, which the guide gives as the
+  fallback (the folder's full path from the file manager's address bar), was the one run on
+  Flatpak's Steam: the game's folder is at the same path inside Steam's runtime container as
+  outside, and the container passed the preload on (seen with Flatpak's Steam, 2026-11-18). The
+  Deck's SD-card install did not match the absolute path the guide gave then, which is why the
+  relative form replaced it. The whole launch chain inherits the preload, and a program started
+  in another working directory can't find `./libzexion_ap.so`: glibc's loader prints a warning for
+  it and goes on (expected from glibc's behavior, not seen). Every program that does find it
+  loads it, so it does
+  nothing unless the program it is in is a known Linux build, told by the main program's GNU
+  build id (`src/core.cpp`, `kKnownBuilds`, kept in step with `KNOWN_LINUX_BUILDS` in
+  `client/patterns.py`; `tests/test_cross_checks.py` checks them), whose `PT_NOTE` bytes are read
+  only where they lie wholly in the file-backed part of a readable `PT_LOAD` of the same object
+  (`note_in_image`, at most 64 KB of them), with no system call: any program the helper is
+  preloaded into gets that far, and a sandbox that refuses `process_vm_readv` must not turn it
+  into "not a known build". In a known build it writes
+  `zexion-ap <version>: serving build <name>` to stderr; in a program named `Zexion` of another
+  build, `zexion-ap <version>: not a known build of Zexion (build id <hex>)`, the line a player
+  sees after a game update; elsewhere nothing. A preloaded library can't be unloaded: there is
+  no `unload`, and no load into a running game. A `zexion_ap.disabled` beside the `.so` turns
+  it off, as beside the proxy on Windows. It exports `SDL_GL_SwapWindow` and
+  `SteamInternal_ContextInit` alone, the calls it stands in for (`linux/exports.map`): the C++
+  runtime linked into it stays its own, never standing in for the game's `libstdc++` (a test
+  reads the build's `.dynsym`).
+- **The frame call.** It defines `SDL_GL_SwapWindow`, which the game calls through its PLT
+  from two places (`docs/re/linux.md`, "The per-frame call": in the game the frame's swap was
+  `SWHardwareEnd`'s, once a frame, and `UpdatePalette`'s swaps another window), so the preloaded one is the game's; it counts the call and passes it on to the next
+  one, SDL's or another preloaded library's (Steam's overlay, say), found by
+  `dlsym(RTLD_NEXT)` before the game starts, and looked for again if it was missing then (said
+  on stderr). It returns the next one's result as an `int`: nothing for SDL2's callers, SDL3's
+  `bool` for a program of SDL3 in the same launch. It counts the calls by call site too (the
+  return address, in a lock-free table of eight; `callers`), which tells a frame's swap from
+  another window's. In another program, or another build, it only passes the call on. Frame work
+  runs one frame at a time, as the Windows helper's: a swap that a game function the work called
+  makes again (a draw in a menu builder, say) finds the work running and is only passed on. If
+  none of the first 1200 calls comes from the frame function (`SWHardwareEnd`) while the game's
+  symbols give it, another library's `SDL_GL_SwapWindow` stands in front of the helper's, and it
+  says so on stderr once, naming that library (`put libzexion_ap.so first in LD_PRELOAD`): every
+  frame request would be refused, though `hello` says `hooked=1`. The exception is one level of
+  wrapper: a call whose caller is called from `SWHardwareEnd` also counts as a frame call, so
+  a library in front that calls the helper's from its own code does no harm. The caller's caller
+  is found with the unwinder on every library's `.eh_frame` (a wrapper built without frame
+  pointers keeps none), only for a call that did not come from the frame function itself, so
+  frame work still runs once for a call at most; a stack the unwinder cannot read, or a
+  wrapper called from anywhere but `SWHardwareEnd` (`UpdatePalette`'s swap, say), is only
+  passed on. That the wrapper has `.eh_frame` (the unwinder's one source) is assumed, not
+  checked: without it the walk ends and the call is only passed on, as with no wrapper handling.
+  A wrapper that passes a swap on more than once for one of its own calls (a frame-duplicating
+  layer) has frame work taken for one of them. The helper cannot tell the game's frames apart
+  from the wrapper's calls: the game's `frame_clock` (`gGameState+0xB0`, `docs/re/linux.md`) is
+  recorded, but stands still while a menu pauses the game, so it cannot key the work. So a call
+  through a wrapper runs the work only if 100 microseconds (`kWrapperGapUs`) had passed, when it
+  began, since the last call through a wrapper, of any kind, returned from the real swap. Every
+  such call stamps its return, so a third or fourth call follows the second's return as the
+  second followed the first's, however long the real swap waits for the refresh (it probably
+  waits: inferred from the game's measured call rate, `docs/re/linux.md`, not seen). A backstop
+  keeps a tight loop of calls (a game loop with nothing between its swaps), which is never that
+  far apart, from stopping the work: it runs anyway once 50 ms have passed since the last run
+  began. The premise, an assumption: the game's work for a frame, from one swap's return to the
+  next call, takes longer than 100 microseconds. Two limits, both timing: a wrapper that does
+  something slow between its repeated calls still has the work run for each (the frame-counted
+  timers, the popup gap, file slots and Steam retry, then run fast); and two real frames closer
+  than that (`loadState`'s swap, then the frame's) lose the second's work, which waits one
+  frame. Neither touches a call from the frame function itself. Stand-in tested
+  (`tests/test_native_linux.py`,
+  `test_frame_work_runs_for_a_wrapper_the_frame_function_calls`, the tests for a wrapper that
+  repeats its call two, three and four times, with the real swap returning at once and waiting,
+  for a tight loop of calls, for one that calls once and loses no frame's work, and for one
+  called from another function, with
+  `native/linux/tests/swap_wrapper.cpp`, built with no frame pointer); no such library has been
+  in front of the helper in the game. **Known limit:** `SWHardwareEnd` is also called from
+  `loadState`, which is not traced (`docs/re/linux.md`, "The per-frame call"); the helper tells
+  that call from the others only by the return address inside `SWHardwareEnd` (or, through a
+  wrapper, the wrapper's caller's), which is the same, so frame work runs at that swap too. A
+  grant that lands in the middle of a load can then be overwritten by the load's copy of the
+  inventory, with its popup (and a trap riding on it) already out; the next poll gives the item
+  again (the client's reconcile), so none is lost, and the extra popup is the cost. Telling a
+  load apart needs `loadState`'s own state or a second return address (the stack's, with no
+  frame pointers in the game), neither traced.
+- **Start-up.** The constructor does its work inside a `try`: whatever it throws leaves the helper
+  off (a line on stderr), never an aborted program. It reads one of its own constants through
+  `process_vm_readv` first, and if the kernel or a sandbox's filter refuses, says
+  `memory reads refused: <why>` and does not serve (grants would otherwise land with no
+  popups and no labels). It starts the serving thread, then the copy thread (`copy_loop`: "Seed files in the save
+  folder"), from the library's constructor, which runs ahead of the default-priority dynamic initializers of the helper's file and of the
+  shared sources: every global with a constructor that the thread reads (the offline folder, the
+  token, the save folder, the slots' seeds `g_saved`, the mailbox, `Game`, the seeds' lists and lock, and the memory layer's map, its lock and
+  its program spans) is `Kept` (`src/kept.h`: built in place, never destroyed, so not run at
+  `exit()` under a thread either) and has `init_priority(101)`, so it is built before the
+  constructor sets it, whatever the compiler's library builds at load time. The one the shared
+  `offline.cpp` has, the list of put seeds waiting for a slot (`pending_seeds()`, read by the
+  serving thread's first `join_saves`), is a `Kept` in a function-local static: built on first use,
+  by whichever thread asks first (a global of that file would be built after the constructor in
+  the `.init_array`, which a first start with no seed files made the thread win: found by the review
+  before 2.0.0, 2026-11-20, in a GCC 13 build, where the constructor sat ahead of
+  `_GLOBAL__sub_I_offline.cpp`; not run in the game). `tests/test_native_linux_init_order.py`
+  reads `helper.cpp`, `game_mem_linux.cpp` and `offline.cpp` and fails for any namespace-scope
+  object in them that is none of constant by its type, `Kept` with `init_priority(101)` (a
+  function-local `Kept` in `offline.cpp`) or a `std::mutex` or `std::once_flag`, checks the Steam
+  export's stand-in holder (`feats_linux.cpp`) is `constinit`, expects `g_inbox` among the globals, and, with a build, that the helper's `.init_array` holds no initializer
+  of `offline.cpp` or any shared source other than the memory layer's; the other shared
+  sources' globals (`feats.cpp`'s others) are constant by their types: no dynamic initializer
+  of theirs is in the build. The statically linked libstdc++'s own initializers (`*.cc`) do run
+  after the constructor and are accepted, not examined: reasoning from the library's design (the
+  locale and error-category objects are built lazily or constant, `eh_alloc`'s emergency pool is
+  read only when `malloc` fails for an exception), not a proof. The thread starts in the
+  constructor so a client can attach before the game's first frame; starting it at the first
+  `SDL_GL_SwapWindow` instead, after every initializer, was not tried in the game.
+- **The socket.** An abstract unix socket, `zexion-ap-<pid>`, `SOCK_SEQPACKET`: one request a
+  message, one reply a message, one client at a time, as the Windows pipe. The next client's
+  connection waits in the queue, unanswered (`client/linux_helper.py` says the helper is busy
+  when its first request has no reply), and a client that sends nothing for 30 s is dropped (the
+  client sends `ping` every 10 s while it is configured on the connection:
+  `ticks.linux_keepalive_tick`, which runs apart from the game loop).
+  The pid is the game's own, which inside Flatpak's Steam is not the host's (seen: 873 for
+  the host's 33866): the client takes it from `NSpid`. An abstract socket
+  has no file permissions, and any process can bind a name first: the helper serves only a
+  client of its own user (`SO_PEERCRED`) and drops the others; the client talks only to a server
+  that is the game's own process, of its user (`SO_PEERCRED` again: the pid as the client sees
+  it), whose `hello` names the game's build. A connection is served nothing but `hello` until it
+  has sent the helper's token ("Who may connect", below). A request over 64 KB drops the client.
+  The helper refuses to start, saying so on stderr, if the name is taken. The serving thread catches every
+  exception, so none reaches the game (`serve`,
+  `read_offline_guarded`): one thrown before a request's work went to the game thread is answered
+  `error exception` (nothing done, so the client tries again); one thrown after it, or while
+  serving a request of its own (a `write`, say), drops that client, which reads it as a lost
+  reply (maybe applied, never refused), and the next client is served (the Windows pipe thread,
+  catching one, stops serving instead). The mailbox never unwinds with its work still posted: it
+  takes it back, or waits for the frame running it. The globals that
+  thread uses (the mailbox, the `Game`, the seed files read and the seeds put, the offline folder)
+  are `Kept<T>`: built before the helper's constructor and never destroyed, so the game's exit
+  does not destroy them under it. Requests:
+
+  | Request | Reply |
+  |---|---|
+  | `hello` | `zexion-ap <version> build=<B1\|unknown> hooked=<0\|1> platform=linux folder=<0\|1>` (`folder=1`: the `.so` is in the game binary's own folder); from a connection that has shown the token, ` lang=<name>` too (frame): the language the game shows as the Windows helper's `hello`'s `lang` does (`-` the default English, else the translation's folder name, spaces as underscores; `?` unconfigured, with no name readable, or with no frame to ask on) |
+  | `auth TOKEN` (first, after `hello` if the client likes) | `ok`, or `error auth refused` and the connection closed; every request below is `error auth required`, and the connection closed, before it |
+  | `ping` | `pong frames=<calls since load>` |
+  | `callers` | `callers` and `0x<return address>=<calls>` for each call site of the frame call, lowest first (eight at most; ` other=<calls>` for the calls from sites past that) |
+  | `read ADDRESS SIZE` (hex after `0x`, or decimal; 1 to 32768 bytes) | `data ` and the bytes, or `error <why>` |
+  | `write ADDRESS HEX` (1 to 16384 bytes, as hex) | `written <bytes>`, or `error <why>` (`error not_in_the_game's_writable_data` outside it, `error not_in_what_the_client_writes` inside it, outside the ranges the client writes ("Reading and writing the game")) |
+  | `config name=ADDRESS …` (frame) | `ok`, or `error <why>`: the client's own targets' addresses (`client/linux_targets.py`, `TARGETS`; `kClientKeys`), exactly those and no other (`error missing <key>`, `error unknown key <key>`), each the one the helper's own symbols give (`error <key> is not where the game's symbols put it`). It carries no address the helper uses: the helper's 90 (`linux/src/helper.cpp`, `kConfigKeys`) it found itself from the game's own symbols (read from `/proc/self/exe` at start-up) and checked there once, each data one inside the game's `.bss` at its full size (the inventory with the player state before it) and each function in its code (a game as not recorded fails every `config`, and the self-configuring start, with that reason), and `ok` makes the client the active one with those. All or none |
+  | `ap_newgame` and its lines (frame) | `armed`, `refused not configured`, `refused no frame`, `error <why>`: as the Windows helper's ("New games") |
+  | `apply` and its lines (frame) | as the Windows helper's ("The pipe", "Grants"), traps among the popups ("Traps") |
+  | `ap_labels` and its lines (frame) | as the Windows helper's ("The pipe", "Other players' items") |
+  | `offline_put seed NAME` and the seed's file | `stored`, `unchanged`, or `error <why>`: the seed parsed and its file written as the Windows helper's ("AP saves without the client"), into the helper's folder ("Seed files", below), and its copy into the game's save folder when a save uses the seed ("Seed files in the save folder"; a copy that fails is said on stderr, not in the reply), and the seed the running helper's from the next frame call whether kept or not (`error no folder`, `error too large`), for this world's own traps ("Traps") and own disks ("This world's own disks, counted at their pickup", below); `offline_put config` is `error not on the Linux build` |
+  | `trap_status` (frame) | as the Windows helper's ("Traps") |
+  | `discs` and `discs_status` (frame) | as the Windows helper's ("The pipe", "The OS Install Disks goal") |
+  | `drop_status` (frame) | as the Windows helper's ("The pipe", "Received scrap") |
+  | `shield` (frame) | as the Windows helper's ("The pipe", "Received Energy Shields") |
+  | `die` (frame) | as the Windows helper's ("The pipe", "DeathLink") |
+  | `other_save`, `client_back` (frame) | as the Windows helper's ("The pipe", "AP saves without the client") |
+  | `feats_status` (frame) | the Feats guard as the Windows helper's `hello` gives it (`feats=`): `off`, `on`, or `on:` and why a change could not be made |
+  | `title_status` (frame) | the title's lines as the Windows helper's `hello` gives them (`title=`): `1` shown, `0` not, or what failed |
+  | `intel on`, `intel off` (frame) | as the Windows helper's ("The pipe", "Intel Chips") |
+  | `assists lock`, `assists free` (frame) | as the Windows helper's ("The pipe", "The assist menu") |
+  | `mission_prompt COLUMN ROW`, `mission_status`, `mission_black` (frame) | as the Windows helper's ("The pipe", "The OS Install Disks goal") |
+  | `newgame_status`, `disarm` (frame) | as the Windows helper's |
+
+  Anything else gets `error unknown request`.
+- **Who may connect.** The socket is reachable by every process of the user in the host's
+  network namespace, a Flatpak app with network access too (`docs/re/linux.md`, "Read from the
+  running game": the game under Flatpak's Steam shared the client's network namespace), and
+  through `read` and `write` a client has the game's memory. `SO_PEERCRED`'s user check keeps
+  other users out and nothing else, so the helper serves a connection only once it has shown a
+  **token**:
+  - The helper makes 32 random bytes from the kernel in its constructor, before it listens, and
+    writes them as 64 hex digits into `token` of its data folder, `ZexionAP` in `$XDG_DATA_HOME`,
+    else `~/.local/share`, the folder of the seed files ("Seed files", below), made with mode 0700
+    if it is not there (one that is there is looked at with `lstat`: a link in its place, or one
+    that is another user's, is refused, and one with a wider mode is made 0700, or refused if that
+    fails: `make_private_folders`, `linux/tests/core_tests.cpp`; the folders above it may be
+    links): a new file (mode 0600, never through a link) renamed over the last run's.
+    The folder is the game's own view of it, so under Flatpak's Steam it is the sandbox's
+    (`~/.var/app/com.valvesoftware.Steam/...` on the host), which another Flatpak app can't see
+    unless it was given the user's home, and an app that was can read the saves and the game's
+    files anyway. With no absolute data folder, or if the token can't be written, the helper says
+    so on stderr (`no token`) and serves no one: it passes the frame call on as in another
+    program.
+  - The first request of a connection is `hello` (answered: the build and the version, so a
+    client can tell a helper of another version from a wrong token) or `auth TOKEN`; anything
+    else, and a token that is not the helper's, is answered `error auth required` or
+    `error auth refused` and the connection is closed. `hello` is answered once: a second before
+    the token closes the connection too. The token must come within 5 s of the connection being
+    accepted, one deadline whatever is sent meanwhile (after the token, the 30 s of silence
+    above). The comparison does not stop at the first byte that differs. The serving thread serves
+    one connection at a time, so a process that connects, says nothing and connects again holds it
+    up to 5 s at a turn, and the client's connection waits behind it (its first request then goes
+    unanswered, and it says the helper is busy, as it does behind another client): a nuisance, not
+    a way in.
+  - The client (`client/linux_helper.py`, `find_tokens`) reads the token after `hello` has shown the
+    server is the game's own process of its user and the right build and version, and sends it to
+    that process only. It looks in the game's own view first: `/proc/<pid>/root` and the game's
+    `XDG_DATA_HOME` or `HOME` from `/proc/<pid>/environ` (a process of the same user may follow
+    both, as it reads `/proc/<pid>/exe`), which is the sandbox's folder under Flatpak's Steam;
+    then the host's own `$XDG_DATA_HOME` or `~/.local/share`, and Flatpak Steam's
+    `~/.var/app/com.valvesoftware.Steam/.local/share` and `.../data`. It uses only a plain file
+    (not a link) that no one but its user can read, holding exactly 64 lower-case hex digits. It
+    tries each token it finds, the most recently written first (the helper writes its own when the
+    game starts, so a stale one, from an earlier run in another data folder, is older), on a
+    connection of its own, since the helper closes one that shows a wrong token; when none is
+    taken, its error names the files the helper refused, or, with none found, the places it looked.
+  - A connection that set something is put back when it goes (`sets_client_state`: `config`,
+    `ap_newgame`, `ap_labels`, `discs`, `mission_prompt`, `other_save`, `client_back`, `assists`,
+    `intel` and `offline_put`, which a client sends after its `config`, but a connection made again
+    in the middle of a poll may send before it): the helper's plan, labels, Intel Chips, ASSIST
+    lock and disk count, the client's seed (`forget_client_seed`), and the seed files read
+    again.
+    It is put back at the next frame call or before the next request's work on the game thread
+    (`client_gone_if_left`), whichever comes first, and the serving thread marks the client gone
+    before it takes the next one: so a client that comes back at once (a request with no reply
+    ends a connection and the client makes another) never has its `config` followed by the last
+    one's clean-up. A connection that set nothing (`tools/helper.py status`, a probe: `hello`,
+    `ping`, `callers`, `read`, the `*_status` requests) leaves nothing to put back, and
+    its closing changes nothing in the game or in the look of an AP save with no client.
+  - The handshake through `/proc/<pid>/root` with Flatpak's Steam run in the game, 2026-11-20
+    (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"): `helper.py status` and the
+    client reached the game with it. The refusals and the file's modes are stand-in tested only.
+- **Reading and writing the game.** The helper reads the game's memory itself, for `read`, with
+  `process_vm_readv` on its own pid: the kernel copies it, so an address not mapped is an
+  error (`error Bad_address`), not a fault. It writes it for `write` with `process_vm_writev`,
+  and only inside the zero-filled part of the game binary's writable segments (its `.bss`: from
+  `p_filesz` to `p_memsz` of each `PT_LOAD` with `PF_W`, read at start-up), where `gGameState`
+  and the other state the client writes live: never its code, its constants, its initialized
+  data (`.data`'s function pointers) or its import slots (`.got.plt`, writable in a binary
+  without `BIND_NOW`, as B1's is), nor a library's memory, and within that `.bss` only the
+  ranges the client writes (`client_write_ranges`, `src/core.cpp`: offsets from `gGameState`; the
+  player's inventory bytes 0 to 49 and its six supply numbers, the map cells' whole 9-byte records
+  (54 x 54 of them, 26244 bytes) and the map grid; `tests/test_linux_helper.py` checks them against `client/game.py`'s own), any other
+  `error not_in_what_the_client_writes`. At start-up it says on stderr how many ranges it keeps and,
+  for each one of them that is outside `gGameState`'s recorded extent or the game's data (the game
+  not as recorded), which: `write: 5 ranges, 29222 bytes allowed`, `write: 0x... is outside
+  gGameState ...: the client's writes there are refused`. The game calls procedures through pointers all over its
+  `.bss` (`gExitActionP` and its table, the move, area-event, enemy-action and sprite-draw
+  tables, each sprite record's move procedure at `+0x168`), so a list of those to leave alone
+  could not be known whole; this one keeps a client, or whoever got past its token, from turning
+  a write into a call except through what the player's record's supply and inventory fields
+  hold (numbers, not shown to hold anything else). The helper's own parts write the game
+  directly and are not asked. The client's
+  `game.Game` reads and writes through these (`Game.attach_linux`, `client/linux_helper.py`'s
+  `LinuxProcess`), reading back every write as on Windows. It never opens the game's memory
+  to another process through the kernel (no `prctl(PR_SET_PTRACER)`), whatever the kernel's ptrace
+  scope: the client reads only through it, and the helper serves `read` and `write` to a client
+  that has the token alone ("Who may connect"; `docs/re/linux.md`, "Reading the running game").
+  Stand-in tests: a separate process
+  is refused the stand-in game's memory with a client connected or not (on the test PC, scope 1,
+  2026-11-18), and reads through the helper return the stand-in's bytes, one piece or two;
+  `game.Game` writes and reads back through it, a write to the stand-in's `.rodata` or `.data`
+  is refused and leaves it as it was, a dropped connection is made again, and the game's exit
+  is noticed (by its pid's start time).
+- **New games.** The Windows helper's new-game logic (`src/newgame.cpp`: the plan, the seed's
+  placement over the game's, the RANDOMIZER route) runs here unchanged on the helper's own
+  addresses (the 90 of `kConfigKeys`, from its own symbols) once a `config` has agreed with them:
+  the client resolves its own targets from the game's symbols (`client/linux_targets.py`,
+  `config_request`) and the helper checks them against its own reading, so a client and a helper
+  that disagree change nothing (the client also refuses a helper of
+  another version; it asks nothing else to tell a build, so a `config` reply other than `ok`,
+  such as `refused no frame`, is the one check, and a configuration tried again). "Frame" requests
+  and the watch run on the game's thread through `src/mailbox.h` (`src/mailbox_linux.cpp`), only
+  at `SWHardwareEnd`'s swap, by its return address (not the palette window's: `docs/re/linux.md`,
+  "The per-frame call"), with nothing they throw reaching the game. As on Windows, a client that
+  goes takes its plan with it: the helper disarms at the next frame, and puts back the choice's
+  hooks in an open game-mode panel (`Game::put_back_client_menus`, which `put_back_game` calls on
+  Windows). The ARCHIPELAGO choice on the game-mode panel is `src/choice.cpp`'s, shared too: the
+  same relabel, panel hook and callback (the game calls a menu callback with no arguments on
+  Linux, and the helper's reads none), at the frame call, in a translation too ("Translations",
+  below). The choice is tested on Windows' stand-in menu (`tests/menu_tests.cpp`,
+  `game_tests.cpp`); on Linux only built, and configured through the socket. The shared sources
+  build on Linux through `src/platform.h` and the Linux parts of the memory layer,
+  `src/game_mem_linux.cpp`: fault-safe reads through the kernel, writability from the process's
+  memory map (kept 250 ms between reads, and only for a range in the program's own segments or
+  `[heap]`: below), the game's code from
+  its program headers, code patches with `mprotect`, the page's own protection put back. `Game`
+  and every part it holds build there too, the Windows-only pieces of those left out:
+  `Game::configure` takes the helper's checked addresses instead of resolving a client's, the
+  offline cache reads and writes the seeds' files alone, with no config file (`src/offline.cpp`;
+  "Seed files", below); the Feats guard's Steam stand-in runs as an export and its ending's patch
+  over the Linux ending's own call ("Feats and Steam achievements in AP saves", below). Tested on
+  stand-ins (`linux/tests/newgame_tests.cpp`, and through the socket in
+  `tests/test_native_linux.py`); a seed's new game from ARCHIPELAGO run in the game, 2026-11-19
+  ("The Linux helper", above). Not known: whether an exception the game's placement threw would be
+  caught here (the helper's own C++ runtime is linked in, the game's is its own: "refused the
+  placement failed" is unverified); a fault there is the game's crash, as on Windows.
+- **Grants and popups.** `Game::apply` and `Game::pump_popups` run here as on Windows
+  ("Grants", "Popups"): the `cas` writes all or none, the counts and the HUD refreshed (the
+  number display's third argument, `true`, as the game passes it: `docs/re/linux.md`, "Mapped
+  by disassembly: HUD, items, sound, popups, deaths"), Magnus Armor's suit color, then the
+  popups one a frame call apart as there, each with its item's sound, waiting for their own save.
+  What differs: `menu_state` is the cursor mode on Linux, which the mouse can set to 1, but
+  in play it read 0 with the mouse used (2026-11-19: `docs/re/linux.md`, `menu_state`); if it
+  read 1 in play, an `apply` would be refused (`refused not in play`) and popups wait.
+
+  A client that goes takes its plan with it, but its popups stay queued for their save, as on
+  Windows. Tested on the stand-in game through the socket (`tests/test_native_linux.py`: an
+  `apply` refused unconfigured, by a `cas` that differs, and out of play; one taken writes the
+  byte, and its popup, at a later frame call, carries the record's name and the suffix and plays
+  the record's sound); run in the game, 2026-11-19 ("The Linux helper", above), but its sound and
+  the HUD not checked.
+- **Other players' items.** `Game::watch_ap_items` runs at each frame call as on Windows ("Other
+  players' items", "Other Zexion players' items, as themselves"): the stand-ins' records named
+  after the labels and restyled, the logo painted into the sprite texture, the pickup popup as
+  wide as the label, the stand-ins' own colors, other Zexion players' items dressed as
+  themselves, R'Talva X34 Y51's marker and a reversed-gravity room's collected item hidden, and
+  this player's own Scrap Metal picked up as the game's, on the same object and sprite fields
+  (`docs/re/linux.md`, "Mapped by disassembly: item looks"). What differs on Linux:
+  - the popup's width is the immediate of `mov esi, 24` (`BE`), not `mov edx, 24` (`BA`):
+    `Game::set_popup_width` checks the opcode of the build it is built for;
+  - OpenGL's functions come from the game's own `libGL.so.1`, found with `dlsym` (`load_gl`;
+    `docs/re/linux.md`, "Mapped by disassembly: item looks": four of them assumed). As the
+    painting is not proven there, the records are restyled only while the logos are in the
+    texture the game draws from (`ApItems::logo_shown`): with none painted (an OpenGL function
+    missing, the texture not passing its check) the stand-ins stay the game's Scrap Energy and
+    Scrap Chunk, named and drawn as the game has them, rather than drawing their empty frames;
+  - the writability checks before the records' writes read `/proc/self/maps`, which the memory
+    layer keeps for 250 ms between reads, only for a range that lies wholly in the game
+    binary's own segments or `[heap]` (whose protection does not change under the game) and is
+    still mapped (`mincore`), and drops after its own `mprotect` (`src/game_mem_linux.cpp`): any
+    other range (a large allocation's own mapping, a stack, a library) is read afresh each
+    time, as Windows' `VirtualQuery` asks, since another mapping may take a freed one's
+    addresses with another protection within the 250 ms, and the write after the check is a
+    plain store (a window of microseconds is left, as on Windows);
+  - a client that goes takes its labels with it, the records, the width and the pixels put back at
+    the next frame call; the look without the client (below) then dresses a known seed's save
+    again with its seed file's labels. The client sends them again on a new connection (a request
+    with no reply ends one: `LinuxMod.current`).
+
+  Tested on the stand-in game through the socket (`tests/test_native_linux.py`: `ap_labels`
+  refused unconfigured, then a label for the player's cell names Scrap Energy's record after it,
+  the stand-in's `mov esi, 24` is patched to the label's width, and both are put back once the
+  client goes, the logos painted first through the stand-in's OpenGL; with its texture gone,
+  the stand-ins left as the game's; and in `linux/tests/newgame_tests.cpp`, a range unmapped
+  since the last map read is not writable). Not run in the game.
+- **The map.** `Game::watch_map_names` and `watch_map_marks` run at each frame call as on
+  Windows ("The map"): in the labels' seed's save the squares of item 48 raised to a major's,
+  the item update's on-screen write patched to keep them so, and, while the map is open, the
+  cursor's name written over SCRAP ENERGY or SCRAP CHUNK by a wrapper on the map's move
+  procedure, put back in an open map when a client goes (`Game::put_back_client_menus`, as
+  `put_back_game` does on Windows). What differs on Linux:
+  - the on-screen write's patch: the Linux build tests the item's ID twice in
+    `PowerUpMoveProc`, once for each base of the square (`0x53DB6C` and `0x53DC7E`), so it is
+    two patches (`src/mapmarks.h`, `SeenMarker`), each rewriting one 23-byte test as "48, or 3
+    to 35" (`cmp ax, 0x30; je`, `sub eax, 3; cmp ax, 0x20; ja`, a nop) where it reads as B1's,
+    each held and put back on its own; the code between them is never written;
+  - the wrapper is called with the map's child alone, as the game calls its move procedures
+    (`map_game` and `map_after`, wrapped by `Wrapper`, `linux/src/helper.cpp`).
+
+  Tested: `linux/tests/patch_tests.cpp` runs the game's two tests and the patched ones side by
+  side for every ID from 0 to 255 (only 48 changes, from the minor's write to the major's); and
+  on the stand-in game through the socket, the stand-in's copies of the two tests patched once
+  the labels' seed's save has been loaded for two looks, put back once the client goes. The
+  cursor's names: built only (the stand-in has no map). Not run in the game.
+- **Translations.** `Game::watch_translation` runs at each frame call, and the popups, names and
+  labels above take the translation's font as on Windows ("Translations"): popups in SmallText 66
+  to 72, the stand-ins' labels in ItemNames 47 and 48, the Area Map's as Intel Chip in ItemNames
+  49 while Intel Chips are on, ARCHIPELAGO and the map cursor's name built again (the game's
+  `MapMoveProc` builds its own translated name first, as Windows': `docs/re/linux.md`, "Mapped
+  by disassembly: the helper's translated text"), the helper's
+  icons in the icon sheets (painted through the same unproven OpenGL path as the logos, into
+  definitions 101 and 104, the game's count of definitions plus 5 and 8: the helper reads that
+  count, `gSpriteDefCount`, at each `config` and paints no icons unless it is 96,
+  `Game::hold_icon_sheets`); and the client asks the language
+  (`hello`'s `lang`) to warn in any but English(HD), from either helper. What differs on
+  Linux (`docs/re/linux.md`, "Mapped by disassembly: translations"):
+  - the tables hold 4-byte characters, which is `wchar_t` in the helper's GCC build, so the same
+    code reads and writes them; the translation object is `0x40150` bytes (`tr::kSize`);
+  - the font's glyph records are `0x40` bytes, their two fields 64-bit at `+0x10` and `+0x20`
+    (FreeType's `long`s), so `FontMetrics` reads that layout for the popups' wrapping and
+    centering (`docs/re/linux.md`, "Mapped by disassembly: the helper's translated text");
+  - the label builder, `generateText`, takes the caller's `std::wstring` by reference and the
+    caller destroys it: the helper builds its own (libstdc++'s, as the game's, on the same heap)
+    and passes it, with no `wstring_new_fn` (`build`, `src/translation.cpp`);
+  - the message call, `createTranslationGameMessage`, reads the ints the game passes with a
+    popup, so the helper passes the pickup's (24, 160, 88, 100, 1, 180), not zeros
+    (`PopupAreas::show`);
+  - a client that goes takes the helper's translation changes with it, as on Windows
+    (`Game::restore_translation`: the names in the tables, entry 70's offset once the popup
+    areas are free, the icons);
+  - the Feats of Natu screen's title with the note builds its text through the shared code too
+    (`large_count` configured; `docs/re/linux.md`, "Mapped by disassembly: the Feats of Natu
+    screen's note"); RETURN HOME's question is built and centered in a translation through the
+    shared code (`docs/re/linux.md`, "Mapped by disassembly: the RETURN HOME prompt"), the locked
+    ASSIST entry's text built again with the HD padlock ("Mapped by disassembly: the ASSIST
+    lock"), and the title lines' translated text ("Mapped by disassembly: the title screen's
+    lines"), none run in the game; the equipment screen's disk name and description and the pause
+    row's count, in a translation, go through the same code as on Windows, the entries they read
+    (SmallText 139, ItemNames 44, LargeText 87) and the game's rebuilds of them assumed as
+    `docs/re/memory.md` has them, not mapped on Linux;
+  - where a rebuilt label goes, the font's other fields and the icons' characters are as on
+    Windows (measured by disassembly: the same section); that the game reads none of SmallText
+    66 to 72 is assumed for its data-driven entries, as on Windows.
+
+  Tested: `linux/tests/translation_tests.cpp` builds a label through a stand-in builder of
+  `generateText`'s signature (the helper's string, longer than libstdc++ holds in place, reaches
+  it whole) and reads a glyph's advance from a record of the Linux layout; on the stand-in game
+  through the socket, a received popup in a translation goes into SmallText 66 or 70, its message
+  given it with the pickup's ints and the translation's name for the item, the entry holding the
+  text; and one that cannot go there (the run not as traced) shows the pixel text, its slot's mark
+  cleared. Popups in English(HD) and Japanese run in the game, 2026-11-19 ("The Linux helper",
+  above); the rest not.
+- **The OS Install Disks' count.** `Game::watch_discs` and `watch_equipment` run at each frame
+  call as on Windows ("The OS Install Disks goal"), from the client's `discs`: the scanner's
+  message as the client's line, the disk glyph (for a received disk's popup too), the equipment
+  screen's disk widget and the pause screen's disk row. What differs on Linux
+  (`docs/re/linux.md`, "Mapped by disassembly: the disks' count"):
+  - the KEYS row's branch is `jne +0x3C` (`75 3C`), made `EB 3C` (`src/pause.cpp`);
+  - the equipment screen's new child array is glibc's `malloc`, freed with glibc's `free`, as the
+    game's own `calloc` and `free` (`src/equip.cpp`): no allocator slots;
+  - EQUIPMENT's callback is called with no arguments (`equipment_game` and `equipment_after`, wrapped by `Wrapper`); the Energy Tank panel's
+    handler takes `(widget, event)` and the pause menu's way back its menu, as on Windows
+    (`equipment_panel_game`, `options_back_game`, each wrapped by `Wrapper`, the template all
+    the Linux hooks but RETURN HOME's are made from, `linux/src/helper.cpp`);
+  - a client that goes turns the count off and puts its changes back (`set_discs`, then
+    `restore_discs`), as `drop_save_look` does on Windows; the look without the client (below)
+    then sets its seed file's count again for a known seed's save;
+  - the count shows only in the loaded save of the look's own seed (`Game::seed_look_loaded`, as
+    on Windows: "Intel Chips"), which on Linux is the seed the client put with `offline_put`
+    (`OfflineInbox::take` notes the last one put, on the game thread, as `note_client_seed`; the
+    client-gone work forgets it, `forget_client_seed`, for any connection that set something,
+    `sets_client_state`, offline_put among them; one that only looks leaves it alone). Until
+    the client has put its seed, which on Linux is from the connection's first poll
+    (`ticks.linux_seed_tick`), the count is hidden in the seed's own save too.
+
+  Tested on the stand-in game through the socket (`tests/test_native_linux.py`, in the client's
+  seed's save: `put_clients_seed`): `discs` writes
+  the scanner's Text entry as the client's line in capitals and makes the stand-in's KEYS branch a
+  `jmp`, both put back once the client goes. The equipment screen and the pause row: built only
+  (the stand-in has no menus), and in a translation assumed ("Translations", above). The pause row
+  and the count notices run in the game, 2026-11-19 ("The Linux helper", above: run 2), which
+  predates the gate on the client's seed; the gate ran in run 3, 2026-11-20 (another save: no disk
+  row on the pause screen, `docs/re/linux.md`, "Seen in the running game, 2026-11-20"); the
+  scanner's line and the equipment screen not reached.
+- **This world's own disks, counted at their pickup.** `Game::watch_own_disks` runs at each frame
+  call as on Windows ("The OS Install Disks goal", "The count follows the save"): in a known disk
+  seed's save, an own disk's cell turning collected after two frames in play queues "OS Install
+  Disk N" ("of M" once the scanner has told) with the disk's pickup sound, only with no client
+  attached; with one, its follow-up shows the count, and the cells are watched all the same, so a
+  disk picked up with a client is no pickup once it goes. The seed's own disks' cells and the
+  count every save shares come with the seed's text the client hands over (`offline_put seed`,
+  `ticks.linux_seed` once the items are listed, then the whole seed file: `offline_seed`), which
+  the helper keeps in its seed file ("Seed files", below): so it counts in any later run of the
+  game too, with no client at all (the helper configured from the game's own symbols), once a
+  client has put the seed with the items listed; a disk picked up before the first such put is not
+  counted, and nothing makes it up later. A client that goes leaves the helper with none attached
+  (`Game::client_gone`, the Windows helper's too, which also makes the helper inactive), and so
+  does any connection that sent a request that sets something (`sets_client_state`) and closes,
+  until the next `config`: so a client configuring on another
+  connection than before takes the disks the save holds for counted at its next look
+  (`ticks.configure_linux`, as `attach_helper` does on Windows), and gives no follow-up through
+  a connection not configured yet (`ticks.helper_link`, for every tick), so one pickup shows one count; one picked
+  up with the client attached just before its connection closed, its follow-up not run yet, shows
+  none, as on Windows. Tested on the stand-in game through the socket
+  (`tests/test_native_linux.py`: a pickup with a client queues nothing, one after it has gone
+  queues the count) and with stand-ins for the client (`tests/test_ticks_linux.py`); with a
+  client attached run in the game, 2026-11-19 ("The Linux helper", above: run 2), with none not
+  yet.
+- **RETURN HOME WITH THE DISKS?** `Game::watch_mission` runs at each frame call and
+  `mission_prompt` is taken as on Windows ("The OS Install Disks goal"): the prompt opened as the
+  escape skip's after event 3667's fade, its YES keeping the screen black until the ending
+  (through the helper's ending wrapper), its NO fading back in, a request lapsing away from home;
+  and while it is on its way or its ending runs, `apply` is refused and popups and traps wait, as
+  there. What differs on Linux (`docs/re/linux.md`, "Mapped by disassembly: the RETURN HOME
+  prompt": the fade block, event 3667, the prompt, the ending, the pause and the frame clock as
+  on Windows):
+  - YES is a menu callback, which the game calls with no arguments, so the helper's
+    (`mission_yes_hook`) takes none and calls the game's NO with none; the opener and the
+    ending's wrapper take none on either build;
+  - the prompt checks that event 3667's handler is in the game's code through a handle that
+    stands for the main binary (`main_image`, `src/game_mem_linux.cpp`);
+  - a client that goes puts back what the prompt holds, as `put_back_game` does on Windows
+    (`Game::put_back_client_menus`, before the disks' count goes off): a prompt on its way is
+    canceled (the screen faded back in if it was kept black), an ending its YES set going is left
+    to the game's own routine (it still comes, without the fade in), and an open prompt's YES is
+    no longer the helper's. The Windows helper then asks for a prompt on its way again; the Linux
+    helper does not, and the look without the client (below) does not ask for it either. A Linux
+    client's connection closes with any request that
+    gets no reply, so the client follows a prompt it queued while it is on its way
+    (`mission_status`, `ticks.return_home_tick`) while it is on its way (`asked`, `opening…`) and
+    after a YES until the ending has started (`yes: ending when idle…`): one the cancel dropped
+    (`not asked`), or left up with YES put back to NO's callback (`put back: …`, which
+    `MissionPrompt::restore` sets only for a prompt still open, so a NO the player pressed, which
+    leaves `shown`, is not taken for it; or `put back: YES was pressed…`, which `cancel` sets
+    for a YES whose ending had not started, so one the client had read only as `shown` is not
+    taken for a NO), is offered again at once. A prompt read as `shown` is
+    asked about once more on each new connection (`ReturnHome.shown_on`), not every poll, and
+    then reading `not asked` (a NO closed it, the cancel reset the status) is not offered again;
+    one lapsed or with its ending started is not followed any more, so a NO is never undone;
+  - the frame call also comes from a swap inside the game's `loadState()` (`docs/re/linux.md`,
+    "The per-frame call"), so `watch_mission` may run mid-load, as the grants, popups, drops and
+    traps may: by the code the prompt gives up an opener or a fade another transition took
+    (`taken_over`, `fade_still_ours`); not measured.
+
+  The client's side runs on Linux too: the finds' follow-ups (the found disks' counts, the Area
+  Maps' hints, `ticks.followups_tick`) and the Landing Pod's reminder and prompt
+  (`ticks.mission_tick`, `ticks.return_home_tick`), and the ending again on a save past it
+  (`ticks.replay_tick`), all through `ticks.helper_link`. Tested on the stand-in game through the
+  socket: `mission_prompt` taken once configured, lapsing away from home's cell, waiting at home
+  (the stand-in has no event 3667 or prompt to open), and dropped when `discs` turns off. The
+  prompt itself: stand-in tested on Windows only (`tests/mission_tests.cpp`); the prompt at the
+  pod and YES's ending run in the game, 2026-11-19 ("The Linux helper", above: run 2).
+- **Received scrap's drops.** `Game::pump_drops` runs at each frame call, after the popups, as on
+  Windows ("Received scrap"): a received Scrap Metal's, Scrap Energy's or Scrap Chunk's drop is
+  spawned once its popup has shown, the player in play in one cell for a second in the save the
+  popup was for, through the game's type-11 handler with the item's event, each checked first, and
+  not through an ending or RETURN HOME's. Nothing the drops rely on differs on Linux but the
+  handler's arguments, SysV's registers (`docs/re/linux.md`, "Mapped by disassembly: received
+  scrap's drops", which also records the spawn's and the runaway check's insides; what clears flag
+  211 as the ending begins, which the wait through an ending rests on, is not traced there).
+  Tested on the stand-in game through the socket (`tests/test_native_linux.py`: Scrap Metal's,
+  Scrap Energy's and Scrap Chunk's spawns called with the player's cell and their events, a notice
+  spawning nothing); a received Scrap Energy's drop run in the game, 2026-11-19 ("The Linux
+  helper", above: run 2).
+- **Received Energy Shields.** `shield` runs `Game::spawn_shield` as on Windows ("Received Energy
+  Shields"): event 3553 through the game's type-11 handler, as the drops' (above), once the player
+  has been in play in one cell for a second, not through RETURN HOME's ending. The client asks for
+  one (`ticks.shields_tick`, through `LinuxMod` when no Windows helper is there), then reads it up
+  through the helper's reads as on Windows: the player's link and the shield's own handle
+  (`docs/re/linux.md`, "Mapped by disassembly: received Energy Shields"). A request with no reply
+  leaves it looked for, as a reply lost on Windows (one that failed in making the connection again
+  never went out: not looked for); the Linux helper is dropped (`linux_mod_lost`) either way. A
+  Linux helper of this version built before shields is no special case: its `error unknown
+  request` is the ordinary refusal, asked again every `GAP_SECONDS`. Tested on the stand-in game
+  through the socket
+  (`tests/test_native_linux.py`: `shield` refused unconfigured and until settled, then event 3553
+  run with the player's cell; a received one's popup spawning nothing) and with stand-ins for the
+  client (`tests/test_ticks.py`, the poll's gate in `test_ticks_linux.py`); run in the game,
+  2026-11-19 ("The Linux helper", above).
+- **DeathLink's deaths received.** `die` runs `Game::kill` as on Windows ("DeathLink"): once the
+  player has been in play in one cell for a second, not while the game is halted (`halt_flag`,
+  `gEditorMode`), a message shows, or RETURN HOME's fade, black or ending runs, the player's
+  energy set to 0 and `PlayerDestruction(player, 0)` called, as the game's damage code does
+  (`death_fn`, `docs/re/linux.md`: its kind-0 callers, the halt byte, and the death's popup
+  written through unchecked when every message slot is busy, which the message check keeps from).
+  The client deals the queued ones through `LinuxMod` when no Windows helper is there
+  (`ticks.deathlink_tick`): a request with no reply leaves it as being dealt, and no other is
+  asked for until it is settled (`DeathLink.watching`): a death seen within `DEALT_SECONDS` of the
+  first in-play or dead state read after the reply was lost is it, as a reply lost on Windows,
+  but counted from that read, not from the loss (the next poll first configures the helper
+  again, which can take longer than the window, and the socket's timeout is itself longer), and
+  so is one the save's death count shows (`discs.deaths`: it went up since the ask, the player
+  having respawned before the read, at any delay; two or more, read while the player is dead:
+  their own death besides, which is sent, and so is a further rise while they stay dead). The
+  count is Windows B1's by disassembly (a death writes it into the slot's block at its end,
+  before the respawn: "A save at the Landing Pod" in `docs/re/memory.md`, not seen live).
+  **On the Linux build that the record's field is written so, and when, is assumed and
+  untraced** (`docs/re/linux.md` records the live counter `+0xAD4` only), and so is that one
+  death with its respawn adds exactly one (on Windows B1 `docs/re/memory.md` records that
+  `0xA2E50` adds one, at `0xA2EBB`, and not traced is whether it runs after the kind-0 death that
+  `die` deals; the respawn routine `0x9F3B0` is not traced for an add). **If either is wrong,
+  the lost reply's death can be echoed to the other players, or dealt twice**, as it could
+  before the count was used. On Windows B1 RELOAD FROM CHECKPOINT (not RELOAD FROM SAVE) and the
+  player's own death raise the count too, with these limits, all rare and with no cheap fix:
+  - one in the gap is taken for the dealt one, so a death the helper never got can go undealt;
+  - a rise of two read in play is not sent, whether it is a dealt death and a reload, or a dealt
+    death and a death of the player's own that they already respawned from (that death is not
+    sent);
+  - a dealt death, then a RELOAD FROM CHECKPOINT, then the player's own death read during its
+    animation, sends two deaths for one (the first rise is settled as the dealt death, the second
+    is taken for the player's own, though the reload caused it).
+
+  With no count to go by, a first read more than `LOST_SECONDS` after the loss leaves it queued,
+  as no death seen is told from the player's own by then. One that never went out stays queued,
+  and a Linux helper of this version from before deaths is said once, the deaths waiting for a
+  newer one; the Linux helper is dropped (`linux_mod_lost`) either way. Tested on the stand-in
+  game through the socket (`tests/test_native_linux.py`: `die` refused unconfigured and halted,
+  then energy 0 and the death routine with the player and kind 0) and with stand-ins for the
+  client (`tests/test_ticks.py`); both ways run in the game, 2026-11-19 ("The Linux helper",
+  above: run 2). With the death count (#169) both ways ran again, 2026-11-20; the lost reply's
+  handling is stand-in tests only (`tests/test_deathlink.py`, `tests/test_ticks.py`), not run in
+  the game.
+- **Intel Chips.** `intel on` and `intel off` are taken as on Windows ("Intel Chips"), and
+  `Game::watch_intel` runs at each frame call: the Area Map's record (49) named INTEL CHIP, its
+  map reveal (3551) off, while on and only if the record reads as the game loads it or as the
+  helper left it; a client that goes puts the game's back (`restore_intel`), and the look without
+  the client (below) then names it again for a known seed's save. Only in the look's own save
+  (`Game::seed_look_loaded`, "Intel Chips", above): on Linux the seed a client put (`offline_put`,
+  noted by `OfflineInbox::take`, forgotten by the client-gone work, as for the disks' count). Nothing
+  else differs on Linux: the game loads the `Objects` records as they are, and the installed
+  file's record 49 reads as `kAreaMap` (whether anything writes the records after the load is
+  not swept: the check before each write leaves one that reads otherwise alone)
+  (`docs/re/linux.md`, "Mapped by disassembly: Intel Chips"). A received one's popup and its name in a translation were shared already ("Grants
+  and popups", "Translations"). The client sends it through `LinuxMod` (`ticks.toggle_tick`);
+  a Linux helper of this version built before Intel Chips refuses it, which the client asks again
+  every few seconds (`REFUSED_RETRY_SECONDS`), saying nothing. Tested on the stand-in game through the socket
+  (`tests/test_native_linux.py`: refused unconfigured, named with its event off in the client's
+  seed's save only, not before the helper has the seed, in a normal save or another seed's, put
+  back by `intel off` and by the client going, and not named for the next client until it has put
+  its seed; stand-in tests only, not run in game on Linux) and with stand-ins for the client
+  (`tests/test_ticks_linux.py`); a received chip and its hint run in the game, 2026-11-19 ("The
+  Linux helper", above); INTEL CHIP in the look a client's going leaves seen on a Steam Deck,
+  2026-12-05 (the checklist's B1, the owner's report: "The Linux helper", above), but not
+  `intel off`, nor the cases where a chip is named with its event off.
+- **The ASSIST lock.** `assists lock` and `assists free` are taken as on Windows ("The assist
+  menu"), and `Game::watch_assists` runs at each frame call: while locked, the options menu's
+  ASSIST entry found afresh each frame call, drawn in STYLE: AUTO's style with the padlock after
+  it (painted through the same unproven OpenGL path as the logos: "Other players' items" here),
+  its callback cleared and moved past the panel's selectable entries, and all of it put back when
+  freed or when a client goes (the look without the client, below, then locks it again for a
+  known seed's save that disallows assists); in a translation, the entry's text
+  built again with the HD padlock; the lock and the padlock apply only in the look's own save
+  (`Game::seed_look_loaded`, "The assist menu", "Intel Chips"), on Linux the seed the client put
+  with `offline_put` (stand-in tested on Windows only, not run in game; the lock in the look a
+  client's going leaves ran on a Steam Deck, 2026-12-05: below). Nothing the lock
+  reads or writes differs on Linux but the
+  callback's arguments, none, which the lock only clears and puts back; the options menu has one
+  more way to be built again (the translation-mod screens' way back), which finding the entry
+  afresh each frame call covers (`assist_menu_fn`, `AssistMenu`; `docs/re/linux.md`, "Mapped by
+  disassembly: the ASSIST lock"). The client sends it through `LinuxMod`
+  (`ticks.toggle_tick`); a Linux helper of this version built before the lock refuses it,
+  which the client asks again every few seconds, saying nothing. Tested through the socket only
+  for the requests (`tests/test_native_linux.py`: refused unconfigured, then taken; the stand-in
+  opens no options menu) and with stand-ins for the client (`tests/test_ticks_linux.py`); the
+  lock itself is stand-in tested on Windows (`tests/menu_tests.cpp`). The lock in the look a
+  client's going leaves ran in the game on a Steam Deck, 2026-12-05 (ASSIST locked, the
+  checklist's B1, the owner's report: "The Linux helper", above); the padlock's painting, and
+  `assists lock` and `free` through a live client, have not run in the game.
+- **Seed files.** `offline_put seed` writes the seed's file as the Windows helper does ("AP saves
+  without the client", `src/offline.cpp`), into `$XDG_DATA_HOME/ZexionAP/seeds/NAME.txt`, else
+  under `~/.local/share` (an absolute path only): the base the game's own saves use, as SDL finds
+  it in the same process, so under Flatpak's Steam, whose home is
+  `~/.var/app/com.valvesoftware.Steam`, its `.local/share/ZexionAP` (seen there, the seeds'
+  files under `seeds/`, 2026-11-20: `docs/re/linux.md`, "Seen in the running game, 2026-11-20";
+  the folder is found once, in the helper's constructor, before the game's threads run), whole,
+  through a temporary file made
+  afresh (not through a link) and synced, then renamed over it, the folders made for the user
+  alone (mode 0700); a file is read only if it is a plain file, through no link. The serving
+  thread reads them, at most 256, newest first, when the helper starts and each time a client
+  that set something goes (`sets_client_state`; not a probe such as `tools/helper.py status`),
+  saying on stderr a
+  file it could not read; the same copies in the game's save folder as the Windows helper's are
+  kept and read, found by the same rule (`g_save_folder`, "Seed files in the save folder"; stand-in
+  tests only); the same folder holds the client's `token` ("Who may connect"), which
+  the seed reader ignores (it reads `seeds/` alone); the next frame call takes them, in place of the
+  last ones with no client and added to them with one (`Game::set_offline`, `merge_offline`); with a
+  client, the last one put is also its seed for the look (`note_client_seed`, as on Windows: "AP
+  saves without the client"). A
+  seed taken but not kept (`error too large`, a write that failed: the client takes each for
+  taken, and puts it again only when it changes; `error no folder` is not reached on Linux, where
+  a helper with no data folder has nowhere for its token and serves no one) stays the helper's
+  until the game closes, added again after each read. No config is kept: with no client yet,
+  the helper configures itself from the game's own symbols (`configure_self`: the helper's own
+  addresses, `g_own`, checked once at start-up by `read_own_symbols` and installed inactive with no
+  text round trip; said on stderr, and if a check failed, its reason once), with no client attached, so this
+  world's own traps and disks work with no client, and with no seed file at all (a machine no
+  client has run on: the stderr line then ends "no seed file taken yet"). The icon sheets' hold
+  (`hold_icon_sheets`, from the game's sprite definition count) is decided at each config, so
+  for the helper's own at the frame it configures on, which may come before the game counts its
+  definitions (not seen either way); a client's `config` decides it again. Configured so, or once
+  its client has gone, it touches the game only while the game's
+  player pointer (`gMainCharacterSpriteP`) reads the player state the config's `inventory` lies
+  in, as the client checks before it attaches. With a disk seed's file, the pause screen's disk
+  row shows its save's count with no client, and in a translation the helper's icons are painted
+  into the icon sheets in any save, as on Windows with its own addresses. The guard hook and
+  `tools/protected.py` protect the folder as they do the Windows one (the save folder's copies are
+the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
+  through the socket (`tests/test_native_linux.py`: a seed put stored in the stand-in's own data
+  folder, `unchanged` the second time; with a seed file at start and no client, an own trap going
+  off at its pickup, and not while the player pointer reads elsewhere; a seed not kept still the
+  helper's after its client went; with no seed file, no data folder and no copy in the save
+  folder, the helper configured at the first frames (a request that needs a config served, not
+  refused), a plain randomizer save left alone with Steam's achievements reaching Steam, a save
+  slot in use seen and a seed file for it copied, none before one, and a client's `config` still
+  taking over; the stand-in has no title, so the title lines are not shown by these; the client's
+  attach tests for an apply, for labels and for a client that goes with its plan run both from a
+  helper that has not configured and from one that configured itself. The test build is the
+  release helper's code (its one table of keys, symbols and checks: only the `write` rule and the
+  test folders differ); it configures itself once the stand-in's player pointer
+  (`gMainCharacterSpriteP`) reads the player state, which the stand-in leaves null under
+  `ZAP_FAKE_NO_PLAYER=1`, as at the title screen before any save. `tests/test_native_linux.py` sets
+  it for every test except those that start `Game` with `player=True` (the `self-configured`
+  parameter), so a client's `config` and the requests refused before it stay tested, and a test
+  can write the pointer later to let the helper configure);
+  the helper configured from a seed's file, run in the game, 2026-11-19 ("The Linux helper",
+  above); configured with no client, its log line seen on a Steam Deck, 2026-12-05 (2.0.0's test
+  build, whether a seed file had been taken not reported: "The Linux helper", above); configured
+  with no seed file at all is stand-in tests only, not yet run in the game.
+  The same holds for the title lines on a first start, below.
+- **The look without the client.** `Game::watch_offline` runs at each frame call, before the
+  watches that apply what it sets (`Game::watch_rest` runs it right after the ARCHIPELAGO choice,
+  on both helpers; the Windows helper ran INTEL CHIP's and the disks' watches before it, a frame
+  behind, until 2.0.0; stand-in tests only, not run in the game on Windows; on a Steam Deck,
+  2026-12-05, the first frame with no client right with no flicker: "The Linux helper", above)
+  ("AP saves without the client"): with
+  no client (configured from the game's symbols, or its client gone), or with one that said
+  `other_save`, a known seed's save is dressed once in play since it loaded, from its seed file:
+  the item labels, INTEL CHIP, the ASSIST lock and the disk count and scanner's line, with the
+  not-connected notice (or, for `other_save`, the other-seed notice) once a load; left, it is put
+  back. A client's `config` takes the look off first and withdraws the notices not shown yet; the
+  client then asks `client_back`, which pops up ARCHIPELAGO CLIENT CONNECTED. once if that save
+  was dressed (`ticks.client_back_tick`, before the poll's step), and `other_save` for
+  another seed's save in play (`ticks.other_save_tick`). The client hands over the whole seed
+  file, its labels included, once known (`offline_seed`, as on Windows), and what the slot data
+  alone gives until then, never after the whole file went in that client run (a reconnect lists
+  the items afresh: `ZexionContext.linux_full_seeds`), and a new client run's first put, before
+  the scouts answer, carries the labels, the disk counts and the free ASSIST menu of the file the
+  helper already keeps under that name (`offline.keep_richer`: the client reads it beside the
+  token the helper took, `ticks.linux_stored_seed`, once a run; the helper has no request that
+  says what its file holds), so a client that closes before the whole text is known leaves the
+  later runs with no client the labels they had, where the client can read the helper's token
+  folder (where it can't, the poorer text replaces the file as before). A text the helper cannot
+  parse is put again as the slot data's alone. The stored file's labels kept run in the game,
+  2026-11-20 (`docs/re/linux.md`, "Seen in the running game, 2026-11-20") (a client restarted, the
+  file unchanged); the merged text put again is stand-in tests only. The file select's counts,
+  from the save slots, and its logo show as on Windows ("The file select's AP logo and disk
+  counts", below). What differs on Linux:
+  - a client that loses its server connection lets the Linux helper's connection go, as the
+    Windows client lets its helper go (`leave_helper_tick`: under the same conditions, with
+    `LinuxProcess.disconnect`), so the helper takes it for a client that went (below) and this
+    look dresses the save, its notice with it; the client configures the helper again, and
+    tells it all afresh, on its first poll with a connection, before that poll's step (stand-in
+    tests only, not run in the game). Until then it sends no `ping`, as there is no connection
+    to keep;
+  - the settings the helper keeps past a connection's close (Intel Chips, the ASSIST lock, the
+    disk count) are sent only on the connection it was configured on (`LinuxMod.current`, the
+    client's connection that sent `config` and is still open), as the finds', labels',
+    client-back and other-save ticks do: a connection made again by a read in the same poll never
+    sets them (stand-in tests only, not run in the game);
+  - a client that goes leaves the look to dress the save again from scratch at the helper's next
+    look, its not-connected notice with it: `Game::client_gone`, the same code on both helpers,
+    its own parts put back and the look left (`leave_offline`), its notices not shown yet
+    withdrawn.
+
+  Tested on the stand-in game through the socket (`tests/test_native_linux.py`: with a seed file
+  and no client, the save dressed (INTEL CHIP) with the not-connected notice; a client's config
+  taking the look back, `client_back` shown once, `other_save` dressing it again with the
+  other-seed notice, and that client gone, dressed afresh with the not-connected notice again) and
+  with stand-ins for the client (`tests/test_ticks_linux.py`:
+  `test_on_linux_the_whole_seed_file_is_never_replaced_by_the_slot_datas`); run in the game,
+  2026-11-19 ("The Linux helper", above). The stored file's labels kept in a new run's first put
+  are stand-in tests only (`tests/test_ticks_linux.py`, `tests/test_offline.py`).
+- **The title screen's lines.** `Game::watch_title` runs at each frame call with no save loaded,
+  as on Windows ("The title screen's lines"): ARCHIPELAGO MOD and the version (set in the helper's
+  constructor), ©2026 MCAWFUL, and with no client attached the hint to start it, made with the
+  game's own text functions under the title's copyright line (`draw_layer`, `gStatsSpriteLayerP`;
+  `text_new_fn`, `newSpriteString`; `text_place_fn`; `text_link_fn`, `addSpriteString`), only
+  while no menu is open, and in English(HD) in the translation's font through the shared label
+  builder (`docs/re/linux.md`, "Mapped by disassembly: the title screen's lines"). Configured from
+  the game's symbols with no client (with or without a seed file read), the lines show with the
+  hint as they do on Windows with its own addresses (found by its scan, "Finding its own
+  addresses"), while the game's player pointer reads the player state the config's `inventory`
+  lies in ("Seed files."): it did at the title screen before any save, and in play
+  (`docs/re/linux.md`, "Read from the running game"), so from the first title, on a machine no
+  client has run on too (the lines ran in the game, 2026-11-19, once the client had configured the
+  helper; with no client, in a run whose helper said it configured itself from the game's
+  symbols, they showed right on a Steam Deck, 2026-12-05, 2.0.0's test build, whether a seed file
+  had been read not reported ("The Linux helper", above); with no seed file at all, and on a first
+  start, they are stand-in tests only, not yet run in the game). If
+  the mouse sets `menu_state` to 1 at the title (open: `docs/re/linux.md`), the lines wait unmade,
+  or the translated ones hidden, until a key is pressed. `title_status` says what the watch last
+  found (for checks). Tested through the socket only for the watch and the request
+  (`tests/test_native_linux.py`: the stand-in has no title, so nothing is made, its version line
+  set all the same, which `title_status` says as `no version` when it is not: the helper's globals
+  are built before its constructor sets it, `init_priority`); the lines themselves are stand-in
+  tested on Windows (`tests/title_tests.cpp`); run in the game, 2026-11-19 ("The Linux helper",
+  above).
+- **Feats and Steam achievements in AP saves.** `Game::watch_feats` runs at each frame call, as on
+  Windows ("Feats and achievements in AP saves"): the guard on while an AP save is loaded, and the
+  load test over the slots holding AP saves, filled with no save loaded from the slots' own copies
+  of their sections (`slot_array`, `gSaveGames`; `rando_slots`, `gSavedRandos`). What differs on
+  Linux (`docs/re/linux.md`, "Mapped by disassembly: the Feats guard's Steam and load test"):
+  - no slot is written and no code made: the helper exports `SteamInternal_ContextInit` itself, so
+    the dynamic linker binds the game's call (from its two accessors, `SteamUserStats()` and
+    `SteamUtils()`, on the frame call's thread) to it, and `feats_context_init` (`src/feats_linux.cpp`)
+    answers the stats context (`SteamUserStats()`'s, from the game's own symbols) with a stand-in
+    interface whose every method returns 0 while the guard blocks: on, or the load test's save
+    loaded, marker 1 and slot an AP save's, read at the call; every other call goes on to
+    `libsteam_api`'s own (`dlsym(RTLD_NEXT)`, else the library's own if it is loaded but not
+    global; looked for again while not found, never the helper's), the game's first, before any
+    config, too, and in any other program the preload reaches; where there is none to go on to
+    (a program without `libsteam_api`: the game has it `NEEDED`) the answer is the stand-in's
+    holder, never null, as the game's accessor reads through it (stand-in tested,
+    `native/linux/tests/feats_tests.cpp`), built at load time (`constinit`) so no constructor
+    finds it zero, and saying so once on stderr. It fits the game's one-pointer accessor only: an
+    accessor that reads more of a context block, an interface of more than 64 methods, or a
+    method whose result is a pointer would not be served. If `real_init` failed in the game, Steam
+    would be stubbed that way, silently for the player (no achievement outside AP saves), with
+    that stderr line and `feats_status`'s "libsteam_api's SteamInternal_ContextInit is not found"
+    the only signs; the guard reports a fault
+    (`feats_status`) unless the game's call binds to the helper's export (the first definition in
+    the global scope: another preload ahead of it would take the calls) and the library's is
+    found (a check that fails is made again every `kSteamRetryFrames`, 60 frames, so a library loaded later still counts); `watch_feats` runs before the frame's player-pointer gate, as it only reads;
+  - the ending's patch is made over the Linux ending's own first achievement call, not a call
+    through the import slot: `mov edi, 13` (14Victory) and `call setTheAchievement` (the game's
+    own function, from its symbols) at `ending_unlocks` (`EndingCutscene` + `0x3B`), the six-byte
+    `mov word [rbp-0x26], 0` after them, which the patch's last two bytes land in (nothing jumps
+    there); flag 251's store just before `ending_join` (`EndingCutscene` + `0x39C`), and flag
+    250's at it, not `0x11` bytes after (`docs/re/linux.md`, the `ending_unlocks` and `ending_join`
+    rows). The same 12 bytes, `mov byte [flag 251], 0` and `jmp ending_join`, put back as on
+    Windows;
+  - an AP ending the patch did not jump over (one refused: `feats_status` says why) earns that
+    run's Feats (flag 251 set), so Steam then stays blocked from that ending until a save is
+    loaded again (the Feats of Natu screen after it, with no save loaded, would set the flashing
+    Feats' achievements), the title's own achievements meanwhile with it. Flag 251 does not tell
+    this run's Feats from a saved one: an AP save that reached its ending with no patch (an
+    earlier helper, or none) holds it, so leaving that save for the title holds Steam there too,
+    until a save loads (a code typed at the title meanwhile earns no 13SecretCode);
+  - the Feats of Natu screen's note runs as on Windows (`feats_screen_note`, with LargeText's count
+    configured for a translation's title: `large_count`), the screen as `feats.cpp` checks it on
+    Linux too: MISSION COMPLETE's statistics always lead on to it, its panels, rows, title label
+    and the hint at the title, and the six achievement calls it makes, each behind this run's Feat
+    byte the ending's patch leaves unset (`docs/re/linux.md`, "Mapped by disassembly: the Feats of
+    Natu screen's note"). The Linux stand-in game has no menus: the note is stand-in tested on
+    Windows only (`tests/feats_tests.cpp`).
+
+  Tested on the stand-in game through the socket (`tests/test_native_linux.py`: its stand-in
+  Steam's achievement set before a config and with a normal save, not with an AP save loaded, and
+  not after an unpatched AP ending until a save loads; the stand-in's ending, the Linux site's
+  bytes, patched while an AP save is loaded and put back after); an AP save's ending, its note and
+  no achievement run in the game, 2026-11-19 ("The Linux helper", above: run 2).
+- **Tall text.** `Game::watch_text_cut` runs in the Linux helper's frame as in `watch_all`
+  ("Popups", "Tall text"), with or without a client: the text window's top cut patched once
+  configured. The Linux build's cut is other code (`text_cut_code`, `setGameMessageStringClipping`
+  + `0x661`, 14 bytes, the window's edge and the row's 10 x row on the stack: `docs/re/linux.md`),
+  so `src/text.cpp` builds its own patch there: the edge less the row's top, as the Windows
+  patch's. The cut's second branch, for a glyph whose `+0x38` reads `0x5A` (cut mod 9), is left
+  alone (what those glyphs are, and whether popups draw them: not traced). The client no longer
+  says a part is missing on Linux: the Linux helper runs every part (`ticks.attach_helper` does
+  not try the Windows helper there, says nothing of it, and the client goes on with the Linux
+  helper). Tested beside the game's bytes (`linux/tests/patch_tests.cpp`: for rows 0 to 31
+  and every edge the cut is taken at, the game's gives the edge mod 8 and ours the edge less the
+  row's top) and on the stand-in game through the socket (patched once configured); tall popups
+  run in the game, 2026-11-19 ("The Linux helper", above: run 2).
+- **The major-item list.** `Game::watch_pickups` runs in the Linux helper's frame as in
+  `watch_all` ("Grants", "The major-item list"), in play in an AP save, with or without a client:
+  each owned item the game's pickup would list goes in the list (`pickup_list`, `gGameState` +
+  `0xAE0`, configured from the game's symbols), but what the new game started with, so the file
+  select's ITEMS row shows it once the game saves or reaches a checkpoint (the entry shows the
+  checkpoint's record while it is in use). The pickup's rule, the load, the save, the ITEMS row's
+  fill, the records' icons and the start-with array are as `watch_pickups` expects on Linux too
+  (`docs/re/linux.md`, "Mapped by disassembly: the major-item list"). Tested on the stand-in game
+  through the socket (`tests/test_native_linux.py`: an owned item listed once an AP save is
+  loaded, one started with and a key left out); the ITEMS row run in the game, 2026-11-19 ("The
+  Linux helper", above).
+- **The file select's AP logo and disk counts.** `Game::watch_files` runs in the Linux helper's
+  frame as in `watch_all` ("AP saves on the file select"), after the look without the client has
+  set the counts, with or without a client: each entry of the file select, COPY FILE and DELETE
+  FILE gets the helper's handler (`linux/src/helper.cpp`, `file_entry_game` and `file_entry_after`: the game's, then the
+  entry rewritten after its fill, event `0xF`; handlers take (widget, event) on Linux), the logo
+  on AP saves and each disk seed's save its own count, the four handlers configured from the
+  game's symbols (`file_panel_fn`, `file_entry_fn`, `copy_entry_fn`, `delete_entry_fn`). The Linux
+  helper is never unloaded, so nothing puts the handlers back but the watch itself when both are
+  off. The entries, their fill and the fills that bypass the handler, the logo's blank cells, the
+  font's empty glyphs and the new game's fade are as `files.cpp` expects on Linux too
+  (`docs/re/linux.md`, "Mapped by disassembly: the file select's AP logo and disk counts"; that
+  the logo's style shows white and the painting itself are not measured there). The Linux stand-in
+  game has no menus: the rewrite is stand-in tested on Windows only (`tests/files_tests.cpp`); the
+  logo run in the game, 2026-11-19 ("The Linux helper", above), the disk counts too (run 2: of the
+  earlier read, the slot array's map; the entry's own block's, since #164, run in the game,
+  2026-11-20 (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"): a checkpoint's disk
+  shown).
+- **Traps.** `Game::pump_traps` runs at each frame call as on Windows ("Traps"), after
+  `note_play` (the quarter second in play), `watch_own_traps` and `watch_trap_patches`: a
+  received trap goes off as its popup shows, in its turn among the popups, and this world's own
+  at its pickup, with the same writes, sounds, timers and holds (one of each kind at a time, a
+  transition counting down, the halt byte, the game's ending). What differs on Linux:
+  - the AILMENTS tests the patches skip are `weaponCool`'s, in another shape (`src/trap.h`:
+    `0x35` and `0x38` bytes, the second jumps at `+0x33` and `+0x36`; `docs/re/linux.md`,
+    "Mapped by disassembly: traps"), checked byte for byte but the loads, which must lead to
+    `ailments`, as on Windows;
+  - this world's own traps come from the seed's text the client hands the helper (`offline_put
+    seed`, `ticks.linux_seed_tick`) at its connection's first poll (at first its identity and
+    traps from the slot data, and the disks once the items are listed: `ticks.linux_seed`; then
+    the whole seed file once known: `offline_seed`), kept in its seed file ("Seed files", above),
+    so they go off with no client in later runs too; one picked up before a client first put the
+    seed does nothing, and nothing makes it up later;
+  - nothing differs for RETURN HOME WITH THE DISKS? or the game's own ending: traps are held
+    through them as on Windows;
+  - there is no unload, so nothing waits for a running trap's patch: it is put back once its
+    timer has run out.
+
+  Tested on the stand-in game through the socket (`tests/test_native_linux.py`: a received
+  Disruption Trap goes off as its popup shows, DISRUPTION TRAP over FROM TESTER with sound 26, its
+  timer at 660 and the stand-in's `weaponCool` tests patched, put back once the timer is 0; this
+  world's own Disorient Trap goes off at its pickup, its timer at 660 with sound 82, from a seed
+  the helper took). Both received traps run in the game, 2026-11-19 ("The Linux helper", above);
+  this world's own not.
+- **Its own runtime.** The C++ runtime is linked in, so it needs only glibc from the game's
+  container, which may be older than the one it was built with: `libc`, `libm` and `ld-linux`
+  (its dynamic loader), and on a glibc before 2.34, which keeps them out of `libc`, `libdl` and
+  `libpthread` too (`CMakeLists.txt` links both; `tools/build_apworld.py` also allows `librt`). A
+  build on a newer glibc asks for its newer symbol versions and would fail to load under an older
+  one, so a release builds it in the Steam Runtime's SDK, sniper, the runtime the game asks Steam
+  for (`docs/re/builds.md`, "B1 on Linux"), in CI too (`native-linux-runtime`, then
+  `native-linux-runtime-check`), and `tools/build_apworld.py` refuses one that needs a glibc
+  newer than 2.31, a glibc version with no number (`GLIBC_PRIVATE`), or a version of any library
+  but glibc's, libstdc++'s among them (its versions read from `.gnu.version_r`, `client/elf.py`).
+  The SDK is the image `registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261021.266025`,
+  pinned by its digest
+  `sha256:bb30053d3cd19d35c76ae69b2790dbaa1430448006f8240cb6d7e723f2d1940e` (the registry's
+  `Docker-Content-Digest` for that tag, read 2026-11-20). Its versions are the snapshot's
+  published package list, `com.valvesoftware.SteamRuntime.Sdk-amd64,i386-sniper.manifest.dpkg`
+  in <https://repo.steampowered.com/steamrt-images-sniper/snapshots/3.0.20261021.266025/> (read
+  2026-11-20): `libc6` 2.31-13+deb11u14, `gcc-14` and `g++-14` 14.2.0-19~steamrt3.1, `cmake`
+  3.25.1-1~bpo11+1+bsrt3.1 and `ninja-build` 1.10.1-1. CI's build there (the `libzexion_ap-runtime`
+  artifact of e9cfad2's run, `libzexion_ap.so` `fba8ed52…`) ran in the game, 2026-11-20, B1 on
+  Linux, Flatpak Steam on the test PC (the game on the Flatpak runtime's glibc, `/run/parent/…`):
+  `helper.py status` answered (`zexion-ap 1.2.0 build=B1 hooked=1`, 165 frame calls a second from
+  `SWHardwareEnd`), the helper dressed run 3's save before the client attached, then, with it,
+  ARCHIPELAGO CLIENT CONNECTED., a received Missile Container's popup opening and closing, and the
+  title screen's lines, as the owner saw them; native Steam not tried (a Steam Deck run of a later CI build, 2026-11-20, loaded the mod: "Seen on a Steam Deck, and a Linux PC's sync", above). Read on
+  the
+  test PC, 2026-11-18: the Steam Runtime installed there (sniper 3.0.20261021) ships glibc 2.31
+  (its `usr-mtree.txt.gz` lists `libc-2.31.so`); Flatpak's Steam runs on the Flatpak runtime
+  `org.freedesktop.Platform` 26.08, whose glibc is 2.44 (`strings` of its `libc.so.6`); a build
+  there on glibc 2.44 asks for up to `GLIBC_2.38` (`objdump -T`) and nothing from libstdc++
+  (`readelf -d`: `libc`, `libm` and `ld-linux` only, glibc 2.44 having `libdl` and `libpthread`
+  in `libc`). Under Flatpak's Steam the game ran on the
+  glibc the container takes from outside it (`/run/parent/usr/lib/x86_64-linux-gnu/libc.so.6` in
+  its `/proc/<pid>/maps`), and the build needing 2.38 loaded (2026-11-18). That the container
+  takes the newer of the runtime's and the host's is assumed (pressure-vessel's documented rule);
+  without Flatpak it is not checked. Checking a local build's versions before a run: "Running it
+  in the game", step 1, above.
+
 ## Building
 
-Windows only: Visual Studio 2022 or later with the C++ workload, and CMake 3.20 or later, with a
+Windows: Visual Studio 2022 or later with the C++ workload, and CMake 3.20 or later, with a
 multi-config generator (the default Visual Studio one; `CMakeLists.txt` refuses single-config
 ones, and another compiler than MSVC). From the repo root:
 
@@ -2191,19 +3734,93 @@ The helper lands in `native/build/Release/zexion_ap.dll` (gitignored), the proxy
 `native/build/proxy/Release/version.dll`. The C runtime is linked statically, so the helper needs
 nothing the game doesn't already load.
 
+Linux: GCC or Clang, and CMake 3.20 or later (`uv pip install --python .venv cmake` puts one
+in the venv). From the repo root, the same folder, one config:
+
+```sh
+cmake -S native -B native/build
+cmake --build native/build -j
+ctest --test-dir native/build --output-on-failure
+.venv/bin/python -m pytest tests/test_native_linux.py
+```
+
+That builds `native/build/libzexion_ap.so` (the Linux helper), the test build
+`libzexion_ap_hooktest.so`, which serves any program, and the stand-in game `zap_fake_game`, a
+fixed-address executable as the game is, calling `SDL_GL_SwapWindow` from a stand-in
+`libzap_sdl_stub.so`. The stand-in exports the game's own symbol names, the mangled ones as asm
+labels, at the game's own offsets (`gGameState` one array in `.bss` with the flags, the player state, the
+pools and the message slots at their offsets, and the code the helper patches at its real offsets
+within the functions that hold it: `fake_game.cpp`), so the helper's one table finds everything by
+the names `docs/re/linux.md` gives and the client's own `linux_targets.resolve` gives the stand-in's
+`config`. `zap_fake_game_bad` is the same program with `gCurrentRando` in `.data` instead of the
+`.bss`, for the helper's start-up check failing (a `config` refused with its reason, the
+self-configuring start saying it once). ctest runs `tests/core_tests.cpp` (build ids, replies);
+`tests/test_native_linux.py` preloads both builds into the stand-in game ("The Linux helper"),
+`zap_newgame_tests` runs the shared new-game logic (`linux/tests/newgame_tests.cpp`), and
+`zap_patch_tests` runs the Linux build's code patches side by side with the game's bytes
+(`linux/tests/patch_tests.cpp`, "The map"), `zap_translation_tests` the label builder's call
+(`linux/tests/translation_tests.cpp`, "Translations") and `zap_feats_tests` the Steam export's
+answer in a program with no `libsteam_api` (`linux/tests/feats_tests.cpp`);
+`libzap_swap_wrapper.so` (`linux/tests/swap_wrapper.cpp`) is a stand-in for another library's
+`SDL_GL_SwapWindow`, preloaded ahead of the helper by the wrapper tests (a frame function's
+call through it, a repeated call, a call from another function: "The Linux helper", "The frame
+call"), and
+`tests/test_native_linux_init_order.py` reads the helper's sources for globals built too late,
+and, with a build, the order of its `.init_array` ("The Linux helper", "Start-up", for what it
+covers);
+`ZEXION_NATIVE_BUILD` points it at another build folder than `native/build`.
+CI runs all of it on Ubuntu, with `ZEXION_REQUIRE=helper`, and both Python files again against the
+file that ships: the `native-linux-runtime-check` job builds the stand-in game and the test helper
+as `native-linux` does, puts the Steam Runtime build (the `native-linux-runtime` job's artifact)
+where that job's own `libzexion_ap.so` was, and runs them (the release helper does nothing in
+another program, exports only the calls it stands in for, and its `.init_array` is in order); the
+glibc-2.31 build itself is loaded on the runner's newer glibc, not in the Steam Runtime. A job of its
+own, `release-dry-run` (Windows, after `native-linux-runtime`), does what `release.yml` does with
+that artifact: builds the DLLs, downloads it into `native/build` and runs
+`tools/build_apworld.py --out <scratch>` (a dry run of the release, so a release that would refuse
+its own artifact, its age check against `native/`'s sources among them, fails in CI, not at the
+release), keeping what it built, the apworld and both archives, as the `release-dry-run` artifact
+for a week. It is a job apart so that the Windows build and tests do not wait for, or fail with, the
+Steam Runtime container job (a registry that is down).
+
 CI builds both, runs the ctest tests, and runs `tests/test_native.py` on Windows, which loads
 the build into a sleeping Python process (no known build, so nothing is hooked) and checks the
-pipe and unloading. That test skips without a build. In CI, where `ZEXION_REQUIRE=helper`
+pipe and unloading, and that a production helper in a host that is not the game answers
+`offline_put` with `error not the game` (it writes no folder there). That test skips without a build. In CI, where `ZEXION_REQUIRE=helper`
 is set, a missing build fails the job instead (`test_the_helper_is_built_where_ci_requires_it`).
+
+**The tests never write the real folders** ("Seed files in the save folder", "Test builds"). Every
+test program and the test builds of the helpers (`zexion_ap_hooktest.dll`, `libzexion_ap_hooktest.so`)
+link **the test-only build of the core**, `zap_core_test` (Linux `zap_shared_test`), which compiles
+`src/offline.cpp` and `src/offline_fs_win.cpp` (`src/offline_fs_posix.cpp` on Linux) with
+`ZAP_TEST_BUILD` set by CMake: each write primitive in them (`write_whole`, `make_folder`) refuses a folder that is not strictly inside
+the temporary folder, links resolved, or is one of the real folders (`restrict_to_test_folder`), so a
+unit test handed a real folder writes nothing. The release build (`zap_core`, `zap_shared`) is
+compiled without it. **The canary** (`tests/canary.cpp`, `zap_canary`) is a CTest fixture every test
+requires: `canary_before` records the real save folders' seed copies and the real per-user folders'
+every file (name, size, write time; absent folders too) and `canary_after`, run last whatever
+failed, fails if any changed; `tests/conftest.py` has the same for pytest as a session fixture.
+Run the tests with `ZEXION_SAVE_DIR` unset and `LOCALAPPDATA` or `XDG_DATA_HOME` pointed at a scratch
+folder if you like: the canary finds the real folders through the operating system.
 
 Most ctest tests run against **the stand-in game**: the test program's own data and functions,
 laid out as the helper expects the game's (`tests/stand_in.h`, `tests/stand_in_menu.h`) and
 configured by RVA like the real game. A test's source is `tests/<name>_tests.cpp`
 (`apply_test.cpp`, `unload_test.cpp` and `proxy_test.cpp` for `apply_in_frames`,
-`unload_under_load` and `proxy`). They share `tests/check.h` (with one test of a code patch on a
+`unload_under_load` and `proxy`). They share `tests/check.h`, which the Linux tests include too (with one test of a code patch on a
 page of its own, `check_code_patch`, that `game` and `mapmarks` run on theirs); `tests/fake_gl.h` is
 the fake OpenGL of `apitem` and `offline`; `tests/pipe_client.h` is the pipe client of `parts`,
 `apply_in_frames` and `unload_under_load`, and the last two's busy threads and wait for an unload.
+A test reads the stand-in's code the helper patches (`.zapcode` in `tests/stand_in.h`, a section
+that is read and execute) only through volatile (`code_byte`, `code_is` in `tests/check.h`),
+never with a plain `memcmp`. The `game` and `offline` tests failed in CI jobs whose MSVC was
+19.52.37029.0, with the same sources passing on 19.51 (four runs: 4a32d47, c5500c7, e9ecd2f,
+9809090); the cause is not reproduced. The working guess is that the optimizer took such an array,
+not writable, as holding its initializer, so a patch the helper made read as not made (the
+text-cut and seen-marker checks inside them). The first guess, the linker folding identical
+code (`/OPT:NOICF`), was disproved by the c5500c7 run. With the reads through volatile, CI runs
+44643254927 (61ecc7c) and 44643374457 (99f12f3) compiled the Windows native job with MSVC
+19.52.37029.0 and passed: that is the evidence for the fix, not a confirmed cause.
 
 - `parts`: the import-table hook and the trampoline (an exception raised behind it caught in
   front), `game_mem.h`'s menu, panel and label readers, its handler-slot swap, its memory check
@@ -2211,7 +3828,8 @@ the fake OpenGL of `apitem` and `offline`; `tests/pipe_client.h` is the pipe cli
   (one that fails held), the build check, the pipe and `CellWatch` (cell_watch.h: a pickup
   needs two looks in play, a list that changed or a reset starts over, a cell put back is told).
 - `requests`: the request parsers, the popup text's layout and the mailbox.
-- `game`: the `discs` and `@N NAME` parsers, configuring, applying, the major-item list's fill (an
+- `game`: the `discs` and `@N NAME` parsers, configuring (every required key missing refused, from a
+  client's config and from the helper's own), applying, the major-item list's fill (an
   AP save's only, each icon once, by item ID, up to 26), R'Talva X34 Y51's marker hidden (every
   frame while flag 154 is clear, by its shown byte; shown again on the flag, off the logo frame and
   on restore; no stand-in for names; another type left alone), this player's own Scrap Metal
@@ -2229,7 +3847,10 @@ the fake OpenGL of `apitem` and `offline`; `tests/pipe_client.h` is the pipe cli
   again, a client gone drops), the received shield, scraps' drops, traps and death, this world's own
   traps and disks watched by their map cells (a pickup, a load that is none, a pickup a load undid,
   made again before play settled, or carried to another slot's save, and a TELEPORT TO's countdown
-  and load; an own disk's count with no client), the ASSIST watch and the scanner's text, and RETURN
+  and load; an own disk's count with no client), the ASSIST watch and the scanner's text, the Intel
+  Chip, ASSIST lock, scanner line, equipment screen and pause row applied only in the look's own
+  save (a client's seed put or its labels, another known seed's save, a normal save, none, the
+  client gone, the offline look in its save), and RETURN
   HOME WITH THE DISKS? through the frame call (its fade and popups, a save or a door in its place, a
   request lapsing outside home's cell, at a start that is not home too, the `mission_prompt` parser,
   a death's own fade left alone, the helper's own popup holding the fade while it is the game's last
@@ -2255,18 +3876,32 @@ the fake OpenGL of `apitem` and `offline`; `tests/pipe_client.h` is the pipe cli
   row's disc and the file select's logo in its colors painted through a fake OpenGL, the
   translations' icon sheets painted and cleared (and left alone where not as traced; each
   sheet's icons made once), the label parser.
-- `equip`, `pause`, `files`, `intel`, `title`, `mapmarks`, `mission`, `offline`: the part of that
+- `equip`, `pause`, `files`, `intel`, `title`, `mapmarks`, `mission`, `offline`, `offline_look`: the part of that
   name (`files`: the disk count and the AP logo; `title`: also its two lines built in English(HD)'s
   font and back to pixels, hidden there under a menu (Option, the file select, a client connecting
   meanwhile, English(HD) picked there), none made under a menu, with `menu_state` unreadable and
   with the game's line gone, and the default English's lines following the © whatever the menu;
-  `offline`: the seed file, its match and disk count, the folder, the cache check, `offline_put`, a
-  stand-in game dressed and undressed, the look held through a menu (the files read again, a read of
-  no known seed, a client going away, ASSIST locked again in the same frame call), a notice
-  withdrawn with its save, the not-connected warning again after a client came and went, a seed put
-  with a client, the AP saves' slots, and the file select's logo through the frame call: painted,
-  whitened through a new game's fade, and cleared by `put_back_files`, and a cache missing a key
-  refused).
+  `offline`: the seed file, its match and disk count, the folder, the cache check, `offline_put`,
+  the seed's text, crc and merge, the slots' seeds from the stand-in game's memory
+  (`Game::saved_seeds`) and `SavedSeeds`, and the seed copies in a stand-in save folder (a put, a
+  read, a put waiting for a slot, `restrict_to_test_folder` with a junction, the write primitives'
+  refusal); `offline_look`: a stand-in game dressed and undressed, the look held through a menu (the
+  files read again, a read of no known seed, a client going away, ASSIST locked again in the same
+  frame call), a notice withdrawn with its save, the not-connected warning again after a client
+  came and went, a seed put with a client, the AP saves' slots, the file select's logo through the
+  frame call (painted, whitened through a new game's fade, and cleared by `put_back_files`), and the
+  text window's cut under a cache's config).
+- `findaddr`: the helper's own address scan ("Finding its own addresses") on synthetic code: both
+  kinds, the addend, exactly once (none, twice, overlapping matches), wildcards, the ends of the
+  code, patterns that disagree, texts it cannot read, each of the generated table's patterns on its
+  own readable and its names once each, the comparison of a client's addresses with the scan's, and an unknown
+  build refused. With `ZEXION_EXE` naming a copy of the game's exe, it also scans that exe's
+  `.text`, and `find_in_image` on the copy mapped as an image, and fails unless every target is
+  found, at the same addresses by both (`tests/test_native_scan.py` compares the
+  addresses with the client's); it skips that without one, so never in CI. `apply_in_frames`
+  checks `hello`'s `scan` and `addresses` in a stand-in game, which no scan can read, and that the
+  loaded helper's copy thread writes a seed's copy into the test's save folder once the stand-in
+  game's slot holds the seed (the frame calls publish the slots).
 - `translation`: the translations, on a stand-in English(HD) (its tables as the game's parser leaves
   them): the text helpers, the tables' entries and their room, the popups in the borrowed areas
   (taking turns, waiting, emptying, the whole run, too long for it: the pixel text and the slot's
@@ -2316,18 +3951,37 @@ the fake OpenGL of `apitem` and `offline`; `tests/pipe_client.h` is the pipe cli
 
 | File | What |
 |---|---|
-| `dllmain.cpp` | the hook, the pipe's requests, the wrappers the game's menus call |
+| `dllmain.cpp` | the hook, the frame call, the pipe's requests, the unload, the wrappers the game's menus call |
+| `host_offline.h`, `host_offline.cpp` | the Windows helper's seed files, its own scan and its notes, and the copy thread (`HostOffline`) |
+| `game_requests.h`, `game_requests.cpp` | the requests that act on the game, one table for both helpers, and which of them set something a client's going puts back |
+| `offline_inbox.h`, `offline_inbox.cpp` | what the serving thread hands the game's thread of the seeds (the files read, the seeds put, those not kept), for both helpers |
 | `game_calls.cpp` | `Game`: configure, grants, popups, shields, deaths, traps, each part's watch |
 | `trap.h`, `trap.cpp` | the traps' codes, names, the player state's fields and sounds the game's touch sets, and the AILMENTS tests' patches |
 | `addresses.h` | `GameAddresses`: the configured addresses, one per `config` key, which every part reads |
+| `offline_fs.h`, `offline_fs_win.cpp`, `offline_fs_posix.cpp` | what `offline.cpp` takes from the file system, one implementation a platform, with the per-user folders and (Windows) the address cache; built with `ZAP_TEST_BUILD` in the test-only core (`zap_core_test`), whose write primitives refuse any folder that is not a test's own ("Seed files in the save folder", "Test builds") |
 | `game_offline.cpp` | `Game`'s offline look, and its watches of this world's own traps and disks by their map cells (`watch_own_traps`, `watch_own_disks`), which run with a client too |
 | `cell_watch.h` | `CellWatch`: a list of map cells looked at every frame, which turned collected or back since the look before, and after how many looks in play (the two watches above share it) |
 | `requests.cpp` | the requests' parsers |
+| `newgame.h`, `newgame.cpp` | new games (`NewGames`: the plan, the seed's placement, the RANDOMIZER route), which `Game` and the Linux helper share |
+| `choice.h`, `choice.cpp` | the ARCHIPELAGO choice on the game-mode panel and its start (`start_archipelago`), shared the same way |
+| `platform.h` | `<windows.h>`, or on Linux the few Windows type names the shared sources use |
 | `text.cpp` | the popups' text layout, the labels' and the capitals the 8 x 8 font draws; the text window's cut patch (`text_cut_patch`) |
-| `pipe.cpp`, `mailbox.cpp` | the pipe; the hand-off to the game's thread |
+| `pipe.cpp`, `mailbox.cpp`, `mailbox_serve.cpp` | the pipe; the hand-off to the game's thread (`mailbox_linux.cpp`: the Linux helper's; `mailbox_serve.cpp`: the game thread's half, shared) |
 | `iat.cpp` | the import-table hook and trampoline |
 | `build.cpp` | the known builds |
-| `game_mem.h`, `game_mem.cpp`, `game_layout.h` | fault-safe memory access; code patched and put back (`game_mem.h`'s `CodePatch`, for `TextCut`, `SeenMarker` and, while a trap runs, `trap.h`'s `HitPatch` and `WavePatch`); the layouts several parts share |
-| `apitem`, `looks`, `menu`, `intel`, `scan`, `equip`, `pause`, `files`, `mission`, `offline`, `mapmarks`, `title`, `feats`, `translation` | one part each, as named above (`menu`: ARCHIPELAGO and the ASSIST lock; `feats`: Feats and achievements in AP saves; `translation`: Translations) |
+| `findaddr.h`, `findaddr.cpp`, `findaddr_patterns.h` | the helper's own address scan: the rules, and `client/patterns.py`'s patterns as C++ (generated by `tools/gen_native_patterns.py`; never edit it) |
+| `feats.cpp`, `feats_win.cpp`, `feats_linux.cpp`, `feats_ending.h` | the Feats guard: the shared part, each platform's ending patch and Steam handling, and the ending's patch both make |
+| `game_mem.h`, `game_mem.cpp`, `game_mem_win.cpp`, `game_mem_linux.cpp`, `game_layout.h` | fault-safe memory access (`game_mem_win.cpp`, `game_mem_linux.cpp`: each platform's); code patched and put back (`game_mem.h`'s `CodePatch`, for `TextCut`, `SeenMarker` and, while a trap runs, `trap.h`'s `HitPatch` and `WavePatch`); the layouts several parts share |
+| `kept.h` | `Kept`: a global the helper never destroys (the Linux helper's threads run through the game's exit) |
+| `apitem`, `looks`, `menu`, `intel`, `scan`, `equip`, `pause`, `files`, `mission`, `offline`, `mapmarks`, `title`, `feats`, `translation` | one part each, as named above (`menu`: the ASSIST lock; `feats`: Feats and achievements in AP saves; `translation`: Translations) |
 
 `proxy/` is the proxy `version.dll`.
+
+`linux/` is the Linux helper: `src/core.cpp` (the known builds, the build id note, the replies, the
+token's private folder),
+`src/helper.cpp` (the constructor, the socket's thread, the frame call, `config` and the
+requests that act on the game), and in `tests/` the ctest tests, the stand-in game and its
+stand-in SDL. It also builds every source of `src/` but `dllmain.cpp`, `host_offline.cpp`, `iat.cpp`,
+`pipe.cpp`, `build.cpp`, `findaddr.cpp`, `mailbox.cpp`, `game_mem_win.cpp`, `feats_win.cpp` and
+`offline_fs_win.cpp`, with `game_mem_linux.cpp`, `mailbox_linux.cpp`, `feats_linux.cpp` and
+`offline_fs_posix.cpp` for the Windows parts (`src/platform.h` gives them the few Windows type names they use).

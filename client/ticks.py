@@ -6,18 +6,39 @@ language the mod's text is not made for).
 
 Each tick asks the helper only when something changed or a retry is due, and keeps what it
 told in client/state.py (``HelperState``, mostly). client/zexion_client.py runs them (its
-``poll``, through ``side_tick``, so a failing one never stops items or checks), only while a
-helper is attached, except offline_tick, shields_tick and deathlink_tick, which check.
+``poll``, through ``side_tick``, so a failing one never stops items or checks) through the helper
+there is (``helper_link``): the Windows helper, or with the game's Linux build the Linux helper
+(``configure_linux``, and ``linux_seed_tick``, which only it has), the same tick for both except
+where it is said. offline_tick (the Windows helper's), shields_tick and deathlink_tick check
+for themselves, and linux_keepalive_tick is run by zexion_client's ``keepalive_loop`` as a task
+of its own.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import stat
 import time
+from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import aplabels, discs, game, ids, native, newgame, offline, reconcile, shields, state
+from . import (
+    aplabels,
+    discs,
+    game,
+    ids,
+    linux_helper,
+    native,
+    newgame,
+    offline,
+    patterns,
+    reconcile,
+    shields,
+    state,
+)
 from .ids import ITEM_ID_BASE, LOCATION_ID_BASE
 from .storage import hint_note, hints_used, popped, store, store_popped
 
@@ -34,6 +55,11 @@ OFFLINE_FAILED = (
     "client won't have it, and if the mod didn't get it at all, the file select's disk counts "
     "and your own traps won't work either."
 )
+# The same on Linux, where the mod took the seed for this run but couldn't keep it.
+LINUX_OFFLINE_FAILED = (
+    "Couldn't save this seed's file for the mod (details in the log): your own traps and disks "
+    "work in this run of the game, but not in a later one started without the client."
+)
 
 # The client's window shows what the player acts on (the connection, the mod, ARCHIPELAGO,
 # warnings); what it sets up in the game for the seed is a detail, shown with --verbose.
@@ -49,6 +75,36 @@ NEWGAME_POLL_SECONDS = 1.0
 REFUSED_RETRY_SECONDS = 5.0  # before asking the helper again after it refused a request
 OFFLINE_WRITE_SECONDS = 5.0  # between looks at what the helper needs without the client
 DEATH_RETRY_SECONDS = 1.0  # before asking the helper again to deal a received death
+# How long a helper dropped may be attached again after, and how long a step is held back for one
+# lost or let go: the Windows helper until it attaches (poll), the Linux helper until it is
+# configured (linux_mod_lost, plan_give), as most failures pass (no frame while the game is in
+# the background, a socket that closed).
+HELPER_RETRY_SECONDS = 30.0
+
+
+@dataclass(frozen=True)
+class Link:
+    """The helper a poll's ticks talk to, and what it was told: the Windows helper (``ctx.helper``,
+    ``ctx.told``) or, with the game's Linux build, the Linux helper (``LinuxMod``, with its own
+    ``told``)."""
+
+    helper: native.Helper | linux_helper.LinuxMod
+    told: state.HelperState
+    linux: bool
+
+
+def helper_link(ctx: ZexionContext) -> Link | None:
+    """The helper a tick may use now, or None. The Windows helper once it is attached. The Linux
+    helper only on the connection it was configured on (``LinuxMod.current``), for every tick: a
+    request on one made since (a closed connection is made again by the next read) reaches a
+    helper that has no client on it, which would keep what it is told past that connection's
+    close; the next poll configures it again (``configure_linux``) before any tick."""
+    if ctx.helper is not None:
+        return Link(ctx.helper, ctx.told, False)
+    mod = ctx.linux_mod
+    if mod is not None and mod.current():
+        return Link(mod, mod.told, True)
+    return None
 
 
 async def attach_helper(ctx: ZexionContext) -> bool:
@@ -60,6 +116,11 @@ async def attach_helper(ctx: ZexionContext) -> bool:
     developer's own build (native/build, ZEXION_DLL), the game folder's copy of another version
     loaded by the proxy meanwhile, replaced with the client's build on a later attach once it
     unloads; nor for one turned off (native.ModDisabled)."""
+    if game.on_linux(ctx.game_conn):
+        # No Windows helper there, ever, while this game runs, and nothing to say: the Linux
+        # helper runs every part. Nothing dropped (drop_helper would reset the new game the
+        # Linux helper holds: configure_linux).
+        return False
     dll = native.default_dll()  # used when the game has none loaded (no proxy in its folder)
     notes: list[str] = []
     try:
@@ -80,18 +141,19 @@ async def attach_helper(ctx: ZexionContext) -> bool:
         if ctx.said("helper detail", str(exc)):
             log.warning(f"The helper could not be used: {exc!r}")
         ctx.drop_helper()
+        run = ctx.run
         if exc.old_gone:
-            ctx.swap_pending = False  # nothing left to wait for: the old helper is gone
+            run.swap_pending = False  # nothing left to wait for: the old helper is gone
         # One that didn't unload (a menu open, a trap waiting or running) may on a later try:
         # worth waiting for, as for a helper lost, but asked only every REFUSED_RETRY_SECONDS
         # (each try has the old helper put back what a client going away does).
         if isinstance(exc, native.NotUnloaded):
-            ctx.attach_again_at = time.monotonic() + REFUSED_RETRY_SECONDS
-            ctx.swap_pending = True  # stays until a helper attaches or the game closes
+            run.attach_again_at = time.monotonic() + REFUSED_RETRY_SECONDS
+            run.swap_pending = True  # stays until a helper attaches or the game closes
             return True
         return not isinstance(exc, (native.ModFixable, native.ModDisabled))
     ctx.said.clear("helper", "helper detail")
-    ctx.swap_pending = False
+    ctx.run.swap_pending = False
     # A helper still loaded from before may hold a lock, labels (taken back unless this seed's
     # save is loaded, where this seed's are sent over them) and so on: it is told everything
     # again, and told the client is back if the save was played offline.
@@ -141,20 +203,21 @@ async def tell(
     return True
 
 
-async def toggle_tick(ctx: ZexionContext, toggle: state.Toggle, want: bool, spec: tuple) -> None:
+async def toggle_tick(toggle: state.Toggle, want: bool, spec: tuple, helper) -> None:
     """Tell the helper to turn a setting on or off (ASSISTS: the options menu's ASSIST entry
     locked, docs/re/memory.md "The assist menu"; INTEL: the game's Area Map named INTEL CHIP,
-    its map reveal off, "Intel Chips"). Sent when that changes, or to a new helper."""
+    its map reveal off, "Intel Chips"). Sent when that changes (``toggle``: what it last took),
+    or to a new helper."""
     requests, replies, notes = spec
-    if await tell(ctx.helper, toggle, want, requests[want], replies[want]) and notes[want]:
+    if await tell(helper, toggle, want, requests[want], replies[want]) and notes[want]:
         detail(notes[want])
 
 
-async def discs_helper_tick(ctx: ZexionContext, p: Poll) -> None:
-    """With the OS Install Disks goal, give the helper the count and the scanner's line while this
-    seed's save is loaded (docs/re/memory.md, "The scanner"), and take them back otherwise.
-    Sent when that changes, or to a new helper."""
-    helper, told, conn = ctx.helper, ctx.told, ctx.conn
+async def discs_helper_tick(ctx: ZexionContext, p: Poll, helper, told: state.HelperState) -> None:
+    """With the OS Install Disks goal, give the helper (``told``: what it was told) the count and
+    the scanner's line while this seed's save is loaded (docs/re/memory.md, "The scanner"), and
+    take them back otherwise. Sent when that changes, or to a new helper."""
+    conn = ctx.conn
     hunt = conn.hunt if conn is not None else None
     seed = ctx.seed_state
     if hunt is not None and seed.dressed:
@@ -249,6 +312,26 @@ async def offline_config(ctx: ZexionContext) -> str | None:
     return text
 
 
+def seed_parts(ctx: ZexionContext, p: Poll, conn: state.Connection) -> tuple:
+    """What a seed's file holds beside its table, start and Intel Chips (offline.seed_text's
+    ``lock``, ``disc_info`` and ``traps``), the same for the whole file (offline_seed) and the slot
+    data's alone (linux_seed). Assist Unlock lifts the lock in every save of the seed, loaded in
+    this connection or not (``conn.lock_assists`` is the slot data's until this seed's save is
+    seen). With the OS Install Disks goal and the items listed: what every save of the seed
+    shares, and this world's own disks' cells, from which the helper counts each save's own from
+    its map (the file select's entries, and a save loaded with no client), as the client counts
+    the loaded one's (discs.owned)."""
+    hunt = conn.hunt
+    disc_info = None
+    if hunt is not None and conn.items_listed:
+        shared = discs.owned(hunt, p.codes, ())
+        own = offline.grid_cells(conn.plan.cells, hunt.locations)
+        disc_info = (shared, hunt.required, discs.scan_line(hunt.required), own)
+    cells = conn.plan.cells
+    traps = [(cells[i][1] * ids.MAP_SIZE + cells[i][0], code) for i, code in conn.traps.items()]
+    return conn.lock_assists and not ctx.assists_unlocked(), disc_info, traps
+
+
 def offline_seed(ctx: ZexionContext, p: Poll) -> str | None:
     """This seed's file for the helper to dress its saves without the client (client/
     offline.py), or None while it is not known yet (the items or the labels not listed yet)."""
@@ -259,42 +342,29 @@ def offline_seed(ctx: ZexionContext, p: Poll) -> str | None:
     if built is None:
         return None
     labels = aplabels.labels_request(built[0]) if built[0] else None
-    hunt = conn.hunt
-    disc_info = None
-    if hunt is not None:
-        # What every save of the seed shares, and this world's own disks' cells: the helper
-        # counts each save's own from its map (the file select's entries, and a save loaded
-        # with no client), as the client counts the loaded one's (discs.owned).
-        shared = discs.owned(hunt, p.codes, ())
-        own = offline.grid_cells(conn.plan.cells, hunt.locations)
-        disc_info = (shared, hunt.required, discs.scan_line(hunt.required), own)
-    cells = conn.plan.cells
-    traps = [(cells[i][1] * ids.MAP_SIZE + cells[i][0], code) for i, code in conn.traps.items()]
+    lock, disc_info, traps = seed_parts(ctx, p, conn)
     return offline.seed_text(
-        conn.plan.table,
-        conn.plan.start,
-        conn.intel_chip,
-        # Assist Unlock lifts the lock in every save of the seed, loaded in this connection or
-        # not (conn.lock_assists is the slot data's until this seed's save is seen).
-        conn.lock_assists and not ctx.assists_unlocked(),
-        disc_info,
-        labels,
-        traps,
+        conn.plan.table, conn.plan.start, conn.intel_chip, lock, disc_info, labels, traps
     )
 
 
 async def offline_tick(ctx: ZexionContext, p: Poll) -> None:
     """Every few seconds, send the helper what it needs without the client (client/offline.py)
     when it has changed: the addresses for this build, and this seed's file. The helper writes
-    them (``offline_put``), from inside the game, so they land where the game reads them."""
+    them (``offline_put``), from inside the game, so they land where the game reads them. The
+    seed's file is also the helper's way to know this client's seed (its look applies in that
+    seed's save), so with the config built and no seed text yet, the next poll looks again."""
     helper, told = ctx.helper, ctx.told
     if helper is None or time.monotonic() < told.offline_at:
         return
-    told.offline_at = time.monotonic() + OFFLINE_WRITE_SECONDS
     seed_name = ctx.server_seed_name or ctx.seed_name  # the server's (RoomInfo)
     if not seed_name or not ctx.slot:
         return
     config, seed = await offline_config(ctx), offline_seed(ctx, p)
+    # With the config built and no seed text yet (the server has not listed the items), the next
+    # poll looks again: the helper's look for this seed waits for its file.
+    if seed is not None or config is None:
+        told.offline_at = time.monotonic() + OFFLINE_WRITE_SECONDS
     name = offline.seed_file_name(seed_name, ctx.team, ctx.slot)
     for kind, text, file in (("config", config, ""), ("seed", seed, name)):
         if text is None or told.offline_sent.get(kind) == text:
@@ -324,11 +394,12 @@ async def offline_tick(ctx: ZexionContext, p: Poll) -> None:
             log.warning(f"The helper did not keep the offline {kind} file: {reply}")
 
 
-async def labels_tick(ctx: ZexionContext) -> None:
+async def labels_tick(ctx: ZexionContext, helper, told: state.HelperState) -> None:
     """Once the server has said what each location holding another player's item holds, send
-    the helper a label per map cell (client/aplabels.py), while this seed's save is loaded. While
-    another save (or none) is loaded, and after a disconnect, take them back."""
-    helper, told, conn, seed = ctx.helper, ctx.told, ctx.conn, ctx.seed_state
+    the helper (``told``: what it was told) a label per map cell (client/aplabels.py), while this
+    seed's save is loaded. While another save (or none) is loaded, and after a disconnect, take
+    them back."""
+    conn, seed = ctx.conn, ctx.seed_state
     if conn is None or not seed.dressed:
         if not told.labels_held or time.monotonic() < told.labels_retry_at:
             return
@@ -389,9 +460,9 @@ def stored_shields(ctx: ZexionContext, key: str) -> int | None:
 
 
 async def shields_tick(ctx: ZexionContext, received: list[int]) -> None:
-    """Spawn received Energy Shields not given yet, one at a time, through the helper, and
-    count each in the server's data storage once the game shows it up in play (client/
-    shields.py)."""
+    """Spawn received Energy Shields not given yet, one at a time, through the helper (with the
+    game's Linux build, the Linux helper), and count each in the server's data storage once the
+    game shows it up in play (client/shields.py)."""
     conn, game_conn, seed = ctx.conn, ctx.game_conn, ctx.seed_state
     if conn is None or conn.shield_key not in ctx.stored_data or game_conn is None:
         return  # no game, or the count not read from the server yet
@@ -404,8 +475,8 @@ async def shields_tick(ctx: ZexionContext, received: list[int]) -> None:
     if sh.pending is not None:
         await confirm_shield(ctx, game_conn, seed, key)
         return
-    helper = ctx.helper
-    if helper is None or not sh.may_spawn(time.monotonic()):
+    link = helper_link(ctx)
+    if link is None or not sh.may_spawn(time.monotonic()):
         return
     if seed.session.holding:
         return  # the ending began in this load: on the next load, as other items (session.py)
@@ -420,9 +491,9 @@ async def shields_tick(ctx: ZexionContext, received: list[int]) -> None:
     # not counted there.
     sh.asking(time.monotonic())
     try:
-        reply = await asyncio.to_thread(helper.request, "shield")
+        reply = await asyncio.to_thread(link.helper.request, "shield")
     except native.ReplyLost:
-        raise  # it may have spawned: looked for (side_tick drops the helper)
+        raise  # it may have spawned (the Linux helper's NoReply too): looked for; helper dropped
     except Exception:  # a cancellation, whose thread may still deliver it, stays pending
         sh.not_sent(time.monotonic())  # never reached the helper, or an error reply
         raise
@@ -489,12 +560,14 @@ async def send_shield_count(ctx: ZexionContext, sh: shields.Shields, key: str) -
 
 async def deathlink_tick(ctx: ZexionContext, step: session.Step) -> None:
     """Send a death of the player's own to the other players, and deal the ones received from
-    them, queued, through the helper, one each time the player is in play (client/deathlink.py)."""
+    them, queued, through the helper (with the game's Linux build, the Linux helper), one each
+    time the player is in play (client/deathlink.py)."""
     seed = ctx.seed_state
     deaths = seed.deaths
     now = time.monotonic()
     state_now = game.NO_SAVE if step.left_seed else step.state
-    if deaths.observe(state_now, now):
+    count = discs.deaths(step.save_stamp)  # a death dealt unseen shows in it (Linux's lost reply)
+    if deaths.observe(state_now, now, count):
         try:
             await ctx.send_death(f"{ctx.player_names.get(ctx.slot, 'A player')} died in Zexion.")
         except Exception as exc:  # a closing connection: this death is not sent
@@ -506,11 +579,27 @@ async def deathlink_tick(ctx: ZexionContext, step: session.Step) -> None:
         # runs (Session.holding; docs/re/memory.md, "DeathLink").
         deaths.owed = 0
         detail("DeathLink: the ending began, so the received deaths queued are dropped.")
-    helper = ctx.helper
-    if not deaths.owed or helper is None or state_now != game.IN_PLAY or now < seed.death_retry_at:
+    link = helper_link(ctx)
+    if not deaths.owed or link is None:
         return
-    deaths.dealing(now)  # a death seen after a lost reply is this one
-    reply = await asyncio.to_thread(helper.request, "die", native.APPLY_SECONDS)
+    if state_now != game.IN_PLAY or now < seed.death_retry_at or deaths.watching:
+        return  # (watching: the death of a lost reply is not settled: one never twice)
+    deaths.dealing(now, count)  # a death seen after a lost reply is this one
+    try:
+        if link.linux:
+            reply = await asyncio.to_thread(link.helper.request, "die")
+        else:
+            reply = await asyncio.to_thread(link.helper.request, "die", native.APPLY_SECONDS)
+    except linux_helper.NoReply:
+        # It may have been dealt: a death seen soon is this one, soon from the next read of the
+        # state (a reply that timed out took the socket's whole timeout, longer than
+        # DEALT_SECONDS, and the next poll configures the helper again before it reads).
+        deaths.reply_lost(time.monotonic())
+        raise  # side_tick drops the Linux helper
+    except Exception:
+        if link.linux:  # it never reached the Linux helper: still queued (a cancellation, which
+            deaths.refused()  # may still deliver it, stays dealing)
+        raise
     if reply == "died":
         deaths.dealt(time.monotonic())
         ctx.said.clear("death")
@@ -528,13 +617,27 @@ NO_ARCHIPELAGO = (
 )
 
 
-async def newgame_tick(ctx: ZexionContext) -> None:
-    """Arm the helper with the AP seed for the next randomizer new game, and report what
-    became of it. Runs in the game loop, the helper's only user. The lines on how to start the
-    seed are made at the first arm of a connection and said by how_to_play."""
-    helper = ctx.helper
-    if ctx.disarm_pending:
-        ctx.disarm_pending = False
+def start_table_build(g) -> str:
+    """The exe SHA-256 the menu's start table was measured on, for this game (newgame.start_table):
+    its own, or for a Linux build the Windows build of the same name's, whose map data, which the
+    table comes from, it shares (docs/re/builds.md, "B1 on Linux")."""
+    if g is None:
+        return ""
+    build = g.build
+    if isinstance(build, patterns.LinuxBuild):
+        same = [b for b in patterns.KNOWN_BUILDS if b.name == build.name]
+        return same[0].sha256 if same else ""
+    return build.sha256
+
+
+async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) -> None:
+    """Arm the helper with the AP seed for the next randomizer new game, and report what became
+    of it. Runs in the game loop, the helper's only user. The lines on how to start the seed are
+    made at the first arm of a connection and said by how_to_play. Without ``offer_choice`` the
+    seed is started from RANDOMIZER only."""
+    run = ctx.run
+    if run.disarm_pending:
+        run.disarm_pending = False
         await asyncio.to_thread(helper.request, "disarm")
     conn = ctx.conn
     if conn is None or conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
@@ -543,8 +646,8 @@ async def newgame_tick(ctx: ZexionContext) -> None:
         if time.monotonic() < conn.newgame_retry_at:
             return  # refused a moment ago
         plan = conn.plan
-        build = ctx.game_conn.build.sha256 if ctx.game_conn is not None else ""
-        choice = not ctx.keep_randomizer and not conn.choice_refused
+        build = start_table_build(ctx.game_conn)
+        choice = offer_choice and not ctx.keep_randomizer and not conn.choice_refused
         text = None
         for offer in (True, False) if choice else (False,):  # ARCHIPELAGO, else RANDOMIZER
             try:
@@ -618,6 +721,238 @@ async def newgame_tick(ctx: ZexionContext) -> None:
         conn.newgame = None  # the helper lost the plan (reloaded): arm again
 
 
+async def newgame_link_tick(ctx: ZexionContext, link: Link) -> None:
+    """newgame_tick through the helper there is. With the game's Linux build, one that armed
+    has answered: its last failure is said again if it fails again (linux_mod_lost)."""
+    await newgame_tick(ctx, link.helper)
+    if link.linux:
+        ctx.said.clear("linux mod")
+
+
+async def configure_linux(ctx: ZexionContext) -> None:
+    """With the game's Linux build: the Linux helper configured once an attach, and again once its
+    connection was made again (linux_helper.LinuxMod, which the step then gives the items
+    through: zexion_client's poll; and the ticks everything else). A helper that can't be reached
+    or refuses is told once and tried again on a later poll (linux_mod_lost)."""
+    g = ctx.game_conn
+    if not game.on_linux(g):
+        return
+    run = ctx.run
+    if run.reattach is state.Reattach.LET_GO and (ctx.conn is None or not ctx.slot):
+        # Let go while no connection steps (zexion_client.leave_helper_tick): the helper dresses
+        # the save itself until one does.
+        return
+    try:
+        mod = ctx.linux_mod
+        if mod is not None and mod.pm is g.pm and not mod.current():
+            # Connected again since (a request with no reply closes the connection): the helper
+            # dropped this client's plan and labels with the old one. Configured afresh.
+            linux_mod_lost(ctx, linux_helper.LinuxHelperError("connected to the helper again"))
+            mod = None
+        if mod is None or mod.pm is not g.pm:
+            ctx.linux_mod = mod = await asyncio.to_thread(linux_helper.LinuxMod, g.pm)
+            run.linux_back_by = 0.0
+            here = (mod.pm, mod.connection)
+            if ctx.linux_configured_on is not None and ctx.linux_configured_on != here:
+                # The helper had no client between the two connections (it takes one closing for
+                # its client gone): a disk picked up meanwhile was its own to count (its own
+                # notice), so the next look takes the disks the save holds for counted, as
+                # attach_helper does on Windows. Not after a failure that kept the connection
+                # (a refused config, say): the helper kept its client then.
+                ctx.load.disks_counted = None
+            ctx.linux_configured_on = here
+    except linux_helper.LinuxHelperError as exc:
+        linux_mod_lost(ctx, exc)
+
+
+def linux_seed(ctx: ZexionContext, p: Poll) -> str | None:
+    """This seed's file for the Linux helper, or None with no connection: what it reads of one,
+    the seed's identity (its table and start), this world's own traps and, with the OS Install
+    Disks goal once the items are listed, the disks (the count every save shares and this
+    world's own disks' cells, which the helper counts at their pickup with no client:
+    Game::watch_own_disks), with no labels: the fallback until offline_seed's whole file, which
+    carries them for the look without the client, is known. Known from the connection's slot
+    data, without waiting for the server's scouts as offline_seed does; the disks join it once
+    the items are listed."""
+    conn = ctx.conn
+    if conn is None:
+        return None
+    lock, disc_info, traps = seed_parts(ctx, p, conn)
+    return offline.seed_text(
+        conn.plan.table, conn.plan.start, conn.intel_chip, lock, disc_info, None, traps
+    )
+
+
+def read_stored_seed(folder: Path, name: str) -> str | None:
+    """The seed file ``seeds/NAME.txt`` in the helper's data folder ``folder``, read only (the
+    helper alone writes it); None with no such file, or one too large, not text, or not readable."""
+    path = folder / "seeds" / f"{name}.txt"
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        # As the helper reads it: never through a link, and only a plain file (a pipe would block).
+        fd = os.open(path, flags)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None
+            raw = os.read(fd, offline.MAX_FILE + 1)
+        finally:
+            os.close(fd)
+        return None if len(raw) > offline.MAX_FILE else raw.decode("utf-8")
+    except (OSError, ValueError):
+        return None
+
+
+def linux_stored_seed(mod: linux_helper.LinuxMod, name: str) -> str | None:
+    """The seed file the Linux helper keeps under ``name``, read as this client can see it, in the
+    data folder of the token the helper took (``LinuxProcess.token_path``, set once connected);
+    None where it can't be read. The helper has no request that tells what its file holds."""
+    path = mod.pm.token_path
+    return None if path is None else read_stored_seed(path.parent, name)
+
+
+async def linux_seed_tick(ctx: ZexionContext, mod: linux_helper.LinuxMod, p: Poll) -> None:
+    """With the game's Linux build: this seed's file (linux_seed) handed to the Linux helper for
+    this world's own traps, which it sets off at their pickup (native/README.md, "Traps"), and
+    own disks, whose count it shows at their pickup with no client, and once known the whole
+    seed file (offline_seed: its labels, Intel Chips and ASSIST, for the look without the
+    client), from the connection's first poll and again when it changes, looked at every
+    OFFLINE_WRITE_SECONDS. Until the whole file is known, the slot data's text carries the labels
+    and disk counts the helper's file for the seed already holds (``linux_stored_seed``, read once
+    a client run: offline.keep_richer), as a poorer text never replaces a richer file. The helper
+    keeps it as the Windows one does, in its own folder
+    (``stored``, ``unchanged``: native/README.md, "The Linux helper"), for its later runs with
+    no client; one it took but could not keep (no folder for it, too large, a failed write) is
+    its own until the game closes, and not put again."""
+    if time.monotonic() < mod.told.offline_at:
+        return
+    mod.told.offline_at = time.monotonic() + OFFLINE_WRITE_SECONDS
+    seed_name = ctx.server_seed_name or ctx.seed_name
+    if not seed_name or not ctx.slot:
+        return
+    name = offline.seed_file_name(seed_name, ctx.team, ctx.slot)
+    # The whole seed file once known (its labels, for the look with no client: offline_seed, as
+    # on Windows), else what the slot data alone gives, for this world's own traps meanwhile; but
+    # never that once the whole one went in this client run (a reconnect lists the items afresh:
+    # the poorer text would replace the file the look dresses saves from).
+    full = offline_seed(ctx, p)
+    if full is None and name in ctx.linux_full_seeds:
+        return
+    seed = full if full is not None else linux_seed(ctx, p)
+    if seed is None:
+        return
+    if full is None:
+        # A new client run puts the slot data's text before the scouts answer: not over a whole
+        # file a run before left (its labels, for the look without the client).
+        if name not in ctx.linux_stored_seeds:
+            ctx.linux_stored_seeds[name] = await asyncio.to_thread(linux_stored_seed, mod, name)
+        seed = offline.keep_richer(seed, ctx.linux_stored_seeds[name])
+    if mod.told.offline_sent.get("seed") == seed:
+        return
+    request = offline.put_request("seed", seed, name)
+    if len(request.encode()) > offline.MAX_REQUEST:  # it would end the connection
+        if ctx.said("linux seed", "too large"):
+            logger.warning(
+                "This seed's own traps and disks are too many to hand to Zexion's mod on Linux."
+            )
+        return
+    reply = await asyncio.to_thread(mod.request, request)
+    kept = reply in ("stored", "unchanged")
+    # Taken for this run but not kept: no folder, too large, or its write failed.
+    unkept = reply in ("error no folder", "error too large") or reply.startswith("error cannot ")
+    if kept or unkept:
+        mod.told.offline_sent["seed"] = seed
+        if full is not None:
+            ctx.linux_full_seeds.add(name)
+    if kept:
+        ctx.said.clear("linux seed")
+    elif unkept:
+        if ctx.said("linux seed", "not kept"):
+            logger.warning(LINUX_OFFLINE_FAILED)
+            log.warning(f"The Linux helper did not keep the seed's file: {reply}")
+    else:
+        if full is None and (reply.startswith("error bad ") or reply == "error not a seed file"):
+            # The file's lines, not this run's, are what it cannot parse (a file cut short on
+            # disk, say): its labels are lost, the slot data's text alone goes next (the seed's
+            # own traps need one). Any other refusal keeps the text for the next try.
+            ctx.linux_stored_seeds[name] = None
+        if ctx.said("linux seed", reply):
+            logger.warning(
+                "Zexion's mod on Linux didn't take this seed's own traps and disks; they may do "
+                "nothing."
+            )
+            log.warning(f"The Linux helper did not take the seed: {reply}")
+
+
+LINUX_KEEPALIVE_SECONDS = 10.0  # the Linux helper drops a client silent for 30 s
+
+
+async def linux_keepalive_tick(ctx: ZexionContext) -> None:
+    """With the game's Linux build: a ``ping`` to the Linux helper, so a client that means to stay
+    attached is never silent for the 30 s after which the helper takes it for gone (dropping its
+    plan, labels, Intel Chips, ASSIST lock and disk count, and dressing the save with the look
+    without a client). The game loop's own requests and reads keep it busy as a rule, but one
+    poll can wait on the server longer (a stored-data reply, say), and this runs on its own
+    (zexion_client.keepalive_loop). Only for a connection the helper was configured on: one lost
+    is found by the poll's ticks (``current``, configure_linux), not here. A ping that fails
+    is linux_mod_lost, as any tick's: the next request would else make the connection again,
+    which never sent ``config``, and the poll's ticks would use it as configured."""
+    mod = ctx.linux_mod
+    if mod is None or not mod.current():
+        return
+    try:
+        await asyncio.to_thread(mod.request, "ping")
+    except linux_helper.LinuxHelperError as exc:
+        if ctx.linux_mod is mod:  # not one the poll replaced while the ping waited
+            linux_mod_lost(ctx, exc)
+
+
+async def return_home_tick(ctx: ZexionContext, mod: linux_helper.LinuxMod) -> None:
+    """With the game's Linux build, before the finds' follow-ups: a RETURN HOME prompt queued in
+    this load, followed through the Linux helper's connections. One that closes cancels what was
+    asked on it (the disks' goal off: native/README.md, "The Linux helper"), so a prompt queued on
+    another connection than this one is asked about (discs.MISSION_STATUS): dropped before it
+    showed (``not asked``), or shown or answered YES before its ending started (``put back: …``,
+    which the helper says apart from a NO), it is offered again. Followed while on its way; after
+    a YES (``yes: ending when idle ...``) until the ending has started, since a connection that
+    closes before then drops the queued ending too; and while it is up (``shown``), once on each
+    connection, since one that closes then puts YES back to NO's callback, which the status says
+    (``put back``: offered again, as for a YES it dropped before the ending started, which this
+    may not have read yet). One read as shown that then reads ``not asked`` was closed by NO
+    before the connection did; lapsed or ended (``ending started``): no longer followed, so a
+    prompt answered NO is not offered again."""
+    home = ctx.load.return_home
+    here = (mod.pm, mod.connection)
+    if not home.queued or home.shown_on == here:
+        return
+    reply = await asyncio.to_thread(mod.request, discs.MISSION_STATUS)
+    if reply.startswith(discs.PUT_BACK) or (reply == "not asked" and home.shown_on is None):
+        home.again()
+    elif reply == "shown":
+        home.shown_on = here
+    elif reply.startswith("refused"):
+        pass  # no news (no frame yet, say): asked again next poll, not given up on
+    elif not reply.startswith(("asked", "opening", "yes")):
+        home.queued = False
+
+
+def linux_mod_lost(ctx: ZexionContext, exc: Exception) -> None:
+    """The Linux helper failed (in a tick, or giving the step's items) or was connected to again:
+    dropped, and configured again on a later poll, its plan armed again then (a connection that
+    closed lost it: the helper drops a client's plan). One that was configured holds the step back
+    for HELPER_RETRY_SECONDS (zexion_client's poll), as an attach does until the first one is
+    configured; after that, items are written directly, without popups, until it is back. Said
+    once for each distinct failure."""
+    if ctx.linux_mod is not None:
+        ctx.run.linux_back_by = time.monotonic() + HELPER_RETRY_SECONDS
+    ctx.linux_mod = None
+    conn = ctx.conn
+    if conn is not None and conn.newgame is state.NewGame.ARMED:
+        conn.newgame = None  # armed again once the helper answers
+    if ctx.said("linux mod", str(exc)):
+        logger.warning("Zexion's mod on Linux isn't answering right now; trying again.")
+        log.warning(f"The Linux helper failed: {exc}")
+
+
 def how_to_play(ctx: ZexionContext, step: session.Step) -> None:
     """The arm's lines on how to start the seed (newgame_tick), said once a connection by the
     first poll after them that finds no save of this seed loaded (the title, the file select,
@@ -628,18 +963,20 @@ def how_to_play(ctx: ZexionContext, step: session.Step) -> None:
     conn = ctx.conn
     if conn is None or not conn.newgame_lines or not step.left_seed:
         return
-    if ctx.helper is None or conn.newgame is not state.NewGame.ARMED:
+    if (ctx.helper is None and ctx.linux_mod is None) or conn.newgame is not state.NewGame.ARMED:
         return
     for line in conn.newgame_lines:
         logger.info(line)
     conn.newgame_lines = ()
 
 
-async def other_save_tick(ctx: ZexionContext, step: session.Step) -> None:
+async def other_save_tick(
+    ctx: ZexionContext, step: session.Step, helper, told: state.HelperState
+) -> None:
     """Once a load: a randomizer save of another seed in play. If it is an AP save (a seed the
     helper has a file for), the helper and the window tell the player items wait, and the save
-    gets its look (other_save; client/offline.py); a plain randomizer game is left alone."""
-    helper, told = ctx.helper, ctx.told
+    gets its look (other_save; client/offline.py); a plain randomizer game is left alone. What
+    the helper was told is in ``told``."""
     if not step.other_seed:
         # Asked again for the next such save: the helper says it once a load, and again after
         # a reconnect (Game::other_save).
@@ -677,28 +1014,29 @@ async def feats_tick(ctx: ZexionContext, step: session.Step) -> None:
         log.warning(f"The mod's Feats and achievements guard: {detail}")
 
 
-async def language_tick(ctx: ZexionContext) -> None:
-    """Every few seconds while a helper is attached: which language the game shows (its hello's
-    ``lang``). In a translation other than English(HD) the player is told once per game run that
-    the mod's text is made for the default English and English(HD) (state.language_line)."""
-    helper, told = ctx.helper, ctx.told
+async def language_tick(ctx: ZexionContext, link: Link) -> None:
+    """Every few seconds while a helper is attached: which language the game shows (either
+    helper's hello's ``lang``). In a translation other than English(HD) the player is told once
+    per game run that the mod's text is made for the default English and English(HD)
+    (state.language_line)."""
     now = time.monotonic()
-    if now < told.language_at:
+    if now < link.told.language_at:
         return
-    told.language_at = now + state.LANGUAGE_ASK_SECONDS
-    lang = (await asyncio.to_thread(helper.hello)).get("lang", "")
+    link.told.language_at = now + state.LANGUAGE_ASK_SECONDS
+    lang = (await asyncio.to_thread(link.helper.hello)).get("lang", "")
     line = state.language_line(lang)
     if line is not None and ctx.said("language", "told"):  # once a game run (game_closed)
         logger.warning(line)
         log.info(f"The game's language: {lang}")
 
 
-async def client_back_tick(ctx: ZexionContext) -> None:
+async def client_back_tick(ctx: ZexionContext, helper, told: state.HelperState) -> None:
     """Once per attach, once the poll before found this seed's save in play: if the helper
     dressed it with no client (client/offline.py), it pops up ARCHIPELAGO CLIENT CONNECTED
     (client_back). Asked before the poll's step, so the notice is queued ahead of the popups the
-    step hands over: those of what was received while the client was away."""
-    helper, told, load = ctx.helper, ctx.told, ctx.load
+    step hands over: those of what was received while the client was away. ``told``: what the
+    helper was told."""
+    load = ctx.load
     if told.client_back_sent or not load.seed_loaded or not load.in_play:
         return
     reply = await asyncio.to_thread(helper.request, "client_back")
@@ -708,14 +1046,17 @@ async def client_back_tick(ctx: ZexionContext) -> None:
             detail("This save was played without the client: told the client is back.")
 
 
-async def followups_tick(ctx: ZexionContext, p: Poll, step: session.Step) -> None:
+async def followups_tick(
+    ctx: ZexionContext, p: Poll, step: session.Step, helper, told: state.HelperState
+) -> None:
     """The follow-up popup for this world's finds in the loaded save. An Intel Chip's hint,
     found with or without a client: the server's popped_key keeps which were shown, so each
     shows once. An OS Install Disk's count, for each one picked up while this load is watched
     (LoadState.disks_counted): it follows the save, so one a death or a reload put back counts,
     and shows its count, again when picked up again. This world's own traps are the helper's:
-    it sets each off at its pickup (native/README.md, "Traps")."""
-    conn, helper, told, seed = ctx.conn, ctx.helper, ctx.told, ctx.seed_state
+    it sets each off at its pickup (native/README.md, "Traps"). ``told``: what the helper was
+    told."""
+    conn, seed = ctx.conn, ctx.seed_state
     if conn is None or not conn.items_listed or not step.seed_matches:
         return
     if not told.client_back_sent:
@@ -759,14 +1100,14 @@ async def followups_tick(ctx: ZexionContext, p: Poll, step: session.Step) -> Non
         await store_popped(ctx, conn)
 
 
-async def replay_tick(ctx: ZexionContext) -> None:
+async def replay_tick(ctx: ZexionContext, helper) -> None:
     """A save past its ending (flag 250) offered RETURN HOME WITH THE DISKS? in this load: once
     the helper says its YES has started the ending (discs.ENDING_STARTED), what is received
     waits for the next load as in a first ending (Session.hold_ending), which flag 250, set
     already, does not show. Before the poll's step, so its step gives nothing then. Nothing is
     sent: the goal went once already (this save's ending, with enough disks, is the goal)."""
-    conn, helper = ctx.conn, ctx.helper
-    if conn is None or helper is None or not ctx.load.replay:
+    conn = ctx.conn
+    if conn is None or not ctx.load.replay:
         return
     current = ctx.seed_state.session
     if current.holding:
@@ -778,7 +1119,9 @@ async def replay_tick(ctx: ZexionContext) -> None:
     detail("The ending began again: what is received from now on waits for the next load.")
 
 
-async def mission_tick(ctx: ZexionContext, p: Poll, step: session.Step) -> None:
+async def mission_tick(
+    ctx: ZexionContext, p: Poll, step: session.Step, helper, told: state.HelperState
+) -> None:
     """With the OS Install Disks goal, once the player has enough disks: the reminder to save at
     the Landing Pod (discs.POD_NOTE), once per load of this seed's save, after the disks'
     own popups; then, after each save at the Landing Pod's save point (discs.HOME, whichever
@@ -786,8 +1129,9 @@ async def mission_tick(ctx: ZexionContext, p: Poll, step: session.Step) -> None:
     starts the game's ending. A save that has reached the ending (flag 250) is offered it too,
     and its YES plays the ending again (replay_tick). Not while an ending runs in this load
     (Session.holding): its cutscenes read as play, and the save it makes as it begins reads as
-    a save at the pod. Every look at the save counts, in play or not (discs.ReturnHome)."""
-    conn, helper, told = ctx.conn, ctx.helper, ctx.told
+    a save at the pod. Every look at the save counts, in play or not (discs.ReturnHome).
+    ``told``: what the helper was told."""
+    conn = ctx.conn
     home = ctx.load.return_home
     if (
         conn is None
@@ -828,7 +1172,7 @@ async def mission_tick(ctx: ZexionContext, p: Poll, step: session.Step) -> None:
     reply = await asyncio.to_thread(helper.request, discs.MISSION_REQUEST)
     if reply != "queued":
         return
-    home.offer = False
+    home.offer, home.queued, home.shown_on = False, True, None
     ctx.load.replay = ctx.load.replay or step.ended
     detail(
         "Saved at the Landing Pod with enough OS Install Disks: RETURN HOME WITH THE DISKS? is "

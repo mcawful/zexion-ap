@@ -38,7 +38,7 @@ bool is_disk_notice(const Popup& p) {
 }  // namespace
 
 void Game::set_offline(std::vector<OfflineSeed> seeds) {
-    add_known_seeds(seeds);
+    add_known_seeds(std::vector<SeedKey>(seeds.begin(), seeds.end()));
     // Read again each time a pipe client goes: a dressed seed they still hold stays dressed, its
     // record as it is; undressed, its look would wait for play, ASSIST unlocked in a menu.
     int kept = -1;
@@ -66,7 +66,7 @@ void Game::set_offline(std::vector<OfflineSeed> seeds) {
 }
 
 void Game::merge_offline(std::vector<OfflineSeed> seeds) {
-    add_known_seeds(seeds);
+    add_known_seeds(std::vector<SeedKey>(seeds.begin(), seeds.end()));
     // In place of its old record, or appended: the indices stay; the dressed seed's record is kept.
     for (OfflineSeed& seed : seeds) {
         auto same = [&](const OfflineSeed& k) { return offline_matches(k, seed); };
@@ -117,8 +117,8 @@ void Game::leave_offline() {
     }
 }
 
-bool Game::section_is(const OfflineSeed& seed, const BYTE* section) const {
-    return offline_matches(seed, offline_seed_of(section));
+bool Game::section_is(const SeedKey& seed, const BYTE* section) const {
+    return offline_matches(seed, seed_key_of(section));
 }
 
 int Game::loaded_seed() const {
@@ -204,17 +204,19 @@ void Game::watch_offline() {
         }
     }
     // The file select: each known disk seed's save by its own section copy, with or without a
-    // client (which keeps the seed's file, and so what every save of it shares, up to date).
-    std::map<int, int> counts;
-    for (int n = 1; n <= slot::kCount; ++n) {
+    // client (which keeps the seed's file, and so what every save of it shares, up to date). Not
+    // without the save slots' addresses (a config that leaves them out: slot_section reads them
+    // directly); the Linux helper has them for the Feats guard's load test and the file select's
+    // counts (watch_files). Each entry reads its own disk cells from the block it shows
+    // (files.h, DiskCount), so the count here is only the seed's.
+    std::map<int, DiskCount> counts;
+    const bool slots = at_.slot_array != nullptr && at_.rando_slots != nullptr;
+    for (int n = 1; slots && n <= slot::kCount; ++n) {
         const BYTE* copy = slot_section(n);
         if (copy == nullptr) continue;
-        const BYTE* block = at_.slot_array + static_cast<ptrdiff_t>(n - 1) * slot::kStride;
         for (const OfflineSeed& sd : offline_seeds_) {
             if (sd.discs && section_is(sd, copy)) {
-                // This save's own count, from its map grid (docs/re/save-format.md, "The map
-                // grid marks collected locations").
-                counts[n] = offline_disk_count(sd, block + slot::kMap);
+                counts[n] = DiskCount(sd.count, sd.unfound);
                 break;
             }
         }
@@ -279,9 +281,9 @@ void Game::watch_own_disks() {
 }
 
 void Game::own_trap_found(uint8_t item, int cell) {
-    std::shared_ptr<const OfflineSeed> origin;
+    std::shared_ptr<const SeedKey> origin;
     if (rando_save_loaded()) {
-        origin = std::make_shared<const OfflineSeed>(offline_seed_of(at_.rando_blob));
+        origin = std::make_shared<const SeedKey>(seed_key_of(at_.rando_blob));
     }
     const int slot = cell >= 0 ? at<int32_t>(at_.current_slot, 0) : -1;
     // One still queued for this cell in this save: its pickup was undone by a load and made

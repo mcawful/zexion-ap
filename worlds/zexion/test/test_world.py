@@ -1,6 +1,6 @@
 import contextlib
+import itertools
 import random
-import types
 import unittest
 from argparse import Namespace
 from collections import Counter
@@ -22,13 +22,14 @@ from test.general import gen_steps, setup_multiworld
 from worlds.AutoWorld import call_all
 from worlds.generic.Rules import add_item_rule, exclusion_rules, locality_rules
 
-from .. import data, reach, rules
+from .. import custom, data, reach, rules
 from ..items import (
     AREA_MAP,
     DATA_DISC,
     DRAWN_AS,
     GAME,
     INTEL_CHIP,
+    KEY_CODES,
     NAMES,
     SCRAP_CHUNK,
     SCRAP_ENERGY,
@@ -40,7 +41,7 @@ from ..items import (
 )
 from ..locations import LOCATION_ID_BASE, location_name
 from ..logic import FIRST_SPECIAL
-from ..options import AUTOMATIC, AUTOMATIC_ROOM, ROOM_NAMES, Goal, StartRoom
+from ..options import ROOM_NAMES, Goal, StartRoom
 from ..world import (
     CORE_REGION,
     DISC_REPLACES,
@@ -53,82 +54,22 @@ from ..world import (
     NOT_HINTED,
     START_REACH,
     ZexionWorld,
+    filler_needed,
+    goal_pool,
 )
-from .bases import ZexionTestBase, every_list
-from .test_plando import generate
-
-
-def fake_world(**options: Any) -> ZexionWorld:
-    """A world with these options, every other one at its default, to run generate_early alone."""
-    world = ZexionWorld.__new__(ZexionWorld)
-    world.options = types.SimpleNamespace(
-        **{
-            name: option.from_any(options.get(name, option.default))
-            for name, option in ZexionWorld.options_dataclass.type_hints.items()
-        }
-    )
-    world.random = random.Random(1)
-    world.player = 1
-    world.multiworld = types.SimpleNamespace(get_player_name=lambda player: "Z")
-    return world
-
-
-# Standard's Random Gun draws its starting gun among these four (the Machine Gun start-only and
-# the other three pool-only in its menu; the Arc Plasma, set both ways, always goes in the pool),
-# with the start rooms each gun's starting items take (docs/re/locations.md, "Which start rooms
-# the world offers").
-STANDARD_GUNS = {
-    "Progressive Machine Gun": 17,
-    "Progressive Force Blaster": 19,  # the fresh save's draw (data.MODES)
-    "Progressive Snake": 17,
-    "Progressive Lance": 20,
-}
-
-
-def drawn_gun(world: ZexionWorld) -> str:
-    """The gun a Standard world's starting items hold."""
-    (gun,) = [NAMES[c] for c in world.start_inventory if NAMES[c] in STANDARD_GUNS]
-    return gun
-
-
-def seed_drawing(gun: str) -> int:
-    """The first seed whose Standard draw, with the default options, starts with ``gun``."""
-    for seed in range(100):
-        probe = fake_world()
-        probe.random = random.Random(seed)
-        probe.generate_early()
-        if drawn_gun(probe) == gun:
-            return seed
-    raise AssertionError(f"no seed drew the {gun}")
-
-
-def drawing(gun: str, **options: Any) -> ZexionWorld:
-    """A Standard fake_world with these options whose Random Gun drew ``gun``, generate_early
-    run. The seed is found with the default options: a start_room that suits the first draw
-    does not change it (asserted)."""
-    world = fake_world(**options)
-    world.random = random.Random(seed_drawing(gun))
-    world.generate_early()
-    assert drawn_gun(world) == gun, (gun, options)
-    return world
-
-
-class RefusalTestCase(unittest.TestCase):
-    def refused(self, start_inventory: dict[str, int] | None = None, **options: Any) -> str:
-        """The error generate_early refuses these options with."""
-        with self.assertRaises(OptionError) as caught:
-            fake_world(start_inventory=start_inventory or {}, **options).generate_early()
-        return str(caught.exception)
-
-
-def disks(mode: str = "standard", placed: int = 20, required: int = 15) -> dict[str, Any]:
-    """Options for the OS Install Disks goal."""
-    return {
-        "mode": mode,
-        "goal": "os_install_disks",
-        "os_install_disks": placed,
-        "os_install_disks_required": required,
-    }
+from .bases import (
+    STANDARD_GUNS,
+    RefusalTestCase,
+    ZexionTestBase,
+    disks,
+    drawing,
+    drawn_gun,
+    every_list,
+    fake_world,
+    generate,
+    pool_names,
+    seed_drawing,
+)
 
 
 def two_zexion_players(options: dict[str, Any]) -> MultiWorld:
@@ -153,8 +94,8 @@ def two_zexion_players(options: dict[str, Any]) -> MultiWorld:
 
 
 class TestDefaultStart(ZexionTestBase):
-    """The default options: Standard from its default room, the core goal, DeathLink off and
-    assists locked; a few locations reachable with the starting items alone."""
+    """The default options: Standard from a Random Start, the core goal, DeathLink off and
+    assists locked; a location reachable with the starting items alone."""
 
     def test_starting_items_reach_some_locations(self) -> None:
         reachable = [
@@ -162,11 +103,30 @@ class TestDefaultStart(ZexionTestBase):
             for loc in self.multiworld.get_locations(self.player)
             if loc.can_reach(self.multiworld.state)
         ]
-        self.assertGreaterEqual(len(reachable), 3)
+        self.assertGreaterEqual(len(reachable), 1)
+
+    def test_the_start_is_a_random_start(self) -> None:
+        # Standard's starting score is below 27, so Random Start leaves the flagged rooms out.
+        self.assertEqual(self.world.options.start_room.value, StartRoom.option_random_start)
+        self.assertFalse(data.START_TABLE[self.world.start["index"]][2])
+        self.assertTrue(self.world.passes(self.world.start))
 
     def test_slot_data_names_the_start(self) -> None:
         slot = self.world.fill_slot_data()
-        self.assertEqual((slot["start_column"], slot["start_row"]), (191, 329))
+        index = slot["start_index"]
+        # The index names the drawn room in the menu's start table (its cell, by the game's
+        # table, not the world's room dicts), and the column and row are that room's.
+        self.assertEqual(data.START_TABLE[index][:2], self.world.start["cell"])
+        room = data.START_ROOMS[index]
+        self.assertEqual((slot["start_column"], slot["start_row"]), (room["column"], room["row"]))
+        # The room table against start records read from saves (docs/re/save-format.md, "The
+        # seed's start"): slot 28's Random Start drew Landing Pod, index 6, column 191, row 329,
+        # and slot 29's index 4, column 148, row 869, cell (10, 43).
+        self.assertEqual(ROOM_NAMES.index("landing_pod"), 6)
+        for i, cell, column, row in ((6, (13, 16), 191, 329), (4, (10, 43), 148, 869)):
+            known = data.START_ROOMS[i]
+            self.assertEqual((known["cell"], known["column"], known["row"]), (cell, column, row))
+            self.assertEqual(data.START_TABLE[i][:2], cell)
         self.assertIsNone(slot["second_start"])
         self.assertEqual(len(slot["locations"]), 154)
 
@@ -251,9 +211,12 @@ class TestDefaultStart(ZexionTestBase):
         self.assertEqual((len(menu["start"]), len(menu["pool"])), (27, 27))
         standard = data.MODES["standard"]["menu"]
         self.assertEqual((menu["start"], menu["pool"]), (standard["start"], standard["pool"]))
-        # Starting Location names the start room, Landing Pod (value 7); nothing else changes.
+        # Starting Location names the start room (value index + 1); nothing else changes.
         location = [t - 10 for t in range(22, 28)]
-        self.assertEqual([menu["settings"][i] for i in location], [1, 1, 1, 0, 0, 0])
+        value = self.world.start["index"] + 1
+        self.assertEqual(
+            [menu["settings"][i] for i in location], [value >> b & 1 for b in range(6)]
+        )
         others = [i for i in range(64) if i not in location]
         self.assertEqual(
             [menu["settings"][i] for i in others], [standard["settings"][i] for i in others]
@@ -374,7 +337,7 @@ class TestStartRooms(unittest.TestCase):
                 self.assertEqual(len(rooms), count)
                 one = [r for r in rooms if len(world.seed_reach.sphere0(r["cell"]).locations) == 1]
                 self.assertTrue(one)
-                self.assertIn(data.START_ROOMS[AUTOMATIC_ROOM], rooms, "Landing Pod")
+                self.assertIn(data.START_ROOMS[ROOM_NAMES.index("landing_pod")], rooms)
             if gun == "Progressive Force Blaster":  # the fresh save's draw, which data.MODES holds
                 sphere0 = data.MODES["standard"]["sphere0_indices"]
                 indices = [i for i, s in enumerate(sphere0) if s]
@@ -425,22 +388,6 @@ class TestStartRooms(unittest.TestCase):
                 ):
                     world.generate_early()
 
-    def test_automatic_is_landing_pod_or_else_a_random_start(self) -> None:
-        world = fake_world()
-        world.generate_early()
-        self.assertEqual(world.start["cell"], (13, 16))
-        landing = data.START_ROOMS[6]
-        real = ZexionWorld.passes
-
-        def not_landing(w: ZexionWorld, room: dict) -> bool:
-            return room is not landing and real(w, room)
-
-        with mock.patch.object(ZexionWorld, "passes", not_landing):
-            world = fake_world()
-            with self.assertLogs(level="WARNING"):
-                world.generate_early()
-        self.assertNotEqual(world.start, landing)
-
     def test_random_start_never_picks_a_flagged_room_below_the_score(self) -> None:
         for mode in ("easy", "standard", "ohko"):
             for seed in range(10):
@@ -456,7 +403,20 @@ class TestStartRooms(unittest.TestCase):
     def test_random_is_random_start(self) -> None:
         self.assertEqual(StartRoom.from_any("random").value, StartRoom.option_random_start)
         self.assertEqual(len(ROOM_NAMES), len(data.START_ROOMS))
-        self.assertEqual(StartRoom.default, AUTOMATIC)
+        # The game's default: its menu shows Random Start, and fresh saves hold it
+        # (docs/re/randocells.md, "The randomizer menu's settings").
+        self.assertEqual(StartRoom.default, StartRoom.option_random_start)
+
+    def test_the_values_are_the_menus_starting_location(self) -> None:
+        # Random Start is 0 and room n of the start table n + 1, as the menu stores them
+        # (docs/re/randocells.md, "Starting Location and the second teleport target"); the
+        # menu's value and slot data's start_index follow from it. Nothing else.
+        expected = {"random_start": 0} | {name: i + 1 for i, name in enumerate(ROOM_NAMES)}
+        self.assertEqual(StartRoom.options, expected)
+        self.assertEqual(StartRoom.options["landing_pod"], 7)
+        self.assertEqual(StartRoom.options["waste_zone"], 34)
+        with self.assertRaises(KeyError):
+            StartRoom.from_any("automatic")
 
 
 class TestNames(unittest.TestCase):
@@ -483,7 +443,7 @@ class TestOHKO(ZexionTestBase):
     def test_the_two_starts_reach_enough_with_the_starting_items(self) -> None:
         start, second, seed = self.world.start, self.world.second, self.world.seed_reach
         both = seed.sphere0(start["cell"]).locations | seed.sphere0(second["cell"]).locations
-        self.assertGreaterEqual(len(both), 3)
+        self.assertGreaterEqual(len(both), 1)  # the game's rule (ZexionWorld.passes)
 
     def test_slot_data_names_the_second_target(self) -> None:
         slot = self.world.fill_slot_data()
@@ -662,7 +622,7 @@ class TestTheStartIsOpened(ZexionTestBase):
     def test_not_in_excluded_locations(self) -> None:
         # Easy from Landing Pod: its starting items reach 3 locations; with 2 excluded, which
         # take no progression, the start is opened through the third.
-        self.options = {"mode": "easy"}
+        self.options = {"mode": "easy", "start_room": "landing_pod"}
         self.world_setup(1)
         excluded = {"Kresezoa 25,25", "Machinus 27,24"}
         exclusion_rules(self.multiworld, self.player, excluded)
@@ -684,7 +644,7 @@ class TestTheStartIsOpened(ZexionTestBase):
         # not excluded are reached, since excluded locations take no progression. On seed 5
         # (Easy, Landing Pod) the opened start reaches exactly 20, so counting the excluded ones
         # would stop it at 12 that are not. No traps: they change the seed's draws.
-        self.options = {"mode": "easy", "trap_percentage": 0}
+        self.options = {"mode": "easy", "start_room": "landing_pod", "trap_percentage": 0}
         self.world_setup(5)
         order = fill_recording(self.multiworld)
         self.assertEqual(len(self.reached_with(order)), START_REACH)
@@ -698,7 +658,7 @@ class TestTheStartIsOpened(ZexionTestBase):
 
     def test_a_start_left_with_nothing_to_take_warns(self) -> None:
         # Every location Landing Pod's starting items reach (Easy: 3) excluded.
-        self.options = {"mode": "easy"}
+        self.options = {"mode": "easy", "start_room": "landing_pod"}
         self.world_setup(1)
         excluded = {"Kresezoa 25,25", "Machinus 27,24", "Machinus 24,29"}
         exclusion_rules(self.multiworld, self.player, excluded)
@@ -758,7 +718,7 @@ class TestTheStartIsOpened(ZexionTestBase):
         # Custom on Easy's base, starting with the Zenith Thrusters and the Gravity Harness: 48
         # locations from Landing Pod.
         starts = {"Zenith Thrusters": "start", "Gravity Harness": "start"}
-        self.options = {"mode": "custom", "custom_items": starts}
+        self.options = {"mode": "custom", "custom_items": starts, "start_room": "landing_pod"}
         self.assertEqual(self.fill_in_order(1), [])
 
 
@@ -837,6 +797,18 @@ class TestSlotDataForTheClient(ZexionTestBase):
     def test_the_energy_shield_can_go_to_any_world(self) -> None:
         # Received, the client's helper runs its pickup event, which gives the shield.
         self.assertNotIn("Energy Shield", self.world.options.local_items.value)
+
+    def test_the_energy_shield_is_filler_and_the_navcore_is_not(self) -> None:
+        # No rule reads the shield, and a disks seed's disks replace it last. As filler it can fill
+        # the places only filler may take (a minimal accessibility player's unreachable
+        # locations, excluded ones), so those do not run out of filler before the disks leave
+        # the useful items a place; the Navcore stays useful, the limit the OS Install Disks
+        # option's text names.
+        shield = self.world.create_item("Energy Shield")
+        self.assertEqual(shield.classification, ItemClassification.filler)
+        self.assertEqual(
+            self.world.create_item("Navcore").classification, ItemClassification.useful
+        )
 
     def test_a_second_progressive_copy_is_the_upgrade(self) -> None:
         # As AP's Main does for start_inventory, which the test base does not run.
@@ -1006,7 +978,8 @@ class TestAreaMapsStayInTheirOwnWorld(unittest.TestCase):
         self.assertEqual(len(spots), 1, "priority taken once nothing else is left")
 
     def test_the_fill_does_not_strand_one_beside_a_player_short_of_filler(self) -> None:
-        # Beta: 30 disks (no filler left) and 16 excluded locations, which take Alpha's Scrap.
+        # Beta: 30 disks (one filler item left) and 16 excluded locations, which take Alpha's
+        # Scrap.
         # Left to the fill's last step, one of Alpha's Area Maps found only Beta's locations
         # open on this seed ("No more spots to place"): the world places them first.
         names = sorted(ZexionWorld.location_name_to_id)
@@ -1023,10 +996,11 @@ class TestAreaMapsStayInTheirOwnWorld(unittest.TestCase):
 
 
 def filler_left(world: ZexionWorld, placed: int) -> int:
-    """The filler items (Scrap, Area Maps as Intel Chips) a Standard world with this many disks
-    keeps: its pool's drawn Scrap and Area Maps and the keys' four places as Scrap Metal, less
-    one for each disk (DISC_REPLACES). Standard keeps all 154 locations."""
-    return max(0, sum(world.pool_codes.count(c) for c in FILLER_ORDER) + 4 - placed)
+    """The filler items (Scrap, Area Maps as Intel Chips, Energy Shields) a Standard world with
+    this many disks keeps: its pool's drawn Scrap, Area Maps and Energy Shields and the keys'
+    four places as Scrap Metal, less one for each disk (DISC_REPLACES). Standard keeps all 154
+    locations."""
+    return max(0, sum(world.pool_codes.count(c) for c in DISC_REPLACES) + 4 - placed)
 
 
 class TestExcludedLocationsNeedFiller(ZexionTestBase):
@@ -1138,10 +1112,6 @@ class TestAssistUnlockStaysOutOfItsOwnWorld(ZexionTestBase):
                 self.assertTrue(location.can_fill(state, scrap, check_access=False))
 
 
-def pool_names(test: ZexionTestBase) -> list[str]:
-    return [i.name for i in test.multiworld.itempool if i.player == test.player]
-
-
 def own_locations(test: ZexionTestBase, name: str) -> list[int]:
     """The location indices holding this player's item ``name`` (one player in these tests)."""
     found = test.multiworld.find_item_locations(name, test.player)
@@ -1171,7 +1141,7 @@ def assert_disks_took_in_order(test: ZexionTestBase, placed: int) -> None:
 
 class TestDiscHuntStandard(ZexionTestBase):
     # No traps: they take the Scrap the disks leave, any of its kinds (test_traps.py).
-    options = {**disks(), "trap_percentage": 0}
+    options = {**disks(), "start_room": "landing_pod", "trap_percentage": 0}  # home at once
 
     def test_the_keys_are_gone_and_the_discs_are_in(self) -> None:
         pool = pool_names(self)
@@ -1314,6 +1284,69 @@ class TestDiscOptionsChecked(unittest.TestCase):
         # is not the Energy Shield.
         items = {c for entries in every_list() for c, _ in entries if c < FIRST_SPECIAL}
         self.assertFalse(items & (set(DISC_REPLACES) | {27, 28, 29, 30, 44}))
+
+
+class TestGoalPool(unittest.TestCase):
+    """``goal_pool``, which create_items and start_problems shape the pool with, and
+    ``filler_needed``, which fit_pool makes the pool fit by."""
+
+    def test_the_core_goal_only_leaves_the_locations_out(self) -> None:
+        codes = [*KEY_CODES, SCRAP_METAL, AREA_MAP, SCRAP_METAL]
+        self.assertEqual(goal_pool(codes, 0, None), codes)
+        self.assertEqual(goal_pool(codes, 2, None), [*KEY_CODES, AREA_MAP])  # Scrap first
+
+    def test_the_disks_take_the_keys_places_first_and_the_shields_last(self) -> None:
+        codes = [*KEY_CODES, SCRAP_METAL, AREA_MAP, custom.ENERGY_SHIELD]
+        self.assertEqual(
+            Counter(goal_pool(codes, 0, 0)), {SCRAP_METAL: 5, AREA_MAP: 1, custom.ENERGY_SHIELD: 1}
+        )
+        left_after = {
+            2: {SCRAP_METAL: 3, AREA_MAP: 1, custom.ENERGY_SHIELD: 1},
+            5: {AREA_MAP: 1, custom.ENERGY_SHIELD: 1},  # the Scrap, keys' places included, gone
+            6: {custom.ENERGY_SHIELD: 1},
+            7: {},
+        }
+        for placed, left in left_after.items():
+            self.assertEqual(Counter(goal_pool(codes, 0, placed)), {**left, DATA_DISC: placed})
+
+    def test_filler_needed(self) -> None:
+        codes = [*KEY_CODES, custom.ENERGY_SHIELD, custom.ENERGY_SHIELD, SCRAP_METAL]
+        self.assertEqual(filler_needed(codes, 3, None), 3)
+        self.assertEqual(filler_needed(codes, 3, 1), 3)  # the spare (6) covers it
+        self.assertEqual(filler_needed(codes, 3, 10), 7)  # 3 and 4 more than the spare
+
+    def test_it_raises_only_below_the_filler_needed(self) -> None:
+        # Four keys and two shields are spare: 6 disks need no filler past the locations left out.
+        for left_out in (0, 5):
+            codes = [*KEY_CODES, *[custom.ENERGY_SHIELD] * 2, *[SCRAP_METAL] * left_out]
+            self.assertEqual(filler_needed(codes, left_out, 6), left_out)
+            self.assertEqual(Counter(goal_pool(codes, left_out, 6)), {DATA_DISC: 6})
+            self.assertEqual(filler_needed(codes, left_out, 7), left_out + 1)
+            with self.assertRaises(StopIteration):
+                goal_pool(codes, left_out, 7)
+
+    def test_it_never_raises_once_the_filler_needed_is_met(self) -> None:
+        # Drawn pools of every preset, with the locations left out and the disks of each case,
+        # made to hold the filler it needs where compression can (as fit_pool does).
+        cases = list(itertools.product((0, 1, 7, 15, 40), (None, 1, 16, 30)))
+        made_any = 0
+        for mode in ("easy", "standard", "ohko"):
+            menu = custom.Menu.preset(mode)
+            for seed in range(25):
+                rng = random.Random(seed)
+                drawn = custom.pool_items(menu, custom.resolve(menu, rng)[1], rng)
+                for left_out, placed in cases:
+                    needed = filler_needed(drawn, left_out, placed)
+                    try:
+                        codes = custom.compress(drawn, needed, FILLER_ORDER)
+                    except custom.PoolError:
+                        continue
+                    made = goal_pool(codes, left_out, placed)
+                    made_any += 1
+                    self.assertEqual(len(made), len(codes) - left_out, (mode, seed, left_out))
+                    self.assertEqual(made.count(DATA_DISC), placed or 0)
+                    self.assertEqual(any(c in KEY_CODES for c in made), placed is None)
+        self.assertGreater(made_any, 1000)  # most cases are pools the filler is enough for
 
 
 class TestDrawsFitTheStartOptions(unittest.TestCase):

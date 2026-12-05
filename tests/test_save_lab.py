@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -35,13 +36,14 @@ def saves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("ZEXION_LAB_DIR", str(tmp_path / "lab"))
     # The game is closed, whatever this machine is running.
     monkeypatch.setattr(save_lab.process, "find_pid", lambda name: None)
+    monkeypatch.setattr(save_lab.procfs, "find_pid", lambda names: None)
     return folder
 
 
 def test_empty_template_is_the_shared_content(saves: Path) -> None:
     template_hash = save_lab.empty_template_hash()
-    assert save_lab.is_empty_slot(saves / "Save Game 2.sav", template_hash)
-    assert not save_lab.is_empty_slot(saves / "Save Game 1.sav", template_hash)
+    assert save_lab.slot_state(saves / "Save Game 2.sav", template_hash) in save_lab.EMPTY_STATES
+    assert save_lab.slot_state(saves / "Save Game 1.sav", template_hash) == save_lab.IN_USE
 
 
 def test_no_template_when_too_few_slots_agree(saves: Path) -> None:
@@ -80,6 +82,32 @@ def test_backup_copies_everything_with_hashes(saves: Path) -> None:
     assert (dest / "Save Game 1.sav").read_bytes() == (saves / "Save Game 1.sav").read_bytes()
 
 
+def test_backup_leaves_out_a_helpers_temporary_file(saves: Path) -> None:
+    # The helpers write ZexionAP-seed-<NAME>.sav through ZexionAP-seed-<NAME>.sav.tmp: a backup
+    # taken in that moment holds the copy, never the temporary file (a restore would write it
+    # back under a name outside the helpers' own).
+    (saves / "ZexionAP-seed-S-0-1.sav").write_bytes(b"COPY")
+    (saves / "ZexionAP-seed-S-0-1.sav.tmp").write_bytes(b"HALF")
+    dest = save_lab.backup()
+    manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+    assert "ZexionAP-seed-S-0-1.sav" in manifest["files"]
+    assert not any(name.endswith(".tmp") for name in manifest["files"])
+    assert not (dest / "ZexionAP-seed-S-0-1.sav.tmp").exists()
+
+
+def test_the_backup_command_warns_while_the_game_runs(
+    saves: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(save_lab, "game_running", lambda: True)
+    assert save_lab.cmd_backup(argparse.Namespace()) == 0
+    out = capsys.readouterr().out
+    assert "Zexion is running" in out and "ZexionAP-seed-<NAME>.sav" in out
+    assert "Backed up" in out  # read only, so it still backs up
+    monkeypatch.setattr(save_lab, "game_running", lambda: False)
+    assert save_lab.cmd_backup(argparse.Namespace()) == 0
+    assert "Zexion is running" not in capsys.readouterr().out
+
+
 def _patched(tmp_path: Path) -> Path:
     path = tmp_path / "patched.sav"
     path.write_bytes(b"\xe8\x03" + b"\x2e" * (SIZE - 2))
@@ -112,8 +140,14 @@ def _backups(tmp_path: Path) -> list[Path]:
     return sorted((tmp_path / "lab" / "backups").iterdir())
 
 
-def test_install_refuses_a_backup_older_than_12_hours(saves: Path, tmp_path: Path) -> None:
+def _install_refused(saves: Path, tmp_path: Path, slot: int = 3) -> None:
+    """``install`` into the empty slot is refused, and the slot is left as it was."""
     patched = _patched(tmp_path)
+    assert save_lab.main(["install", str(patched), str(slot), "--yes"]) == 1
+    assert (saves / f"Save Game {slot}.sav").read_bytes() == template()
+
+
+def test_install_refuses_a_backup_older_than_12_hours(saves: Path, tmp_path: Path) -> None:
     old = save_lab.backup()
     age = save_lab.BACKUP_MAX_AGE_HOURS * 3600 + 60
 
@@ -121,39 +155,32 @@ def test_install_refuses_a_backup_older_than_12_hours(saves: Path, tmp_path: Pat
         manifest["created"] -= age
 
     _edit_manifest(old, make_old)
-    assert save_lab.main(["install", str(patched), "3", "--yes"]) == 1
-    assert (saves / "Save Game 3.sav").read_bytes() == template()
+    _install_refused(saves, tmp_path)
     save_lab.backup()  # a fresh one is enough
-    assert save_lab.main(["install", str(patched), "3", "--yes"]) == 0
+    assert save_lab.main(["install", str(_patched(tmp_path)), "3", "--yes"]) == 0
 
 
 def test_install_refuses_a_slot_changed_since_the_backup(saves: Path, tmp_path: Path) -> None:
-    patched = _patched(tmp_path)
     (saves / "Save Game 4.sav").write_bytes(b"x" * SIZE)
     save_lab.backup()
     (saves / "Save Game 4.sav").write_bytes(template())  # emptied after the backup
-    assert save_lab.main(["install", str(patched), "4", "--yes"]) == 1
-    assert (saves / "Save Game 4.sav").read_bytes() == template()
+    _install_refused(saves, tmp_path, slot=4)
 
 
 def test_install_refuses_a_manifest_without_the_slot_as_it_is(saves: Path, tmp_path: Path) -> None:
-    patched = _patched(tmp_path)
     backup = save_lab.backup()
 
     def misstate_slot_3(manifest: dict) -> None:
         manifest["files"]["Save Game 3.sav"] = "0" * 64
 
     _edit_manifest(backup, misstate_slot_3)  # the copy itself still matches the slot
-    assert save_lab.main(["install", str(patched), "3", "--yes"]) == 1
-    assert (saves / "Save Game 3.sav").read_bytes() == template()
+    _install_refused(saves, tmp_path)
 
 
 def test_install_refuses_a_backup_copy_unlike_its_manifest(saves: Path, tmp_path: Path) -> None:
-    patched = _patched(tmp_path)
     backup = save_lab.backup()
     (backup / "Save Game 3.sav").write_bytes(b"y" * SIZE)  # the manifest still holds the slot
-    assert save_lab.main(["install", str(patched), "3", "--yes"]) == 1
-    assert (saves / "Save Game 3.sav").read_bytes() == template()
+    _install_refused(saves, tmp_path)
 
 
 def test_a_save_write_that_reads_back_wrong_fails(
@@ -201,6 +228,25 @@ def test_restore_puts_a_slot_back_and_backs_up_first(saves: Path, tmp_path: Path
     assert len(backups) == 2  # the original, plus the safety copy taken before restoring
 
 
+def test_restore_never_puts_back_a_temporary_file_an_old_backup_holds(
+    saves: Path, tmp_path: Path
+) -> None:
+    # A backup from before backups left helpers' temporary files out may hold one: a full
+    # restore writes the copy beside it and not the temporary file.
+    (saves / "ZexionAP-seed-S-0-1.sav").write_bytes(b"COPY")
+    backup = save_lab.backup()
+    (backup / "ZexionAP-seed-S-0-1.sav.tmp").write_bytes(b"HALF")
+    manifest = json.loads((backup / "manifest.json").read_text(encoding="utf-8"))
+    manifest["files"]["ZexionAP-seed-S-0-1.sav.tmp"] = save_lab.sha256(
+        backup / "ZexionAP-seed-S-0-1.sav.tmp"
+    )
+    (backup / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (saves / "ZexionAP-seed-S-0-1.sav").write_bytes(b"CHANGED")
+    assert save_lab.main(["restore", str(backup), "--yes"]) == 0
+    assert (saves / "ZexionAP-seed-S-0-1.sav").read_bytes() == b"COPY"
+    assert not (saves / "ZexionAP-seed-S-0-1.sav.tmp").exists()
+
+
 def test_restore_requires_yes(saves: Path, tmp_path: Path) -> None:
     first = save_lab.backup()
     (saves / "Save Game 3.sav").write_bytes(b"x" * SIZE)
@@ -237,7 +283,22 @@ def _game(monkeypatch: pytest.MonkeyPatch, find_pid) -> list[str]:
         return find_pid(name)
 
     monkeypatch.setattr(save_lab, "WINDOWS", True)
+    monkeypatch.setattr(save_lab, "LINUX", False)
     monkeypatch.setattr(save_lab.process, "find_pid", find)
+    return asked
+
+
+def _linux_game(monkeypatch: pytest.MonkeyPatch, find_pid) -> list:
+    """The game looked for as on Linux, with ``procfs.find_pid`` faked; the names it was asked."""
+    asked: list = []
+
+    def find(names):
+        asked.append(names)
+        return find_pid(names)
+
+    monkeypatch.setattr(save_lab, "WINDOWS", False)
+    monkeypatch.setattr(save_lab, "LINUX", True)
+    monkeypatch.setattr(save_lab.procfs, "find_pid", find)
     return asked
 
 
@@ -291,14 +352,50 @@ def test_restore_refuses_while_the_game_runs(
     assert save_lab.main(["restore", str(first), "--yes"]) == 0
 
 
-def test_off_windows_the_game_is_not_looked_for(
+def _linux_unreadable(names):
+    raise save_lab.procfs.ProcessError("listing processes in /proc failed")
+
+
+@pytest.mark.parametrize(
+    ("find_pid", "said"),
+    [(_running, "Zexion is running"), (_linux_unreadable, "Could not tell")],
+    ids=["running", "unknown"],
+)
+def test_on_linux_install_refuses_while_the_game_runs(
+    saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, find_pid, said
+) -> None:
+    patched = _patched(tmp_path)
+    save_lab.backup()
+    asked = _linux_game(monkeypatch, find_pid)
+    capsys.readouterr()
+    assert save_lab.main(["install", str(patched), "3", "--yes"]) == 1
+    assert asked == [("Zexion", "Zexion.exe")]  # the Linux build, or the exe under Proton
+    assert said in capsys.readouterr().out
+    assert (saves / "Save Game 3.sav").read_bytes() == template()
+    _linux_game(monkeypatch, lambda names: None)  # closed
+    assert save_lab.main(["install", str(patched), "3", "--yes"]) == 0
+
+
+def test_on_linux_restore_refuses_while_the_game_runs(
+    saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = save_lab.backup()
+    (saves / "Save Game 3.sav").write_bytes(b"x" * SIZE)
+    _linux_game(monkeypatch, _running)
+    assert save_lab.main(["restore", str(first), "--yes"]) == 1
+    assert (saves / "Save Game 3.sav").read_bytes() == b"x" * SIZE
+
+
+def test_off_windows_and_linux_the_game_is_not_looked_for(
     saves: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked = _game(monkeypatch, _running)
+    linux_asked = _linux_game(monkeypatch, _running)
     monkeypatch.setattr(save_lab, "WINDOWS", False)
+    monkeypatch.setattr(save_lab, "LINUX", False)
     save_lab.backup()
     assert save_lab.main(["install", str(_patched(tmp_path)), "3", "--yes"]) == 0
-    assert asked == []
+    assert asked == [] and linux_asked == []
 
 
 def test_restore_refuses_a_backup_unlike_its_manifest(saves: Path, tmp_path: Path) -> None:
@@ -385,7 +482,10 @@ def test_slots_shows_a_deleted_save_as_empty(
     assert lines["Save Game 2"].endswith("  empty")
     assert lines["Save Game 1"].endswith("  IN USE")
     assert lines["Save Game 6"].endswith("  IN USE")
-    assert save_lab.is_empty_slot(saves / "Save Game 5.sav", save_lab.empty_template_hash())
+    assert (
+        save_lab.slot_state(saves / "Save Game 5.sav", save_lab.empty_template_hash())
+        == save_lab.DELETED
+    )
 
 
 @pytest.mark.parametrize("size", [RANDO_SIZE, 75_794], ids=["randomizer", "normal"])
@@ -437,7 +537,10 @@ def test_a_short_or_odd_file_is_never_empty(saves: Path, tmp_path: Path, data: b
     patched = _patched(tmp_path)
     (saves / "Save Game 5.sav").write_bytes(data)
     save_lab.backup()
-    assert not save_lab.is_empty_slot(saves / "Save Game 5.sav", save_lab.empty_template_hash())
+    assert (
+        save_lab.slot_state(saves / "Save Game 5.sav", save_lab.empty_template_hash())
+        not in save_lab.EMPTY_STATES
+    )
     assert save_lab.main(["install", str(patched), "5", "--yes"]) == 1
     assert (saves / "Save Game 5.sav").read_bytes() == data
 
@@ -449,7 +552,10 @@ def test_an_unreadable_slot_is_in_use(
     lines = _slot_lines(capsys)
     assert lines["Save Game 7"].endswith("  IN USE (unreadable)")
     assert lines["Save Game 2"].endswith("  empty")  # the others still listed
-    assert not save_lab.is_empty_slot(saves / "Save Game 7.sav", save_lab.empty_template_hash())
+    assert (
+        save_lab.slot_state(saves / "Save Game 7.sav", save_lab.empty_template_hash())
+        == save_lab.UNREADABLE
+    )
     save_lab.backup()
     assert save_lab.main(["install", str(_patched(tmp_path)), "7", "--yes"]) == 1
     assert (saves / "Save Game 7.sav").is_dir()

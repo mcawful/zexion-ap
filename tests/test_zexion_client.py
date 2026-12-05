@@ -8,75 +8,22 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-import os
-import sys
 import types
-from unittest import mock
 
 import pytest
-from fakes import connection, seed_state, slot_data
+from fakes import Answering, Running, Showing, connection, context, slot_data, stepping, zc
 
-from client import game, ids, native, patterns, session, state, ticks
+from client import (
+    game,
+    ids,
+    native,
+    patterns,
+    session,
+    state,
+    ticks,
+)
 
-
-class CommonContext:
-    """What ZexionContext and a poll read of CommonClient's context."""
-
-    def __init__(self, server_address: str | None, password: str | None) -> None:
-        self.items_received: list = []
-        self.locations_checked: set[int] = set()
-        self.checked_locations: set[int] = set()  # the server's
-        self.stored_data: dict = {}
-        self.stored_data_notification_keys: set[str] = set()
-        self.gets: list[list[str]] = []  # the keys of each Get sent, as CommonClient sends them
-        self.player_names: dict[int, str] = {}
-        self.slot, self.team = 1, 0
-        self.server_seed_name = self.seed_name = None
-        self.finished_game = False
-
-    def set_notify(self, *keys: str) -> None:
-        if new := [k for k in keys if k not in self.stored_data_notification_keys]:
-            self.stored_data_notification_keys.update(new)
-            self.gets.append(new)
-
-    async def disconnect(self, allow_autoreconnect: bool = False) -> None:
-        pass
-
-    async def update_death_link(self, on: bool) -> None:
-        pass
-
-    async def send_msgs(self, msgs: list[dict]) -> None:
-        pass
-
-
-def _archipelago() -> dict[str, types.ModuleType]:
-    common = types.ModuleType("CommonClient")
-    common.CommonContext = CommonContext
-    common.ClientCommandProcessor = object
-    common.logger = logging.getLogger("Client")
-    common.get_base_parser = common.handle_url_arg = common.server_loop = None
-    common.gui_enabled = False
-    net = types.ModuleType("NetUtils")
-    net.ClientStatus = None
-    return {"CommonClient": common, "NetUtils": net, "Utils": types.ModuleType("Utils")}
-
-
-# Only the stand-ins are put back as they were (the client's modules stay the ones the other
-# tests use), and this copy of zexion_client is not left for another test to import.
-STAND_INS = _archipelago()
-saved = {name: sys.modules.get(name) for name in STAND_INS}
-sys.modules.update(STAND_INS)
-try:
-    with mock.patch.dict(os.environ, ZEXION_AP_DIR=os.devnull):  # not a folder: not on the path
-        from client import zexion_client as zc
-finally:
-    sys.modules.pop("client.zexion_client", None)
-    vars(sys.modules["client"]).pop("zexion_client", None)  # the package's name for it too
-    for name, module in saved.items():
-        if module is None:
-            del sys.modules[name]
-        else:
-            sys.modules[name] = module
+NONE, LET_GO, LOST = state.Reattach.NONE, state.Reattach.LET_GO, state.Reattach.LOST
 
 
 class Closed:
@@ -92,14 +39,6 @@ class Closed:
             raise game.GameNotRunning("Zexion is not running")
 
         return read
-
-
-def context(conn: state.Connection, g, dropped: bool = False) -> zc.ZexionContext:
-    ctx = zc.ZexionContext(None, None)
-    ctx.conn, ctx.seed_state, ctx.game_conn = conn, seed_state(conn), g
-    if dropped:
-        ctx.slot = None  # reset_server_state: no connection steps (away_tick)
-    return ctx
 
 
 def loaded(ctx: zc.ZexionContext) -> state.SeedState:
@@ -176,28 +115,43 @@ def test_a_reconnect_carries_on_with_the_seeds_state_and_another_seed_starts_afr
     assert not other.shields.stopped and other.shields.given is None
 
 
-class Mismatched:
+@pytest.mark.parametrize("platform", ["windows", "linux"])
+def test_a_reconnect_sends_the_labels_at_once_whichever_helper_holds_them(
+    monkeypatch, platform
+) -> None:
+    monkeypatch.setattr(zc.Utils, "async_start", lambda coro, name="": coro.close(), raising=False)
+    ctx = zc.ZexionContext(None, None)
+    ctx.seed_name = "A"
+    ctx.connected(slot_data())
+    told = state.HelperState()
+    told.labels_retry_at = math.inf  # a refusal's retry delay, still running
+    if platform == "linux":
+        ctx.linux_mod = types.SimpleNamespace(told=told)
+    else:
+        ctx.told = told
+    ctx.connected(slot_data())  # a drop, then Connected again
+    assert told.labels_retry_at == 0.0
+
+
+def mismatched() -> Answering:
     """A helper whose every request is one another build of the mod doesn't know."""
+    return Answering(default=native.ModMismatch("both are version 0, but from different builds"))
 
-    def __init__(self) -> None:
-        self.closed = 0
 
-    def request(self, text: str, seconds: float = 2.0) -> str:
-        raise native.ModMismatch("both are version 0, but from different builds")
-
-    def close(self) -> None:
-        self.closed += 1
+def attached() -> Answering:
+    """An attached helper: requests answered as taken, and how often it was closed."""
+    return Answering(default="ok")
 
 
 def test_a_mod_of_another_build_is_said_once_and_left_until_zexion_restarts(caplog) -> None:
     ctx = context(connection(), Closed())
-    ctx.helper = Mismatched()
+    ctx.helper = mismatched()
     with caplog.at_level(logging.WARNING, logger="Client"):
         asyncio.run(
             zc.side_tick(ctx, "new game", lambda: asyncio.to_thread(ctx.helper.request, "x"))
         )
-        assert ctx.helper is None and ctx.helper_retry_at == math.inf, "not attached again"
-        ctx.helper = Mismatched()  # the same again (an attach meanwhile)
+        assert ctx.helper is None and ctx.run.mismatched, "not attached again"
+        ctx.helper = mismatched()  # the same again (an attach meanwhile)
         asyncio.run(
             zc.side_tick(ctx, "new game", lambda: asyncio.to_thread(ctx.helper.request, "x"))
         )
@@ -205,7 +159,7 @@ def test_a_mod_of_another_build_is_said_once_and_left_until_zexion_restarts(capl
     assert len(lines) == 1 and lines[0].startswith("The Zexion mod and this client don't match")
     assert zc.HELPER_LOST not in lines
     zc.game_closed(ctx, ctx.seed_state)
-    assert ctx.helper_retry_at < math.inf, "a restarted Zexion is tried again"
+    assert not ctx.run.mismatched, "a restarted Zexion is tried again"
 
 
 def test_the_language_is_told_again_in_the_next_game() -> None:
@@ -218,46 +172,21 @@ def test_the_language_is_told_again_in_the_next_game() -> None:
 
 def test_a_mismatch_the_session_found_is_said_once_not_as_a_lost_helper(caplog) -> None:
     ctx = context(connection(), Closed())
-    ctx.helper = Mismatched()
+    ctx.helper = mismatched()
     with caplog.at_level(logging.WARNING, logger="Client"):
         for _ in range(2):
             ctx.mismatched(native.ModMismatch("both are version 0, but from different builds"))
     lines = [r.getMessage() for r in caplog.records if r.name == "Client"]
-    assert len(lines) == 1 and "don't match" in lines[0] and ctx.helper_retry_at == math.inf
+    assert len(lines) == 1 and "don't match" in lines[0] and ctx.run.mismatched
 
 
 # --- the helper let go while no connection steps -------------------------------------------
 
 
-class Helper:
-    """An attached helper: requests answered as taken, and how often it was closed."""
-
-    loaded_here = False  # native.Helper's: already in the game when attached
-
-    def __init__(self) -> None:
-        self.closed = 0
-
-    def request(self, text: str, seconds: float = 2.0) -> str:
-        return "ok"
-
-    def close(self) -> None:
-        self.closed += 1
-
-
-class Showing:
-    """A running game whose state() is ``shown``; nothing else is read."""
-
-    def __init__(self, shown: str) -> None:
-        self.shown = shown
-
-    def state(self) -> str:
-        return self.shown
-
-
 def away(conn: state.Connection, shown: str) -> zc.ZexionContext:
     """A dropped connection (``conn``), the game showing ``shown``, with a helper attached."""
     ctx = context(conn, Showing(shown), dropped=True)
-    ctx.helper, ctx.told = Helper(), state.HelperState()
+    ctx.helper, ctx.told = attached(), state.HelperState()
     return ctx
 
 
@@ -270,7 +199,7 @@ def test_a_save_loaded_while_dropped_leaves_the_helper_its_offline_look(caplog) 
     with caplog.at_level(logging.DEBUG):  # a detail (ticks.detail)
         asyncio.run(zc.poll(ctx))
     assert ctx.helper is None and helper.closed == 1
-    assert ctx.helper_left, "attached again as soon as a connection steps"
+    assert ctx.run.reattach is LET_GO, "attached again as soon as a connection steps"
     assert any("Not connected" in r.getMessage() for r in caplog.records)
 
 
@@ -298,19 +227,19 @@ def test_at_the_title_the_helper_is_kept_for_an_armed_new_game() -> None:
 
 def test_a_game_that_closed_while_dropped_leaves_nothing_to_let_go() -> None:
     ctx = context(connection(), Closed(), dropped=True)
-    ctx.helper, ctx.told = Helper(), state.HelperState()
-    ctx.helper_left = True  # let go before: the next game's helper is attached with it
+    ctx.helper, ctx.told = attached(), state.HelperState()
+    ctx.run.reattach = LET_GO  # let go before: the next game's helper is attached with it
     asyncio.run(zc.poll(ctx))
-    assert ctx.game_conn is None and ctx.helper is None and not ctx.helper_left
+    assert ctx.game_conn is None and ctx.helper is None and ctx.run.reattach is not LET_GO
 
 
 def test_a_reconnect_attaches_the_helper_before_the_first_step(monkeypatch) -> None:
     # Items received meanwhile get their popups: a step with no helper writes them directly.
     conn = connection()
     ctx = context(conn, Showing(game.IN_PLAY))  # connected again, the game still attached
-    ctx.helper_left = True  # as leave_helper_tick left it
+    ctx.run.reattach = LET_GO  # as leave_helper_tick left it
     order: list[str] = []
-    helper = Helper()
+    helper = attached()
 
     async def attach(c) -> None:
         order.append("attach")
@@ -318,7 +247,7 @@ def test_a_reconnect_attaches_the_helper_before_the_first_step(monkeypatch) -> N
 
     def step(g, received, helper=None, **kwargs):
         order.append("step with the helper" if helper is not None else "step")
-        order.append("still away" if ctx.helper_left else "back")
+        order.append("still away" if ctx.run.reattach is LET_GO else "back")
         raise game.GameNotRunning("Zexion is not running")  # the poll ends here
 
     monkeypatch.setattr(zc, "attach_helper", attach)
@@ -327,21 +256,9 @@ def test_a_reconnect_attaches_the_helper_before_the_first_step(monkeypatch) -> N
     assert order == ["attach", "step with the helper", "back"]
 
 
-class Back(Helper):
+def back(order: list[str]) -> Answering:
     """An attached helper that had dressed the save with no client: client_back says shown."""
-
-    def __init__(self, order: list[str]) -> None:
-        super().__init__()
-        self.order = order
-
-    def request(self, text: str, seconds: float = 2.0) -> str:
-        if text == "client_back":
-            self.order.append(text)
-            return "shown"
-        return "ok"
-
-    def hello(self) -> dict[str, str]:
-        return {}
+    return Answering({"client_back": lambda text: order.append(text) or "shown"}, default="ok")
 
 
 class OnB1(Showing):
@@ -372,7 +289,7 @@ def test_client_connected_is_asked_for_before_the_step_that_gives(
     conn = connection()
     ctx = context(conn, OnB1(game.IN_PLAY))
     order: list[str] = []
-    ctx.helper, ctx.told = Back(order), state.HelperState()
+    ctx.helper, ctx.told = back(order), state.HelperState()
     looks = iter(states)
 
     def step(g, received, **kwargs):
@@ -398,24 +315,16 @@ def test_a_save_in_its_ending_keeps_the_helper() -> None:
     assert ctx.helper is helper and helper.closed == 0
 
 
-class Running(Showing):
-    """A running game, its process alive (game_alive)."""
-
-    def __init__(self, shown: str) -> None:
-        super().__init__(shown)
-        self.pm = types.SimpleNamespace(alive=lambda: True)
-
-
 def failing_reattach(monkeypatch) -> tuple[zc.ZexionContext, list[str]]:
     """Connected again after a time away, the game running, its helper not attaching."""
     conn = connection()
     ctx = context(conn, Running(game.IN_PLAY))
-    ctx.helper_left = True
+    ctx.run.reattach = LET_GO
     order: list[str] = []
 
     async def attach(c) -> bool:
         order.append("attach")
-        c.helper_retry_at = 30.0  # drop_helper
+        c.run.helper_retry_at = 30.0  # drop_helper
         return True  # worth trying again soon
 
     def step(g, received, **kwargs):
@@ -433,10 +342,10 @@ def test_a_failed_reattach_holds_back_the_step_for_a_while(monkeypatch) -> None:
     asyncio.run(zc.poll(ctx))
     asyncio.run(zc.poll(ctx))
     assert order == ["attach", "attach"], "no step gives items without their popups"
-    assert ctx.helper_left
-    ctx.helper_back_by = 1.0  # long past: given up, as after any failed attach
+    assert ctx.run.reattach is LET_GO
+    ctx.run.helper_back_by = 1.0  # long past: given up, as after any failed attach
     asyncio.run(zc.poll(ctx))
-    assert order[-2:] == ["attach", "step"] and not ctx.helper_left
+    assert order[-2:] == ["attach", "step"] and ctx.run.reattach is not LET_GO
 
 
 def mismatched_reattach(
@@ -452,7 +361,7 @@ def mismatched_reattach(
         raise error("the mod is another build of this version")
 
     def step(g, received, **kwargs):
-        order.append(f"step, retry at {ctx.helper_retry_at}")
+        order.append(f"step, mismatched {ctx.run.mismatched}")
         raise game.GameNotRunning("Zexion is not running")
 
     monkeypatch.setattr(native, "attach", attach)
@@ -466,7 +375,7 @@ def test_a_failed_reattach_of_a_mod_that_does_not_match_does_not_wait(
 ) -> None:
     ctx, order = mismatched_reattach(monkeypatch, tmp_path / "zexion_ap.dll")  # no build
     asyncio.run(zc.poll(ctx))
-    assert order == ["attach", "step, retry at inf"]  # not tried again until Zexion restarts
+    assert order == ["attach", "step, mismatched True"]  # not tried again until Zexion restarts
 
 
 def test_a_mismatch_a_rebuild_can_fix_is_tried_again_without_holding_the_step(
@@ -476,8 +385,8 @@ def test_a_mismatch_a_rebuild_can_fix_is_tried_again_without_holding_the_step(
     dll.write_bytes(b"")  # a build of the client's own
     ctx, order = mismatched_reattach(monkeypatch, dll)
     asyncio.run(zc.poll(ctx))
-    assert len(order) == 2 and order[1].startswith("step, retry at ")
-    assert order[1] != "step, retry at inf"
+    assert len(order) == 2 and order[1].startswith("step, mismatched ")
+    assert order[1] != "step, mismatched True"
 
 
 def test_an_old_helper_that_did_not_unload_is_tried_again_without_a_build(
@@ -491,9 +400,9 @@ def test_an_old_helper_that_did_not_unload_is_tried_again_without_a_build(
     assert order == ["attach"], "no step gives items without their popups meanwhile"
     asyncio.run(zc.poll(ctx))
     assert order == ["attach"], "held, and not asked again at once"
-    ctx.attach_again_at, ctx.helper_back_by = 0.0, 1.0  # both long past: given up
+    ctx.run.attach_again_at, ctx.run.helper_back_by = 0.0, 1.0  # both long past: given up
     asyncio.run(zc.poll(ctx))
-    assert len(order) == 3 and order[2] != "step, retry at inf"
+    assert len(order) == 3 and order[2] != "step, mismatched True"
 
 
 def test_traps_are_kept_after_the_hold_while_a_swap_is_pending_whatever_refuses_it(
@@ -523,15 +432,15 @@ def test_traps_are_kept_after_the_hold_while_a_swap_is_pending_whatever_refuses_
     monkeypatch.setattr(native, "attach", attach)
     monkeypatch.setattr(session_, "step", step)
     for _ in range(3):
-        ctx.attach_again_at = 0.0
+        ctx.run.attach_again_at = 0.0
         asyncio.run(zc.poll(ctx))
-        assert ctx.swap_pending, order
-    ctx.attach_again_at, ctx.helper_back_by = 0.0, 1.0  # the hold is over
-    ctx.helper_lost = True
+        assert ctx.run.swap_pending, order
+    ctx.run.attach_again_at, ctx.run.helper_back_by = 0.0, 1.0  # the hold is over
+    ctx.run.reattach = LOST
     errors = iter([native.ReplyLost("no reply within 3.0 s")])  # still not a helper attached
     monkeypatch.setattr(native, "attach", lambda *a: (_ for _ in ()).throw(next(errors)))
     asyncio.run(zc.poll(ctx))
-    assert ctx.swap_pending and order[-1] == "step, keep True"
+    assert ctx.run.swap_pending and order[-1] == "step, keep True"
 
 
 def test_a_swap_no_longer_waits_once_the_old_helper_is_gone(monkeypatch, tmp_path) -> None:
@@ -554,24 +463,24 @@ def test_a_swap_no_longer_waits_once_the_old_helper_is_gone(monkeypatch, tmp_pat
     monkeypatch.setattr(native, "attach", attach)
     monkeypatch.setattr(session_, "step", step)
     asyncio.run(zc.poll(ctx))
-    assert ctx.swap_pending
-    ctx.attach_again_at = 0.0
+    assert ctx.run.swap_pending
+    ctx.run.attach_again_at = 0.0
     asyncio.run(zc.poll(ctx))
-    assert not ctx.swap_pending
-    ctx.attach_again_at, ctx.helper_back_by = 0.0, 1.0  # the hold is over
+    assert not ctx.run.swap_pending
+    ctx.run.attach_again_at, ctx.run.helper_back_by = 0.0, 1.0  # the hold is over
     asyncio.run(zc.poll(ctx))
     assert order[-1] == "step, keep False"
 
 
 def test_a_swap_is_over_when_a_helper_attaches_or_the_game_closes(monkeypatch) -> None:
     ctx = context(connection(), Closed())
-    ctx.swap_pending = True
-    monkeypatch.setattr(native, "attach", lambda *a: Helper())
+    ctx.run.swap_pending = True
+    monkeypatch.setattr(native, "attach", lambda *a: attached())
     assert asyncio.run(ticks.attach_helper(ctx)) and ctx.helper is not None
-    assert not ctx.swap_pending
-    ctx.swap_pending = True
+    assert not ctx.run.swap_pending
+    ctx.run.swap_pending = True
     zc.game_closed(ctx, ctx.seed_state)
-    assert not ctx.swap_pending
+    assert not ctx.run.swap_pending
 
 
 def test_traps_are_not_kept_with_no_swap_to_wait_for(monkeypatch, tmp_path) -> None:
@@ -584,7 +493,7 @@ def test_traps_are_not_kept_with_no_swap_to_wait_for(monkeypatch, tmp_path) -> N
 
     monkeypatch.setattr(session_, "step", step)
     asyncio.run(zc.poll(ctx))
-    assert not ctx.swap_pending and order[-1] == "step, keep False"
+    assert not ctx.run.swap_pending and order[-1] == "step, keep False"
 
 
 @pytest.mark.parametrize(
@@ -624,16 +533,16 @@ def test_a_first_attach_holds_back_the_step_only_for_a_helper_that_may_still_com
     monkeypatch.setattr(native, "default_dll", lambda: dll)
     monkeypatch.setattr(zc, "BACK_RETRY_SECONDS", 0.0)
     monkeypatch.setattr(ctx.seed_state.session, "step", step)
-    for name in ("newgame_tick", "labels_tick", "toggle_tick", "discs_helper_tick"):
+    for name in ("newgame_link_tick", "labels_tick", "toggle_tick", "discs_helper_tick"):
         monkeypatch.setattr(zc, name, nothing)
     for name in ("language_tick", "replay_tick", "offline_tick"):
         monkeypatch.setattr(zc, name, nothing)
     asyncio.run(zc.poll(ctx))
     if not held:
-        assert order == ["attach", "step, gives"] and not ctx.helper_lost
+        assert order == ["attach", "step, gives"] and ctx.run.reattach is not LOST
         return
-    assert order == ["attach", "step, waits"] and ctx.helper_lost
-    ctx.attach_again_at = 0.0
+    assert order == ["attach", "step, waits"] and ctx.run.reattach is LOST
+    ctx.run.attach_again_at = 0.0
     asyncio.run(zc.poll(ctx))
     assert order[-1] == "attach", "then held while it is tried again"
 
@@ -641,10 +550,10 @@ def test_a_first_attach_holds_back_the_step_only_for_a_helper_that_may_still_com
 def test_a_disconnect_during_the_hold_lets_the_next_connection_hold_afresh(monkeypatch) -> None:
     ctx, order = failing_reattach(monkeypatch)
     asyncio.run(zc.poll(ctx))
-    assert order == ["attach"] and ctx.helper_back_by > 0
+    assert order == ["attach"] and ctx.run.helper_back_by > 0
     ctx.slot = None  # dropped mid-hold
     asyncio.run(zc.poll(ctx))
-    assert ctx.helper_back_by == 0.0, "the bound starts over"
+    assert ctx.run.helper_back_by == 0.0, "the bound starts over"
     ctx.slot = 1
     asyncio.run(zc.poll(ctx))
     assert order == ["attach", "attach"], "held again, not stepped at once without the helper"
@@ -661,7 +570,7 @@ def lost_helper(
     reply), or with ``step_fails`` the first that many steps with it; attaching it again works
     if ``attaches``."""
     ctx = context(connection(), Running(game.IN_PLAY))
-    ctx.helper, ctx.told = Helper(), state.HelperState()
+    ctx.helper, ctx.told = attached(), state.HelperState()
     order: list[str] = []
 
     async def late(c, p) -> None:
@@ -671,7 +580,7 @@ def lost_helper(
     async def attach(c) -> bool:
         order.append("attach")
         if attaches:
-            c.helper, c.told = Helper(), state.HelperState()
+            c.helper, c.told = attached(), state.HelperState()
         return True  # worth trying again soon
 
     def step(g, received, helper=None, **kwargs):
@@ -682,7 +591,7 @@ def lost_helper(
             return session.Step(state=game.IN_PLAY, helper_error=lost)  # session.py
         raise game.GameNotRunning("Zexion is not running")
 
-    for name in ("newgame_tick", "labels_tick", "toggle_tick", "discs_helper_tick"):
+    for name in ("newgame_link_tick", "labels_tick", "toggle_tick", "discs_helper_tick"):
         monkeypatch.setattr(zc, name, nothing)
     for name in ("language_tick", "replay_tick"):
         monkeypatch.setattr(zc, name, nothing)
@@ -698,17 +607,17 @@ def test_a_helper_lost_in_a_side_tick_is_attached_again_before_the_step(monkeypa
     ctx, order = lost_helper(monkeypatch, attaches=True)
     asyncio.run(zc.poll(ctx))
     assert order == ["attach", "step with the helper"]
-    assert not ctx.helper_lost
+    assert ctx.run.reattach is not LOST
 
 
 def test_a_helper_lost_in_the_step_is_attached_again_before_the_next(monkeypatch) -> None:
     # The step gives nothing that poll (session.py), and no item is written directly.
     ctx, order = lost_helper(monkeypatch, attaches=True, step_fails=1)
     asyncio.run(zc.poll(ctx))
-    assert order == ["step with the helper"] and ctx.helper is None and ctx.helper_lost
+    assert order == ["step with the helper"] and ctx.helper is None and ctx.run.reattach is LOST
     asyncio.run(zc.poll(ctx))
     assert order == ["step with the helper", "attach", "step with the helper"]
-    assert not ctx.helper_lost
+    assert ctx.run.reattach is not LOST
 
 
 def test_a_helper_failing_the_step_again_is_left_to_the_usual_retry(monkeypatch) -> None:
@@ -718,7 +627,7 @@ def test_a_helper_failing_the_step_again_is_left_to_the_usual_retry(monkeypatch)
     for _ in range(3):
         asyncio.run(zc.poll(ctx))
     assert order == ["step with the helper", "attach", "step with the helper", "step without it"]
-    assert ctx.helper is None and not ctx.helper_lost and ctx.helper_retry_at > 0
+    assert ctx.helper is None and ctx.run.reattach is not LOST and ctx.run.helper_retry_at > 0
 
 
 def test_a_step_that_goes_through_ends_the_failures_in_a_row(monkeypatch) -> None:
@@ -749,7 +658,7 @@ def test_a_helper_lost_just_before_the_step_holds_its_grants_once(monkeypatch, f
     monkeypatch.setattr(zc, "offline_tick", nothing)
     lost: list[int] = []
 
-    async def replay(c) -> None:
+    async def replay(c, helper) -> None:
         if c.helper is not None and len(lost) < fails:
             lost.append(1)
             raise native.ReplyLost("no reply within 2.0 s")
@@ -785,11 +694,11 @@ def test_a_failed_reattach_after_reload_mod_holds_back_the_step(monkeypatch) -> 
     ctx, order = lost_helper(monkeypatch, attaches=False)
     monkeypatch.setattr(zc, "offline_tick", nothing)
     monkeypatch.setattr(zc, "RELOAD_SECONDS", 0.0)
-    ctx.reload_mod_pending = True
+    ctx.run.reload_mod_pending = True
     ctx.helper.unload = lambda: "bye"
     asyncio.run(zc.poll(ctx))
     assert order == ["attach", "attach"], "no step: the helper is waited for"
-    assert ctx.helper is None and ctx.helper_lost
+    assert ctx.helper is None and ctx.run.reattach is LOST
 
 
 def test_a_disconnect_undresses_the_save_for_the_next_connection() -> None:
@@ -868,32 +777,20 @@ def test_a_loads_own_disks_are_taken_as_counted_at_its_second_look(monkeypatch) 
     assert ctx.load.disks_counted is None
 
 
-class Noting(Helper):
-    """A helper that takes every batch and keeps its notices."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.notices: list[str] = []
-
-    def apply(self, text: str) -> str:
-        self.notices += [line for line in text.splitlines() if line.startswith("notice")]
-        return "applied"
-
-
 def disks_poll(monkeypatch, received: int = 1):
     """A disks seed's save in play with a helper, the client back and the popup count read:
     the context, and ``look(collected, slot)``, a poll that finds the save holding those
     locations collected (through zc.poll, its real disk-count lines and follow-ups)."""
     hunt = dict(goal="os_install_disks", discs_required=3, discs_placed=5, disc_locations=[12, 40])
     ctx = context(connection(**hunt), Running(game.IN_PLAY))
-    ctx.helper, ctx.told = Noting(), state.HelperState()
+    ctx.helper, ctx.told = attached(), state.HelperState()
     ctx.told.client_back_sent = True
     ctx.seed_state.session.announced = received  # the received disks' popups handed over
     ctx.seed_state.session.announced_read = True
     ctx.server = None
     monkeypatch.setattr(ctx, "received", lambda: ([44] * received, ["Bob"] * received))
     for name in (
-        "newgame_tick",
+        "newgame_link_tick",
         "labels_tick",
         "toggle_tick",
         "discs_helper_tick",
@@ -925,16 +822,16 @@ def test_an_own_disk_shows_its_count_at_each_pickup_through_the_poll(monkeypatch
     ctx, look = disks_poll(monkeypatch)
     look({12})  # the load's first look: the save holds the disk at 12
     look({12})
-    assert ctx.helper.notices == [], "picked up before this load was watched: no notice"
+    assert ctx.helper.notices() == [], "picked up before this load was watched: no notice"
     look({12, 40})  # the one at 40 picked up
-    assert ctx.helper.notices == ["notice 44 OS Install Disk 3"]
+    assert ctx.helper.notices() == ["notice 44 OS Install Disk 3"]
     look({12, 40})
-    assert len(ctx.helper.notices) == 1, "once a pickup"
+    assert len(ctx.helper.notices()) == 1, "once a pickup"
     look({12})  # a death or a reload without saving: it is back in its room
     look({12})
-    assert len(ctx.helper.notices) == 1
+    assert len(ctx.helper.notices()) == 1
     look({12, 40})  # picked up again
-    assert ctx.helper.notices == ["notice 44 OS Install Disk 3"] * 2, "counted, and said, again"
+    assert ctx.helper.notices() == ["notice 44 OS Install Disk 3"] * 2, "counted, and said, again"
 
 
 def test_another_slot_of_the_seed_shows_no_count_for_the_disks_it_holds(monkeypatch) -> None:
@@ -945,10 +842,10 @@ def test_another_slot_of_the_seed_shows_no_count_for_the_disks_it_holds(monkeypa
     look(set(), slot=3)
     look({12, 40}, slot=4)
     look({12, 40}, slot=4)
-    assert ctx.helper.notices == [] and ctx.load.disks_counted == {12, 40}
+    assert ctx.helper.notices() == [] and ctx.load.disks_counted == {12, 40}
     look({12}, slot=4)  # a reload in it, then the pickup again
     look({12, 40}, slot=4)
-    assert ctx.helper.notices == ["notice 44 OS Install Disk 3"]
+    assert ctx.helper.notices() == ["notice 44 OS Install Disk 3"]
 
 
 def test_a_disk_picked_up_while_the_helper_was_lost_is_the_helpers_to_count(monkeypatch) -> None:
@@ -964,10 +861,10 @@ def test_a_disk_picked_up_while_the_helper_was_lost_is_the_helpers_to_count(monk
     ctx.told.client_back_sent = True
     look({12, 40})  # the one at 40 picked up meanwhile
     look({12, 40})
-    assert helper.notices == [], "counted by the helper's own notice: not again"
+    assert helper.notices() == [], "counted by the helper's own notice: not again"
     look({12})  # a reload, then the pickup again
     look({12, 40})
-    assert helper.notices == ["notice 44 OS Install Disk 3"]
+    assert helper.notices() == ["notice 44 OS Install Disk 3"]
 
 
 def test_a_disk_picked_up_in_an_outage_longer_than_a_poll_is_counted_once(monkeypatch) -> None:
@@ -982,16 +879,16 @@ def test_a_disk_picked_up_in_an_outage_longer_than_a_poll_is_counted_once(monkey
     look({12})  # a poll without it (the next try is not due yet)
     assert ctx.helper is None and ctx.load.disks_counted == {12}
     monkeypatch.setattr(native, "attach", lambda g, dll, notes=None: helper)
-    ctx.helper_retry_at = 0.0
+    ctx.run.helper_retry_at = 0.0
     look({12, 40})  # the one at 40 picked up meanwhile; this poll attaches the helper again
     assert ctx.helper is helper
     ctx.told.client_back_sent = True
     look({12, 40})
     look({12, 40})
-    assert helper.notices == [], "counted by the helper's own notice: not again"
+    assert helper.notices() == [], "counted by the helper's own notice: not again"
     look({12})  # a reload, then the pickup again
     look({12, 40})
-    assert helper.notices == ["notice 44 OS Install Disk 3"]
+    assert helper.notices() == ["notice 44 OS Install Disk 3"]
 
 
 def test_a_disk_picked_up_with_no_helper_in_the_game_is_the_clients_to_count(monkeypatch) -> None:
@@ -1006,18 +903,18 @@ def test_a_disk_picked_up_with_no_helper_in_the_game_is_the_clients_to_count(mon
     look({12})  # a poll without it
     helper.loaded_here = True  # native.attach loaded it into the game itself
     monkeypatch.setattr(native, "attach", lambda g, dll, notes=None: helper)
-    ctx.helper_retry_at = 0.0
+    ctx.run.helper_retry_at = 0.0
     look({12, 40})  # picked up with no helper in the game; this poll loads it again
     assert ctx.helper is helper and ctx.load.disks_counted == {12}
     ctx.told.client_back_sent = True
     look({12, 40})
-    assert helper.notices == ["notice 44 OS Install Disk 3"]
+    assert helper.notices() == ["notice 44 OS Install Disk 3"]
 
 
 def test_own_traps_with_no_mod_are_said_once(monkeypatch, caplog) -> None:
     conn = connection(trap_locations=[[3, ids.DISRUPTION_TRAP]])
     ctx = context(conn, Running(game.IN_PLAY))
-    ctx.helper_retry_at = float("inf")  # no attach tried here
+    ctx.run.mismatched = True  # no attach tried here
     monkeypatch.setattr(zc, "hints_tick", nothing)
     monkeypatch.setattr(zc, "offline_tick", nothing)
     loaded = session.Step(seed_matches=True, state=game.IN_PLAY, save_stamp=bytes(14))
@@ -1033,9 +930,9 @@ def test_a_helper_lost_for_good_holds_back_the_step_for_a_while_only(monkeypatch
     ctx, order = lost_helper(monkeypatch, attaches=False)
     asyncio.run(zc.poll(ctx))
     assert order == ["attach"], "no step gives items without their popups"
-    ctx.helper_back_by = 1.0  # long past: given up, as after any failed attach
+    ctx.run.helper_back_by = 1.0  # long past: given up, as after any failed attach
     asyncio.run(zc.poll(ctx))
-    assert order[-2:] == ["attach", "step without it"] and not ctx.helper_lost
+    assert order[-2:] == ["attach", "step without it"] and ctx.run.reattach is not LOST
 
 
 def test_a_failed_reattach_to_a_closed_game_does_not_wait(monkeypatch) -> None:
@@ -1076,7 +973,7 @@ def test_the_poll_says_how_to_play_once_no_save_of_this_seed_is_loaded(monkeypat
     # Connected with this seed's save in play (live53, 2026-11-04): the arm's lines wait.
     conn = connection()
     ctx = context(conn, Showing(game.IN_PLAY))
-    ctx.helper, ctx.told = Helper(), state.HelperState()
+    ctx.helper, ctx.told = attached(), state.HelperState()
     how = ("To play, load this seed's save, or start a new game: ...", "SEED")
     conn.newgame, conn.newgame_lines = state.NewGame.ARMED, how  # armed with the save in play
     steps = [
@@ -1108,15 +1005,9 @@ def test_a_received_disk_has_its_count_and_a_chip_its_hint_after_its_popup(monke
     monkeypatch.setattr(ctx, "received", lambda: ([49, 44, 44], ["Alice", "Bob", "Carol"]))
     monkeypatch.setattr(zc, "hints_tick", nothing)
     monkeypatch.setattr(zc, "hint_notes", lambda c, codes: {0: "HINT: SLIDE MOD"})
-    passed: dict = {}
-
-    def step(g, received, **kwargs):
-        passed.update(kwargs)
-        raise game.GameNotRunning("Zexion is not running")  # the poll ends here
-
-    monkeypatch.setattr(ctx.seed_state.session, "step", step)
+    steps = stepping(monkeypatch, ctx)  # the poll ends at the step
     asyncio.run(zc.poll(ctx))
-    assert passed["followups"] == {
+    assert steps[-1]["followups"] == {
         0: "HINT: SLIDE MOD",
         1: "OS Install Disk 1",
         2: "OS Install Disk 2",
@@ -1136,15 +1027,9 @@ def test_a_received_disks_count_leaves_out_a_found_disk_whose_count_is_still_to_
     ctx.load.disks_counted = {12} if shown else set()
     monkeypatch.setattr(ctx, "received", lambda: ([44], ["Bob"]))
     monkeypatch.setattr(zc, "hints_tick", nothing)
-    passed: dict = {}
-
-    def step(g, received, **kwargs):
-        passed.update(kwargs)
-        raise game.GameNotRunning("Zexion is not running")  # the poll ends here
-
-    monkeypatch.setattr(ctx.seed_state.session, "step", step)
+    steps = stepping(monkeypatch, ctx)  # the poll ends at the step
     asyncio.run(zc.poll(ctx))
-    assert passed["followups"] == {0: f"OS Install Disk {2 if shown else 1}"}
+    assert steps[-1]["followups"] == {0: f"OS Install Disk {2 if shown else 1}"}
 
 
 def test_the_step_is_given_the_other_players_items_the_server_has_checked(monkeypatch) -> None:
@@ -1156,21 +1041,15 @@ def test_the_step_is_given_the_other_players_items_the_server_has_checked(monkey
     ctx = context(connection(location_items=items, **hunt), Showing(game.IN_PLAY))
     ctx.checked_locations = {zc.LOCATION_ID_BASE + i for i in (3, 7, 12)}
     monkeypatch.setattr(zc, "hints_tick", nothing)
-    passed: dict = {}
-
-    def step(g, received, **kwargs):
-        passed.update(kwargs)
-        raise game.GameNotRunning("Zexion is not running")  # the poll ends here
-
-    monkeypatch.setattr(ctx.seed_state.session, "step", step)
+    steps = stepping(monkeypatch, ctx)  # the poll ends at the step
     asyncio.run(zc.poll(ctx))
-    assert passed["gone"] == {3}, "never one of this world's own items"
+    assert steps[-1]["gone"] == {3}, "never one of this world's own items"
     # After a drop the checked locations are the last connection's until the next Connected:
     # nothing is kept collected from them (a server back with an older save has fewer).
     ctx.conn.items_listed = False  # as reset_server_state leaves the connection
     ctx.game_conn = Showing(game.IN_PLAY)
     asyncio.run(zc.poll(ctx))
-    assert not passed["gone"]
+    assert not steps[-1]["gone"]
 
 
 @pytest.mark.parametrize("hints", [[], [[1, 3392510_520, 16]]])

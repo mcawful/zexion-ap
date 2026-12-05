@@ -5,7 +5,9 @@
 #include <cstring>
 #include <utility>
 
+#ifdef _WIN32
 #include "iat.h"
+#endif
 
 namespace zap {
 
@@ -44,7 +46,13 @@ constexpr int32_t kNameRoom = 64;
 using MessageFn = void* (*)(const char* text, int per_line, int x, int y, int, int, int frames);
 using SoundFn = void (*)(void* system, short id, float x, float y, float volume, float pitch,
                          short, short category);
+#ifdef _WIN32
 using HudNumberFn = void (*)(void* hud_object, double value);
+#else
+// updateNumberDisplay(NumberDisplay*, double, bool): the game passes 1 (docs/re/linux.md, "Mapped
+// by disassembly: HUD, items, sound, popups, deaths").
+using HudNumberFn = void (*)(void* hud_object, double value, bool);
+#endif
 using PlayerFn = void (*)(void* player);
 using EnergyHudFn = void (*)(void* player, char force);
 using SuitColorFn = void (*)(int slot, short palette);
@@ -105,12 +113,15 @@ constexpr uint64_t kTrapSettledMs = 250;
 // "DeathLink").
 using DeathFn = void (*)(void* player, char kind);
 
+#ifdef _WIN32  // the Linux helper resolves and checks its own (native/linux/src/helper.cpp)
 // The config keys (client/patterns.py target names), in checking order, each with the member it
 // fills. Each lies in the image with kKeyBytes there (the offline cache checks a function's first
 // 16): functions in code, data in writable data, the CRT's import slots (only read) outside code.
-// Every key is required, from a client's config or the offline cache it wrote, but text_cut_code:
-// a 1.0.0 cache lacks it, and without it only the cut stays the game's (null: TextCut never
-// patches). What adding a key costs a cache written before it: native/README.md, "The pipe".
+// Every key is required, from a client's config, the helper's own scan (findaddr.h) or the offline
+// cache a client wrote, but text_cut_code and the AILMENTS keys: a 1.0.0 cache lacks the first,
+// and without it only the cut stays the game's (null: TextCut never patches). What adding a key
+// costs a cache written before it: native/README.md, "The pipe". findaddr_patterns.h holds these
+// keys' patterns, in client/native.py's CONFIG_KEYS order (tests/test_cross_checks.py).
 constexpr uint64_t kKeyBytes = 16;
 enum class Held { kCode, kData, kImportSlot };
 using Member = BYTE* GameAddresses::*;
@@ -218,30 +229,11 @@ std::string check_key(HMODULE image, uint64_t image_size, const ConfigKey& key, 
     }
     return "";
 }
-
-// A section offset as a reply names it: "0x6CC".
-std::string hex_offset(unsigned offset) {
-    char text[16];
-    std::snprintf(text, sizeof(text), "0x%X", offset);
-    return text;
-}
-
-// The offset of the first of `edits` that `block` does not hold, or -1.
-int first_difference(const BYTE* block, const std::vector<SectionBytes>& edits) {
-    for (const SectionBytes& e : edits) {
-        if (std::memcmp(block + e.offset, e.bytes.data(), e.bytes.size()) != 0) return e.offset;
-    }
-    return -1;
-}
-
-void write_edits(BYTE* block, const std::vector<SectionBytes>& edits) {
-    for (const SectionBytes& e : edits) {
-        std::memcpy(block + e.offset, e.bytes.data(), e.bytes.size());
-    }
-}
+#endif
 
 }  // namespace
 
+#ifdef _WIN32
 std::string Game::configure(HMODULE image, const std::map<std::string, uint64_t>& rvas,
                             bool active) {
     const IMAGE_NT_HEADERS64* nt = nt_headers(image);
@@ -268,6 +260,19 @@ std::string Game::configure(HMODULE image, const std::map<std::string, uint64_t>
     feats_.set_image(image,
                      find_import_slot(image, "steam_api64.dll", "SteamInternal_ContextInit"));
     mission_.set_image(image);
+    gl_ = load_gl();
+    return use(found, active);
+}
+#else
+std::string Game::configure(GameAddresses found, bool active) {
+    found.hooks = at_.hooks;
+    gl_ = load_gl();
+    mission_.set_image(main_image());  // its handlers checked to be in the game's code
+    return use(found, active);
+}
+#endif
+
+std::string Game::use(const GameAddresses& found, bool active) {
     // A client's config: the offline look put back with its own addresses, and the last client's
     // notices withdrawn; the not-connected warning comes again if this client goes this load
     // (as CLIENT CONNECTED. does each time one comes back).
@@ -277,7 +282,17 @@ std::string Game::configure(HMODULE image, const std::map<std::string, uint64_t>
         offline_warned_ = false;
     }
     at_ = found;
-    gl_ = load_gl();
+    newgame_at_ = {.rando_blob = at_.rando_blob,
+                   .randomizer_menu = at_.randomizer_menu,
+                   .transition_fn = at_.transition_fn,
+                   .transition_timer = at_.transition_timer,
+                   .newgame_fn = at_.newgame_fn,
+                   .placement_fn = at_.placement_fn,
+                   .rando_marker = at_.rando_marker,
+                   .current_slot = at_.current_slot,
+                   .start_count = at_.start_count,
+                   .start_cells = at_.start_cells,
+                   .start_flags = at_.start_flags};
     configured_ = true;
     active_ = active;
     return "";
@@ -315,8 +330,15 @@ BYTE* Game::record(uint8_t item) const {
 
 void Game::refresh_hud() {
     BYTE* p = player();
-    reinterpret_cast<HudNumberFn>(at_.hud_number_fn)(p + kHudMissiles, at<int16_t>(p, kMissiles));
-    reinterpret_cast<HudNumberFn>(at_.hud_number_fn)(p + kHudBombs, at<int16_t>(p, kBombs));
+    auto number = [this](BYTE* hud, int16_t value) {
+#ifdef _WIN32
+        reinterpret_cast<HudNumberFn>(at_.hud_number_fn)(hud, value);
+#else
+        reinterpret_cast<HudNumberFn>(at_.hud_number_fn)(hud, value, true);
+#endif
+    };
+    number(p + kHudMissiles, at<int16_t>(p, kMissiles));
+    number(p + kHudBombs, at<int16_t>(p, kBombs));
     reinterpret_cast<PlayerFn>(at_.hud_layout_fn)(p);
     reinterpret_cast<EnergyHudFn>(at_.energy_hud_fn)(p, 1);
     if (*at_.weapon_strip_gate != 0 && at<int16_t>(p, kWeaponStripTimer) > 0) {
@@ -363,9 +385,9 @@ std::string Game::apply(const Batch& batch) {
     }
     // Each for this save: kept for its next load, never shown in another (pump_popups), as the
     // client counts them handed over and never sends them again.
-    std::shared_ptr<const OfflineSeed> origin;
+    std::shared_ptr<const SeedKey> origin;
     if (rando_save_loaded()) {
-        origin = std::make_shared<const OfflineSeed>(offline_seed_of(at_.rando_blob));
+        origin = std::make_shared<const SeedKey>(seed_key_of(at_.rando_blob));
     }
     // A received trap's popup takes its turn with the rest, and its trap goes off as it shows
     // (pump_traps; the owner's choice).
@@ -381,7 +403,7 @@ std::string Game::apply(const Batch& batch) {
 
 bool Game::showable(const Popup& popup) const { return origin_loaded(popup.origin); }
 
-bool Game::origin_loaded(const std::shared_ptr<const OfflineSeed>& origin) const {
+bool Game::origin_loaded(const std::shared_ptr<const SeedKey>& origin) const {
     return !origin || (rando_save_loaded() && section_is(*origin, at_.rando_blob));
 }
 
@@ -472,7 +494,7 @@ bool Game::show_popup(std::deque<Popup>::iterator next) {
     int32_t seq_before = 0;
     last_message(last_before, seq_before);
     void* message = reinterpret_cast<MessageFn>(at_.message_fn)(
-        text.c_str(), per_line, kPopupX, kPopupY, 0, 0, kPopupFrames);
+        text.c_str(), per_line, kPopupX, kPopupY, kPopupStepX, kPopupStepY, kPopupFrames);
     if (message == nullptr) return false;  // all four slots busy: try again next frame
     if (popup.bare) fit_notice_box(static_cast<BYTE*>(message), text, per_line);
     // The translation's font; failing that, the pixel text, the slot's last translated mark
@@ -870,61 +892,24 @@ std::string Game::item_event_ready(uint8_t item, BYTE*& ev, BYTE*& handler) {
 
 bool Game::arm_newgame(NewGamePlan plan) {
     if (!configured_) return false;
-    newgame_ = std::move(plan);
-    newgame_armed_ = true;
-    newgame_status_ = "armed";
+    newgames_.arm(std::move(plan));
     return true;
 }
 
-void Game::disarm_newgame() {
-    newgame_armed_ = false;
-    newgame_ = {};
-    starting_ = false;
-    if (newgame_status_ == "armed") newgame_status_ = "idle";
-}
+void Game::disarm_newgame() { newgames_.disarm(); }
 
-std::string Game::newgame_status() const { return newgame_status_; }
+void Game::refuse_newgame(const std::string& why) { newgames_.refuse(why); }
+
+std::string Game::newgame_status() const { return newgames_.status(); }
 
 void Game::watch_newgame() {
-    if (!configured_ || !newgame_armed_) return;
-    if (!newgame_queued()) return;
-    if (at<int32_t>(at_.transition_timer, 0) <= 1) return;  // too close to being built
-    if (at<uint16_t>(at_.rando_marker, 0) != 1) return;     // a normal new game: not ours
-    // From ARCHIPELAGO (starting_): placed and checked already. From RANDOMIZER: it must hold
-    // the seed text, then is placed again as the seed.
-    if (!starting_) {
-        int differs = first_difference(at_.rando_blob, newgame_.identify);
-        if (differs >= 0) {
-            newgame_status_ = "refused the new game is not this seed (section +" +
-                              hex_offset(differs) + " differs)";
-            disarm_newgame();
-            return;
-        }
-        // The player's own placement, put back if the seed's is refused (or throws).
-        std::vector<BYTE> players(at_.rando_blob, at_.rando_blob + kSectionSize);
-        std::string why;
-        try {
-            why = place_seed();
-        } catch (...) {
-            std::memcpy(at_.rando_blob, players.data(), kSectionSize);
-            disarm_newgame();
-            throw;
-        }
-        if (!why.empty()) {
-            std::memcpy(at_.rando_blob, players.data(), kSectionSize);
-            newgame_status_ = "refused " + why;
-            disarm_newgame();
-            return;
-        }
-    }
-    write_edits(at_.rando_blob, newgame_.write);
-    newgame_status_ = "applied slot " + std::to_string(at<int32_t>(at_.current_slot, 0) + 1);
-    disarm_newgame();
+    if (!configured_) return;
+    newgames_.watch(newgame_at_);
 }
 
 void Game::watch_menu(WidgetCallback callback) {
     if (!configured_) return;
-    if (newgame_armed_ && newgame_.choice && !starting_) {
+    if (newgames_.armed() && newgames_.plan().choice && !newgames_.starting()) {
         choice_.install(at_, callback);
         if (choice_.installed()) choice_.fit_border(at_);
     } else if (choice_.installed() || choice_.holds_hook()) {
@@ -935,29 +920,50 @@ void Game::watch_menu(WidgetCallback callback) {
 void Game::watch_all(WidgetCallback callback) {
     if (!configured_) return;
     translated_popups_ = true;  // an unload refused: popups in the translation's font again
-    watch_feats();
-    watch_menu(callback);
-    watch_discs();
-    watch_equipment();
-    watch_mission();
-    watch_files();
-    watch_intel();
-    watch_title();
-    watch_offline();
-    watch_assists();  // after the offline look: a save dressed again is locked the same frame
-    watch_map_names();
-    watch_ap_items();
-    watch_map_marks();
-    watch_pickups();
-    watch_own_traps();  // before pump_traps: one picked up this frame goes off this frame
-    watch_own_disks();
-    watch_translation();
-    text_cut_.watch(at_.text_cut_code);  // tall popups' lines cut right (text.h)
-    watch_trap_patches();                 // AILMENTS left out while a trap runs (trap.h)
+    step([&] { watch_feats(); });
+    watch_rest(callback);
+}
+
+void Game::watch_rest(WidgetCallback callback) {
+    if (!configured_) return;
+    // The ARCHIPELAGO choice while a plan offers it, RANDOMIZER back otherwise.
+    step([&] { watch_menu(callback); });
+    // An AP save's look with no client, or with one of another seed (labels, INTEL CHIP, ASSIST,
+    // the disks), set before the watches below apply it.
+    step([&] { watch_offline(); });
+    // The file select, COPY FILE and DELETE FILE: the AP logo on AP saves, each disk seed's save
+    // its own count (files.h), after the look above has set the counts.
+    step([&] { watch_files(); });
+    // Other players' items: the stand-ins' records named and restyled, the logo painted, the
+    // popup's width, other Zexion players' items dressed as themselves (apitem.h, looks.h).
+    step([&] { watch_map_names(); });  // the cursor's names while the map is open
+    step([&] { watch_ap_items(); });
+    step([&] { watch_intel(); });    // the Area Map named INTEL CHIP while `intel on`
+    step([&] { watch_assists(); });  // after the offline look: a save dressed again is locked
+    step([&] { watch_title(); });    // the title screen's lines, with no save loaded
+    step([&] { watch_map_marks(); });  // the squares raised, the on-screen write patched
+    // The major-item list: each owned item the game's pickup would list, in play in an AP save.
+    step([&] { watch_pickups(); });
+    // The OS Install Disks' count: the scanner's line, the equipment screen's disk and the pause
+    // screen's disk row, the disk glyph (equip.h, pause.h, scan.h); RETURN HOME WITH THE DISKS?.
+    step([&] { watch_discs(); });
+    step([&] { watch_equipment(); });
+    step([&] { watch_mission(); });
+    // In a translation: the helper's names in its tables, its icons in its sheets, the popups'
+    // borrowed entries emptied once their message has gone (translation.h). After the watches
+    // above and the items': it holds the scanner's line, the stand-ins' names and INTEL CHIP as
+    // they have just been written.
+    step([&] { watch_translation(); });
+    // This world's own traps and disks, before pump_traps: one picked up this frame goes off this
+    // frame; then AILMENTS left out while a trap runs (trap.h).
+    step([&] { watch_own_traps(); });
+    step([&] { watch_own_disks(); });
+    step([&] { watch_trap_patches(); });
+    step([&] { watch_text_cut(); });  // tall popups' lines cut right (text.h)
 }
 
 void Game::watch_pickups() {
-    if (!in_play() || !ap_save_loaded()) return;
+    if (!configured_ || !in_play() || !ap_save_loaded()) return;
     BYTE* list = at_.pickup_list;
     BYTE* records = pointer_at(at_.item_records);
     if (records == nullptr) return;
@@ -978,8 +984,9 @@ void Game::watch_pickups() {
 void Game::watch_translation() {
     const std::optional<Loaded> now = loaded_translation(at_);
     popup_areas_.watch(now);
-    // The helper's icons in the translation's icon sheets while its text shows (apitem.h).
-    if (now && now->on) {
+    // The helper's icons in the translation's icon sheets while its text shows (apitem.h); none
+    // while their definitions are not known to be the sheets (hold_icon_sheets).
+    if (now && now->on && !icon_sheets_held_) {
         icon_sheets_.paint(at_.sprite_templates, gl_);
     } else if (icon_sheets_.painted()) {
         icon_sheets_.clear(at_.sprite_templates, gl_);
@@ -1040,8 +1047,11 @@ void Game::show_glyph(FontGlyph& glyph, bool wanted) {
 
 void Game::watch_assists() {
     if (!configured_) return;
-    show_glyph(lock_glyph_, assists_locked_);
-    if (assists_locked_) {
+    // Locked only in the seed's own save: another save, or none, loaded while the lock is asked
+    // for (a client dropped from its server, say) has the menu as the game builds it.
+    const bool locked = assists_locked_ && seed_look_loaded();
+    show_glyph(lock_glyph_, locked);
+    if (locked) {
         assists_.install(at_);
     } else if (assists_.installed()) {
         assists_.restore(at_);
@@ -1054,110 +1064,9 @@ void Game::restore_assists() {
     lock_glyph_.clear(at_.sprite_texture, gl_, texture_check_);
 }
 
-std::string Game::ensure_start_table() {
-    // Over a RANDOMIZER game, the game's own table, as START GAME used it (the client's fallback).
-    static const std::vector<StartRoom> kNone;
-    const std::vector<StartRoom>& rooms = starting_ ? newgame_.start_table : kNone;
-    int16_t count = at<int16_t>(at_.start_count, 0);
-    // The second target (+0x6CC) is a room's index, whose flag the placement reads: it must be in
-    // the table used.
-    const size_t rooms_in_table = !rooms.empty() ? rooms.size() : static_cast<size_t>(count);
-    constexpr uint16_t kSecondTarget = 0x6CC;
-    for (const SectionBytes& e : newgame_.write) {
-        if ((!rooms.empty() || count > 0) && e.offset == kSecondTarget && e.bytes.size() >= 2) {
-            int16_t index;
-            std::memcpy(&index, e.bytes.data(), sizeof(index));
-            if (index < 0 || static_cast<size_t>(index) >= rooms_in_table) {
-                return rooms.empty() ? "the second start is not a room of the game's own table"
-                                     : "the second start is outside the start table";
-            }
-        }
-    }
-    if (rooms.empty()) return "";
-    if (count == 0) {
-        // The menu never opened this run: built as it would, count last. rooms.size() <=
-        // kStartTableMax (parse_newgame), the room configure checked.
-        for (size_t i = 0; i < rooms.size(); ++i) {
-            at<int16_t>(at_.start_cells, static_cast<ptrdiff_t>(4 * i)) = rooms[i].x;
-            at<int16_t>(at_.start_cells, static_cast<ptrdiff_t>(4 * i + 2)) = rooms[i].y;
-            at<uint8_t>(at_.start_flags, static_cast<ptrdiff_t>(i)) = rooms[i].flag;
-        }
-        at<int16_t>(at_.start_count, 0) = static_cast<int16_t>(rooms.size());
-        return "";
-    }
-    if (static_cast<size_t>(count) != rooms.size()) {
-        return "the game's start table has " + std::to_string(count) + " rooms, the seed's " +
-               std::to_string(rooms.size());
-    }
-    for (size_t i = 0; i < rooms.size(); ++i) {
-        if (at<int16_t>(at_.start_cells, static_cast<ptrdiff_t>(4 * i)) != rooms[i].x ||
-            at<int16_t>(at_.start_cells, static_cast<ptrdiff_t>(4 * i + 2)) != rooms[i].y ||
-            at<uint8_t>(at_.start_flags, static_cast<ptrdiff_t>(i)) != rooms[i].flag) {
-            return "the game's start table differs from the seed's at room " + std::to_string(i);
-        }
-    }
-    return "";
-}
-
 void Game::start_archipelago(WidgetCallback callback) {
-    // Once per press; nothing after the plan was dropped or while a new game is queued.
-    if (!configured_ || !newgame_armed_ || !newgame_.choice || starting_) {
-        return;
-    }
-    if (newgame_queued()) return;
-    starting_ = true;
-    // Refused: RANDOMIZER back, the plan dropped, nothing queued.
-    auto refuse = [&](const std::string& why) {
-        newgame_status_ = "refused " + why;
-        choice_.restore(at_, callback);
-        disarm_newgame();
-    };
-    try {
-        std::string why = place_seed();
-        if (!why.empty()) return refuse(why);
-        // Queued as the play-anyway path does; watch_newgame reports it next frame.
-        reinterpret_cast<void (*)()>(at_.rando_newgame_fn)();
-        if (!newgame_queued()) {
-            return refuse("the game did not queue a new game (is the slot empty?)");
-        }
-        // ARCHIPELAGO stays through the fade; only RANDOMIZER's callback goes back.
-        choice_.release(at_, callback);
-    } catch (...) {
-        choice_.restore(at_, callback);
-        disarm_newgame();
-        throw;
-    }
-}
-
-std::string Game::place_seed() {
-    std::string table = ensure_start_table();
-    if (!table.empty()) return table;
-    // The menu's state is the player's (kept in the preferences): put back however it ends.
-    struct MenuBack {
-        BYTE* menu;
-        BYTE saved[kMenuSize];
-        explicit MenuBack(BYTE* m) : menu(m) { std::memcpy(saved, menu, kMenuSize); }
-        ~MenuBack() { std::memcpy(menu, saved, kMenuSize); }
-        MenuBack(const MenuBack&) = delete;
-        MenuBack& operator=(const MenuBack&) = delete;
-    };
-    int differs;
-    {
-        MenuBack back(at_.randomizer_menu);
-        write_edits(at_.randomizer_menu, newgame_.menu);
-        // The plan in place of START GAME's first step (the start), then the placement
-        // (docs/re/memory.md, "Starting a new game"). No winnability check: the AP generator made
-        // the seed beatable.
-        write_edits(at_.rando_blob, newgame_.write);
-        reinterpret_cast<void (*)()>(at_.placement_fn)();
-        differs = first_difference(at_.rando_blob, newgame_.expect);
-    }
-    if (differs >= 0) {
-        return "the placement is not the seed's (section +" + hex_offset(differs) + " differs)";
-    }
-    // The seed over the placement now, even if the plan is dropped before the next frame.
-    write_edits(at_.rando_blob, newgame_.write);
-    return "";
+    if (!configured_) return;
+    zap::start_archipelago(newgames_, choice_, at_, newgame_at_, callback);
 }
 
 void Game::set_discs(int count, int required, std::string scan_line, bool told) {
@@ -1171,11 +1080,13 @@ void Game::set_discs(int count, int required, std::string scan_line, bool told) 
     scan_frames_ = 0;  // checked in the next frame
 }
 
+bool Game::discs_shown() const { return !scan_line_.empty() && seed_look_loaded(); }
+
 void Game::watch_discs() {
     if (!configured_) return;
     if (scan_frames_-- > 0) return;
     scan_frames_ = kScanFrames;
-    if (!scan_line_.empty()) {
+    if (discs_shown()) {
         scan_.apply(at_.text_table, in_capitals(scan_line_));
     } else if (scan_.written()) {
         scan_.restore(at_.text_table);
@@ -1194,6 +1105,11 @@ void Game::restore_discs() {
 
 void Game::watch_equipment() {
     equip_screen_.tidy(at_);
+    // The disk count shown only in the seed's own save (discs_shown), the pause row's text the
+    // client's while it is.
+    const bool discs = discs_shown();
+    pause_row_.set(discs ? pause_row_text(disc_count_, discs_told_ ? discs_required_ : 0)
+                         : std::string());
     // Every frame, before the row: a pause screen opened on a load's first frame still has it.
     pause_row_.prepare(known_disk_row());
     show_glyph(pause_disc_, pause_row_.on());
@@ -1201,8 +1117,8 @@ void Game::watch_equipment() {
     // Also while a received disk's popup waits or shows: after a load the goal may not be on yet.
     const bool disk_popup_due = (own_disk_ && own_popup_up()) ||
                                 std::any_of(popups_.begin(), popups_.end(), disk_popup);
-    show_glyph(disk_glyph_, !scan_line_.empty() || disk_popup_due);
-    if (!scan_line_.empty()) {
+    show_glyph(disk_glyph_, discs || disk_popup_due);
+    if (discs) {
         equip_.install(at_);
     } else {
         if (equip_.installed()) equip_.restore(at_);
@@ -1215,7 +1131,7 @@ void Game::options_returned(void* menu) {
 }
 
 void Game::equipment_built() {
-    if (!configured_ || scan_line_.empty()) return;
+    if (!configured_ || !discs_shown()) return;
     std::string why = equip_screen_.add(at_, disc_count_);
     equip_status_ = why.empty() ? "shown " + std::to_string(disc_count_) : "not shown: " + why;
 }
@@ -1248,6 +1164,7 @@ void Game::watch_mission() {
 }
 
 void Game::watch_files() {
+    if (!configured_) return;
     // The AP saves' slots every 16th frame call: a copy or a delete shows on the next look.
     if (file_slot_frames_-- <= 0) {
         file_slot_frames_ = kFileSlotFrames;
@@ -1270,8 +1187,22 @@ std::set<int> Game::ap_file_slots() const {
     return slots;
 }
 
+std::vector<SeedKey> Game::saved_seeds() const {
+    std::vector<SeedKey> seeds;
+    if (!configured_) return seeds;
+    for (int n = 1; n <= slot::kCount; ++n) {
+        const BYTE* section = slot_section(n);
+        if (section != nullptr) seeds.push_back(seed_key_of(section));
+    }
+    return seeds;
+}
+
 const BYTE* Game::slot_section(int n) const {
-    // Valid only for a randomizer save in use (docs/re/memory.md, "The file select").
+    // Valid only for a randomizer save in use (docs/re/memory.md, "The file select"), and not the
+    // slot a new game is starting in: that slot's empty mark is 0 for the new game's fade (Linux
+    // B1, docs/re/linux.md, measured by disassembly; inferred for Windows, not checked), while a deleted save there keeps its marker
+    // word and section, which would show its AP logo and count on the entry.
+    if (newgame_queued() && n - 1 == at<int32_t>(at_.current_slot, 0)) return nullptr;
     const BYTE* block = at_.slot_array + static_cast<ptrdiff_t>(n - 1) * slot::kStride;
     if (block[slot::kEmpty] == slot::kEmptyMark ||
         field<uint16_t>(block, slot::kRandoMarker) != 1) {
@@ -1283,7 +1214,7 @@ const BYTE* Game::slot_section(int n) const {
 bool Game::known_section(const BYTE* section) const {
     if (labels_seed_ && section_is(*labels_seed_, section)) return true;
     // The offline look's seeds are among the known ones (set_offline adds them).
-    for (const OfflineSeed& seed : known_seeds_) {
+    for (const SeedKey& seed : known_seeds_) {
         if (section_is(seed, section)) return true;
     }
     return false;
@@ -1310,18 +1241,13 @@ bool Game::ap_save_loaded() const {
     return configured_ && rando_save_loaded() && known_section(at_.rando_blob);
 }
 
-void Game::add_known_seeds(const std::vector<OfflineSeed>& seeds) {
+void Game::add_known_seeds(const std::vector<SeedKey>& seeds) {
     constexpr size_t kMaxKnownSeeds = 1024;
-    for (const OfflineSeed& seed : seeds) {
+    for (const SeedKey& seed : seeds) {
         bool known = std::any_of(known_seeds_.begin(), known_seeds_.end(), [&](const auto& k) {
             return offline_matches(k, seed);
         });
-        if (known) continue;
-        OfflineSeed key;
-        key.locations = seed.locations;
-        std::memcpy(key.table, seed.table, sizeof(key.table));
-        std::memcpy(key.start, seed.start, sizeof(key.start));
-        known_seeds_.push_back(std::move(key));
+        if (!known) known_seeds_.push_back(seed);
     }
     if (known_seeds_.size() > kMaxKnownSeeds) {
         known_seeds_.erase(known_seeds_.begin(),
@@ -1332,7 +1258,20 @@ void Game::add_known_seeds(const std::vector<OfflineSeed>& seeds) {
 void Game::watch_feats() {
     // A load writes the section and the marker in one game call, so a frame call sees both or
     // neither (docs/re/memory.md, "The loaded save's randomizer section is at +0xCDD6D0").
-    const bool on = ap_save_loaded();
+    bool on = ap_save_loaded();
+#ifndef _WIN32
+    // An AP ending the patch did not jump over (it could not be made: feats_state says why)
+    // earns this run's Feats, and the Feats of Natu screen after it (no save loaded) sets the
+    // flashing ones' achievements: then Steam stays blocked from that ending until a save is
+    // loaded again (the title's own achievements meanwhile with it).
+    if (*at_.save_loaded != kNoSaveLoaded) {
+        feats_ending_hold_ = false;
+    } else if (feats_.on() && !on && at_.flags[flag::kEnding] != 0 &&
+               at_.flags[flag::kFeat] != 0) {
+        feats_ending_hold_ = true;  // left an AP save whose ending set its Feats (flag 251)
+    }
+    on = on || feats_ending_hold_;
+#endif
     // The AP saves' slots for the stub's load test (feats.h): looked for with no save loaded,
     // kept while one loads, dropped once a frame call finds another save.
     if (*at_.save_loaded == kNoSaveLoaded) {
@@ -1377,6 +1316,25 @@ void Game::restore_feats() {
 
 bool Game::labels_seed_loaded() const {
     return labels_seed_ && rando_save_loaded() && section_is(*labels_seed_, at_.rando_blob);
+}
+
+bool Game::seed_look_loaded() const {
+    if (!configured_ || !rando_save_loaded()) return false;
+    // The offline look (no client, or a client's other_save): the dressed seed's own save.
+    if (offline_index_ >= 0) {
+        return static_cast<size_t>(offline_index_) < offline_seeds_.size() &&
+               section_is(offline_seeds_[static_cast<size_t>(offline_index_)], at_.rando_blob);
+    }
+    // A client's look: its own seed, as it put it. Until it has, the labels' seed (held for it).
+    if (client_seed_) return section_is(*client_seed_, at_.rando_blob);
+    return labels_seed_loaded();
+}
+
+void Game::note_client_seed(const SeedKey& seed) {
+    // A put taken after its client went away (the game was in the background meanwhile) is no
+    // client's seed: the next client puts its own.
+    if (!active_) return;
+    client_seed_ = seed;
 }
 
 void Game::watch_map_names() {
@@ -1439,7 +1397,7 @@ void Game::watch_map_marks() {
 
 void Game::watch_title() {
     // Only with no save loaded (the title, the file select): in play the draw list is long.
-    if (*at_.save_loaded != kNoSaveLoaded) return;
+    if (!configured_ || *at_.save_loaded != kNoSaveLoaded) return;
     std::string why = title_.watch(at_, active_, mixed_case(at_));
     if (!why.empty()) title_error_ = why;
     if (title_.shown()) title_error_.clear();
@@ -1450,11 +1408,14 @@ void Game::hide_title() {
 }
 
 std::string Game::title_state() const {
+    // Before set_title_version has run (it runs before the hook and the pipe, so a `hello` never
+    // sees this): no line.
+    if (!title_.has_version()) return "no version";
     if (!title_error_.empty()) return title_error_;
     return title_.shown() ? "1" : "0";
 }
 
-void Game::watch_intel() { intel_.watch(at_.item_records); }
+void Game::watch_intel() { intel_.watch(at_.item_records, seed_look_loaded()); }
 
 void Game::restore_intel() {
     if (!configured_) return;
@@ -1502,7 +1463,7 @@ void Game::equipment_event(void* widget, intptr_t event) {
 
 void Game::set_labels(std::map<int, Label> labels) {
     labels_seed_.reset();
-    if (!labels.empty() && rando_save_loaded()) labels_seed_ = offline_seed_of(at_.rando_blob);
+    if (!labels.empty() && rando_save_loaded()) labels_seed_ = seed_key_of(at_.rando_blob);
     if (labels.empty()) {
         restore_ap_items();  // no labels: Scrap Energy is Scrap Energy again
         return;
@@ -1553,12 +1514,18 @@ void Game::set_popup_width(int width) {
     if (at_.popup_width_code == nullptr) return;
     if (width < 1 || width > kGamePopupWidth) width = kGamePopupWidth;
     if (width == popup_width_) return;  // already so (popup_width_ starts unknown: -1)
-    // B1's `mov edx, imm32`, holding 24 or a width a helper wrote. Anything else is not the code
-    // traced: left alone, not ours to put back.
+    // B1's `mov edx, imm32` (`mov esi, imm32` on Linux: docs/re/linux.md, `popup_width_code`),
+    // holding 24 or a width a helper wrote. Anything else is not the code traced: left alone, not
+    // ours to put back.
+#ifdef _WIN32
+    constexpr uint8_t kWidthOpcode = 0xBA;
+#else
+    constexpr uint8_t kWidthOpcode = 0xBE;
+#endif
     uint8_t opcode = 0;
     int32_t imm = 0;
     if (!read(at_.popup_width_code, 0, opcode) || !read(at_.popup_width_code, 1, imm) ||
-        opcode != 0xBA || imm < 1 || imm > kGamePopupWidth) {
+        opcode != kWidthOpcode || imm < 1 || imm > kGamePopupWidth) {
         popup_width_ = kGamePopupWidth;
         at_.popup_width_code = nullptr;
         return;
@@ -1581,12 +1548,20 @@ void Game::watch_ap_items() {
     // Restyled only in the world: menus show the records too (the equipment screen Scrap Chunk's
     // frame, the map cursor a name), and nothing is picked up in a menu.
     bool world = *at_.save_loaded != kNoSaveLoaded && *at_.menu_state == 0;
+    bool restyle = world;
+#ifndef _WIN32
+    // On Linux the painting is not proven (docs/re/linux.md, "Mapped by disassembly: item looks",
+    // OpenGL): the records are restyled only while the logos are in the texture the game draws
+    // from (painted below, a frame call before), else the stand-ins would draw their frames,
+    // empty in the game's art. Unpainted, they look and read as the game's own.
+    restyle = world && ap_items_.logo_shown(at_.sprite_texture);
+#endif
     // One read of the item pool a frame, shared by naming and dressing (world only).
     BYTE* base = ItemLooks::item_frame_base(at_);
     const BYTE* pool = world ? read_item_pool() : nullptr;
     // The cell whose label sets the popup's width: the player's, or the touched stand-in's.
     int width_cell = cell;
-    if (world) {
+    if (restyle) {
         // Each stand-in named by its object's cell (a drop lands where its enemy died; apitem.h).
         int cells[kStandInCount];
         int touching = name_cells(stand_ins_seen(pool, base), at<double>(player(), kX),
@@ -1626,7 +1601,7 @@ void Game::watch_ap_items() {
         ap_items_.release(at_.item_records);
         for (std::wstring& name : stand_in_hd_) name.clear();
     }
-    ap_items_.paint(at_.sprite_texture, gl_, texture_check_, GetTickCount64(), world);
+    ap_items_.paint(at_.sprite_texture, gl_, texture_check_, ticks_ms(), world);
     // The pickup popup as wide as width_cell's label while the stand-ins are ours, else 24; from
     // the frame call, so the game is not running the instruction while it changes.
     auto it = ap_items_.labels().find(width_cell);
@@ -1709,50 +1684,60 @@ void Game::restore_ap_items() {
 }
 
 void Game::put_back_save_look() {
-    put_back_ap_items();
+    step([&] { put_back_ap_items(); });
     if (!configured_) return;
-    intel_.restore(at_.item_records);
-    restore_assists();
-    restore_discs();
+    step([&] { intel_.restore(at_.item_records); });
+    step([&] { restore_assists(); });
+    step([&] { restore_discs(); });
 }
 
 void Game::drop_save_look() {
-    restore_ap_items();
-    restore_intel();
+    step([&] { restore_ap_items(); });
+    step([&] { restore_intel(); });
     set_assists_locked(false);
-    restore_assists();
-    set_discs(0, 0, "");
-    restore_discs();
+    step([&] { restore_assists(); });
+    step([&] {
+        set_discs(0, 0, "");
+        restore_discs();
+    });
+}
+
+void Game::restore_translation() {
+    if (!configured_) return;
+    // The translation's entries back; the popup areas emptied once free (unload waits).
+    const std::optional<Loaded> now = loaded_translation(at_);
+    tr_entries_.restore(now);
+    for (NameHold& h : name_holds_) h = {};  // nothing held to write back after
+    popup_areas_.restore(now);
+    icon_sheets_.clear(at_.sprite_templates, gl_);
 }
 
 void Game::put_back_game(WidgetCallback callback) {
     // A prompt asked for or opening, asked for again once put back (not a NO's closed one).
     const bool prompt = mission_.on_its_way();
-    put_back_save_look();
-    if (configured_) {
-        mission_.restore(at_);
-        map_names_.restore(at_);
-        choice_.restore(at_, callback);
-    }
-    put_back_files();
-    leave_offline();
-    text_cut_.restore();
+    step([&] { put_back_save_look(); });
+    step([&] { put_back_client_menus(callback); });
+    step([&] { put_back_files(); });
+    step([&] { leave_offline(); });
+    step([&] { text_cut_.restore(); });
     // A running trap's AILMENTS patches stay: they are the trap's, which outlives the client, as
     // queued popups do; an unload is refused while one is held (unload_refusal), then puts them
     // back (put_back_traps).
     if (configured_) {
-        // The translation's entries back; the popup areas emptied once free (unload waits).
-        const std::optional<Loaded> now = loaded_translation(at_);
-        tr_entries_.restore(now);
-        for (NameHold& h : name_holds_) h = {};  // nothing held to write back after
-        popup_areas_.restore(now);
-        icon_sheets_.clear(at_.sprite_templates, gl_);
-        if (prompt) mission_.request();
+        step([&] { restore_translation(); });
+        if (prompt) step([&] { mission_.request(); });
     }
 }
 
+void Game::put_back_client_menus(WidgetCallback callback) {
+    if (!configured_) return;
+    mission_.restore(at_);
+    map_names_.restore(at_);
+    choice_.restore(at_, callback);
+}
+
 void Game::forget_client() {
-    disarm_newgame();
+    step([&] { disarm_newgame(); });
     drop_save_look();  // with the disks, a RETURN HOME prompt asked for (set_discs)
 }
 
@@ -1766,10 +1751,11 @@ void Game::put_back_traps() {
 }
 
 void Game::client_gone(WidgetCallback callback) {
-    put_back_game(callback);
-    forget_client();
-    drop_client_notices();
-    active_ = false;
+    step([&] { put_back_game(callback); });
+    step([&] { forget_client(); });
+    step([&] { drop_client_notices(); });
+    step([&] { forget_client_seed(); });
+    active_ = false;  // an own disk's count is the helper's again (watch_own_disks)
 }
 
 }  // namespace zap

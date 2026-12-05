@@ -7,13 +7,13 @@ up, but lets Archipelago decide what is at each of the game's 154 item locations
 are 150, and in Custom the ones your settings and start room can reach, plus a 155th with
 Secret Shuffle. A location the seed can't reach holds Scrap, as in the game's own randomizer.
 Items found in Zexion can belong to other players, and their games can send items to
-you. Excluded locations (`exclude_locations`) can hold only filler (Scrap, traps, Area Maps or
-Intel Chips): exclude more locations than you have filler, and generation stops with an error that
+you. Excluded locations (`exclude_locations`) can hold only filler (Scrap, traps, Area Maps,
+Intel Chips or Energy Shields): exclude more locations than you have filler, and generation stops with an error that
 says so, unless the other players' filler makes up the difference (not Area Maps kept in their
 own world: "What do Area Maps and Intel Chips do?").
 
 You need the Zexion Archipelago mod and the Zexion Client: see the setup guide
-(`zexion-setup-guide.md` in the release).
+(`zexion-setup-guide.md` in the release's archive).
 
 ## What is the goal?
 
@@ -62,6 +62,19 @@ Set with the Goal option.
     stop generation, as above (the OS Install Disks option gives the numbers). Where filler
     runs short, ten Missile Containers or Mega Bombs become a box and nine Scrap Metal, in any
     mode ("Which modes are there?").
+  - A limit with other players: if you play this goal with accessibility full in a multiworld
+    with a player on accessibility minimal, generation can stop. Once progression is placed,
+    Archipelago lets only filler, traps and the items of players on minimal go in the locations
+    of a player on minimal that are still empty and that it finds unreachable (none in most
+    seeds, up to about 35 in the others, in the runs below), and your disks take the filler
+    those locations need. Your Navcore, your only item classified useful, may then have no place
+    (the error says "No more spots to place 1 items" and names it; "Unable to fill all
+    locations" and "Not enough locations for progression items" also happen). Measured with
+    two Zexion players, 100 seeds each, one on full and one on minimal: both at 16 disks, 1 in
+    100 stopped, and both at 30, 28 in 100; at 30 with the other player on the core goal, 5 in
+    100. Nothing in the world keeps it from happening: fewer disks make it rarer. It did not
+    happen in 100 seeds with the other player on accessibility items, or with you on the core
+    goal.
 
 ## Which modes are there?
 
@@ -108,9 +121,9 @@ as in the game (OHKO takes Safety `light` or `off`).
 ## Where does the game start?
 
 In one of the game's 34 start rooms, chosen with the Starting Location option (`start_room`), by
-its name in the game's menu, as in `landing_pod`. The default, `automatic`, is Landing Pod, or
-where your settings rule Landing Pod out, a random start (as `random_start` below; the
-generator's log warns that it did so). Any room works from which your starting items reach at
+its name in the game's menu, as in `landing_pod`. The default is `random_start`, as in the
+game's menu: a room picked as the game's Random Start does (below).
+Any room works from which your starting items reach at
 least one location (and from which you can reach Zexion's core with the core goal, or the
 Landing Pod with the OS Install Disks goal); another stops generation with an error (where the
 starting weapon is drawn, as in Standard, only if no weapon suits it). With
@@ -415,7 +428,8 @@ instead. Your normal saves earn them as usual.
 
 The mod also stops Steam achievements in Archipelago saves (for items, the map and the
 ending). The ending's has been checked in game; the others so far only in the mod's own tests.
-While `/reload_mod` reloads the mod, for a few seconds, they are not stopped.
+While `/reload_mod` reloads the mod, for a few seconds, they are not stopped (on Windows only:
+on Linux the mod can't be reloaded, so restart Zexion instead).
 
 This needs the mod in the game's folder. It holds with the client closed too, once you have
 connected to that seed at least once: endings of Archipelago saves played with no client have

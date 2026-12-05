@@ -10,13 +10,17 @@ you need your own copy of Zexion. The code is under the [MIT license](LICENSE).
 
 ## Download
 
-Get the latest release from the [Releases page](https://github.com/mcawful/zexion-ap/releases).
-It has `zexion.apworld`, `zexion_ap.dll`, `version.dll`, the two player guides and a sample
-YAML for each mode (Easy, Standard, OHKO and Custom).
+Get the latest release from the [Releases page](https://github.com/mcawful/zexion-ap/releases):
+the archive for your system, `zexion-ap-<version>-windows.zip` for Windows or
+`zexion-ap-<version>-linux.tar.gz` for Linux and the Steam Deck. Each holds `zexion.apworld`, the
+mod for that system (`zexion_ap.dll` and `version.dll`, or `libzexion_ap.so`), the two player
+guides, a sample YAML for each mode (Easy, Standard, OHKO and Custom) and a short `README.md`
+with the install steps. `zexion.apworld` is also on the release on its own, for anyone who needs
+only the world to generate a game.
 
 Seeds have been played start to finish in testing.
-It supports one version of Zexion, Steam build 23943567; if Steam updates the game, the client
-tells you when your version isn't supported.
+It supports one version of Zexion, Steam build 23943567, on Windows, Linux and the Steam Deck; if
+Steam updates the game, the client tells you when your version isn't supported.
 
 ## Features
 
@@ -35,16 +39,25 @@ tells you when your version isn't supported.
 - The game's Easy, Standard and OHKO modes and its start rooms, and Custom mode: every
   setting of the game's randomizer menu in the YAML.
 - Play your seed's save without the client; what you found is sent when you connect again.
+- Steam Cloud is meant to carry your seed's saves to another computer or a Steam Deck as
+  Archipelago saves, with no client run there (tried between two Windows PCs, and once Windows to
+  Linux; the setup guide's
+  [Playing on more than one machine](worlds/zexion/docs/setup_en.md#playing-on-more-than-one-machine)).
+- The mod finds what it needs in the game by itself, so it is meant to work from Zexion's first
+  start, before any client has run (the setup guide's
+  [Install](worlds/zexion/docs/setup_en.md#install); not yet seen on a first start).
 - Archipelago saves earn no Feats, and the mod stops Steam achievements in them; normal saves
   are unaffected.
 
 ## Quickstart
 
 1. Install [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.8 or newer,
-   and download the latest release of this project (above).
+   then download the latest release's archive for your system (above) and unpack it.
 2. In the Archipelago Launcher, choose Install APWorld and pick `zexion.apworld`.
 3. Install the mod: with Zexion closed, copy `zexion_ap.dll` and `version.dll` into Zexion's
-   folder (in Steam: right-click Zexion, Manage, Browse local files). The mod is required.
+   folder (in Steam: right-click Zexion, Manage, Browse local files). The mod is required. On
+   Linux or the Steam Deck, copy `libzexion_ap.so` there instead and set Zexion's launch option,
+   as the setup guide's "Linux and Steam Deck" says.
 4. Make your YAML (start from the release's sample for your mode), then generate and host the
    game. To join someone else's game, send them
    your YAML: they need `zexion.apworld` from the same release to generate it.
@@ -52,7 +65,7 @@ tells you when your version isn't supported.
    player name.
 6. In Zexion, pick an empty save slot and choose **ARCHIPELAGO**.
 
-Each release comes with the full player guides: `zexion-setup-guide.md` (setup, updating,
+Each release's archives come with the full player guides: `zexion-setup-guide.md` (setup, updating,
 troubleshooting) and `zexion-game-page.md` (goals, options, what changes in the game).
 
 ## Help

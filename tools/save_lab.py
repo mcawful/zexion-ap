@@ -10,12 +10,19 @@
 
 A save is named by slot number (``2``), ``slot:2``, or a file path. Everything except ``install``
 and ``restore`` only reads the save folder. Both refuse while Zexion is running (looked for on
-Windows, the game's platform), and when the process list can't be read: the game keeps the slots
-in memory, wrote them back over an install (docs/re/memory.md, "Feats and achievements"),
-and would presumably over a restore. ``install`` fills only an empty slot, and
+Windows and Linux, the game's platforms), and when the process list can't be read: the game
+keeps the slots in memory, wrote them back over an install (docs/re/memory.md, "Feats and
+achievements"), and would presumably over a restore. ``install`` fills only an empty slot, and
 only when a backup from the last 12 hours holds that slot as it is now. ``restore`` may
 overwrite slots in use; it refuses a backup of another save folder, checks the backup against
-its manifest, and backs up the present state first.
+its manifest, and backs up the present state first, and never writes a ``*.tmp`` file.
+
+``backup`` leaves out ``*.tmp`` files and warns while Zexion runs (it still backs up: it
+only reads). A mod helper in the running game may be writing a seed copy
+(``ZexionAP-seed-<NAME>.sav``, through ``<name>.sav.tmp`` renamed over it) and the game its
+saves, so a backup taken then may hold a half-moved state; the helper's temporary file is no
+save and no copy, and a restore would put it back under a name outside the helpers' own
+(CLAUDE.md, "Rules"). Close the game for a backup you will restore from.
 
 A slot is empty in two ways, and ``slots`` names both. "empty" holds the unused-slot template.
 "empty (deleted, data kept)" holds a save deleted in the game: deleting keeps the file and all
@@ -47,12 +54,16 @@ from pathlib import Path
 from protected import ROOT, assert_writable, lab_dir, save_dir
 
 sys.path.insert(0, str(ROOT))  # the client package
-from client import process  # noqa: E402
+from client import process, procfs  # noqa: E402
 from client.save_patch import RANDO_MARKER  # noqa: E402
 
 SLOT_NAME = "Save Game {}.sav"
 GAME_EXE = "Zexion.exe"  # client/game.py's PROCESS
-WINDOWS = sys.platform == "win32"  # the game's platform: only there is it looked for
+# On Linux: the Linux build's binary, and the Windows exe under Proton.
+LINUX_NAMES = ("Zexion", GAME_EXE)
+# The game's platforms: only there is it looked for.
+WINDOWS = sys.platform == "win32"
+LINUX = sys.platform.startswith("linux")
 BACKUP_MAX_AGE_HOURS = 12
 # An unused slot is not all zeros: the game writes one fixed template into every unused slot
 # (docs/re/save-format.md, "Unused slots hold a fixed template"). The template is recognized
@@ -73,6 +84,7 @@ TEMPLATE = "empty"
 DELETED = "empty (deleted, data kept)"
 IN_USE = "IN USE"
 UNREADABLE = "IN USE (unreadable)"
+EMPTY_STATES = (TEMPLATE, DELETED)  # the slots install may fill
 
 
 def slot_path(slot: int) -> Path:
@@ -149,10 +161,6 @@ def slot_state(path: Path, template: str | None) -> str:
     if template is not None and hashlib.sha256(data).hexdigest() == template:
         return TEMPLATE
     return DELETED if is_deleted_save(data) else IN_USE
-
-
-def is_empty_slot(path: Path, template: str | None) -> bool:
-    return slot_state(path, template) in (TEMPLATE, DELETED)
 
 
 def _now() -> str:
@@ -255,6 +263,11 @@ def backup() -> Path:
     for path in sorted(source.rglob("*")):
         if not path.is_file():
             continue
+        # A helper's temporary file (``ZexionAP-seed-<NAME>.sav.tmp``, whole or half-written)
+        # is no save and no copy: a restore would put it back under a name outside the
+        # helpers' own (CLAUDE.md, "Rules").
+        if path.name.endswith(".tmp"):
+            continue
         rel = path.relative_to(source).as_posix()
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -269,6 +282,16 @@ def backup() -> Path:
 
 
 def cmd_backup(_: argparse.Namespace) -> int:
+    try:
+        running = game_running()
+    except OSError:
+        running = False  # could not be told: the backup is read only, so it goes on
+    if running:
+        print(
+            "Zexion is running: a mod helper in it may write its seed copies "
+            "(ZexionAP-seed-<NAME>.sav) while this copies the folder, and the game writes "
+            "saves. Close it first for a backup you will restore from."
+        )
     dest = backup()
     count = len(json.loads((dest / "manifest.json").read_text(encoding="utf-8"))["files"])
     print(f"Backed up {count} files to {dest}")
@@ -363,9 +386,15 @@ def _write_into_save_dir(target: Path, data: bytes) -> None:
 
 
 def game_running() -> bool:
-    """Whether Zexion is running (looked for on Windows only). ProcessError (an OSError) when
-    the process list can't be read."""
-    return WINDOWS and process.find_pid(GAME_EXE) is not None
+    """Whether Zexion is running: on Windows by its exe, on Linux by ``/proc`` (the Linux build,
+    seen running as ``Zexion``, or the Windows one under Proton, assumed to be ``Zexion.exe``).
+    Not looked for elsewhere. ProcessError (an OSError) when the process list can't be
+    read."""
+    if WINDOWS:
+        return process.find_pid(GAME_EXE) is not None
+    if LINUX:
+        return procfs.find_pid(LINUX_NAMES) is not None
+    return False
 
 
 def _refused_while_game_runs(command: str) -> bool:
@@ -405,7 +434,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         print(f"{target.name} does not exist; install only fills an existing empty slot.")
         return 1
     state = slot_state(target, empty_template_hash())
-    if state not in (TEMPLATE, DELETED):
+    if state not in EMPTY_STATES:
         print(f"{target.name} is in use. install only fills empty slots; pick another slot.")
         return 1
     found = latest_backup_covering(target)
@@ -445,7 +474,9 @@ def cmd_restore(args: argparse.Namespace) -> int:
         print(f"{chosen} is a backup of {manifest['source']}, not of {save_dir()}; not restoring.")
         print("Pass --save-dir (or ZEXION_SAVE_DIR) for the folder it came from.")
         return 1
-    files = manifest["files"]
+    # A helper's temporary file in an older backup is no save and no copy: never put back, under
+    # a name outside the helpers' own (backup() leaves them out now).
+    files = {rel: digest for rel, digest in manifest["files"].items() if not rel.endswith(".tmp")}
     if args.slot is not None:
         name = SLOT_NAME.format(args.slot)
         files = {name: files[name]}

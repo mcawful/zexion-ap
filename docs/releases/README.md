@@ -24,7 +24,9 @@ To see it before it is published:
 
 `1.0.0.md` is the exception: the first release had nothing to update from, so it carries its
 own install steps, and its message has no install guide. `tests/test_release_notes.py` checks
-that `1.0.0.md` and `1.1.0.md` rebuild their messages exactly as published.
+that `1.0.0.md` alone rebuilds its message exactly as published. Every later message carries the
+install guide as it was then, so a change to the guide retires its pin: 1.1.0's went with the
+guide's Linux steps, and 1.2.0's was never pinned.
 
 ## When they are written
 
@@ -50,9 +52,10 @@ malformed (not a list of steps, or more than one) or not from the last release.
   Chip you receive while the client is disconnected now still shows its hint", not what the
   code did.
 - **Sections:** "What's new" for things a player can now do or will notice, "Fixes" for what
-  was broken. Leave out a section with nothing in it.
+  was broken, and "Known issue" (2.0.0's has one) for a problem a player may meet that is not
+  fixed yet. Leave out a section with nothing in it.
 - **"Updating from <previous>" only when a player must do something** beyond the install
-  guide's steps (it already says to finish the seed first, replace all three files together and
+  guide's steps (it already says to finish the seed first, replace the files together and
   connect the client once). It is a list of those steps only, and the gate checks it names the
   last release.
 - American English.
