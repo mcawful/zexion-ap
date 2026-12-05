@@ -30,8 +30,8 @@ Its notes are `docs/releases/2.0.0.md`.
 
 **2.0.0's test build in game.** The test build of `develop` at f70c89f (CI run 46329819606's
 `release-dry-run` artifact) ran on a Steam Deck on 2026-12-05: the owner ran sections B to E of the
-test checklist (both helpers' shared look and a client's going, the Linux attach, the client, the
-Linux archive) and reported "everything functioned as expected" (`docs/re/linux.md`, "Seen on a
+test checklist (the behavior both helpers share, seen on the Linux helper only: the look and a
+client's going; the Linux attach; the client; the Linux archive) and reported "everything functioned as expected" (`docs/re/linux.md`, "Seen on a
 Steam Deck, 2026-12-05 (the 2.0.0 test build)"). Section A, Windows on a fresh PC, is not run yet.
 
 Every in-game run was on game build B1. A release build has run from Archipelago 0.6.8's Launcher
@@ -345,8 +345,9 @@ in the game, the attach with the socket's token, the look's gate on the client's
 file select's fixes, DeathLink's death count and the client's seed file and labels, and a release's
 Steam Runtime build ran there too (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); the
 review's other later fixes (`native/README.md`, "The Linux helper", lists them) have run on
-stand-ins only, but for the put-back of whatever a connection set, which 2.0.0's test build showed
-(below); a later CI build loaded on a Steam Deck with the relative launch option, and a
+stand-ins only, but for the put-back of the look a connection set (the labels, INTEL CHIP, the
+ASSIST lock, the file select's entries and AP logo), which 2.0.0's test build showed (below; the
+rest of that put-back is stand-ins only); a later CI build loaded on a Steam Deck with the relative launch option, and a
 CachyOS PC showed AP saves synced from Windows as AP saves (helper build not reported): `docs/re/linux.md`,
 "Seen on a Steam Deck and a CachyOS PC, 2026-11-20"; and 2.0.0's test build, `develop` at f70c89f,
 ran sections B to E of the test checklist on a Steam Deck on 2026-12-05, "everything functioned as
@@ -426,9 +427,10 @@ there is:
   checked the socket's token, the look's gate on the seed the client put, the file select's fixes,
   DeathLink's death count and the client's seed file and labels in the game (`re/linux.md`, "Seen in
   the running game, 2026-11-20"), and the release's Steam Runtime build ran there too; 2.0.0's test
-  build on a Steam Deck, 2026-12-05, showed the put-back of whatever a connection set (the look of
-  a save with no client, its labels and ASSIST lock among it, back within a second of the client
-  going), the client's `config` of its own targets taken, and `lang=` in the `hello` (`re/linux.md`,
+  build on a Steam Deck, 2026-12-05, showed the put-back of the look a connection set (the look of
+  a save with no client back within a second of the client going: the labels, INTEL CHIP, the
+  ASSIST lock, the file select's entries and AP logo; the rest of what a connection sets is put
+  back on stand-ins only), the client's `config` of its own targets taken, and `lang=` in the `hello` (`re/linux.md`,
   "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test build)"); the review's other later fixes
   (`write` taking only the ranges the client writes, the auth deadline, the token candidates, the
   narrower map cache, the Steam check's retry, the settings sent only on the configured

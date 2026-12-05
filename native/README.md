@@ -299,7 +299,7 @@ had no server connection), and had sent a request that sets something (`zap::set
 grant, a death, a shield or an `apply` set nothing, so `tools/helper.py status` and a connection made
 again in the middle of a poll leave the game as it was), the next frame call, before it serves
 any request, puts back everything the parts below set in the game's memory and drops what the
-client asked for (`Game::client_gone`, each part guarded on its own: stand-in tests only, not run in the game on Windows; on Linux, run in the game on a Steam Deck, 2026-12-05, 2.0.0's test build: "The Linux helper"; `put_back_game`, then `forget_client`, and
+client asked for (`Game::client_gone`, each part guarded on its own: stand-in tests only, not run in the game on Windows; on Linux, the look's put-back (the labels, INTEL CHIP, the ASSIST lock, the file select's entries and AP logo) run in the game on a Steam Deck, 2026-12-05, 2.0.0's test build: "The Linux helper"; the rest of it (`put_back_game`'s other parts, `forget_client`, `forget_client_seed`) stand-in tests only there too; `put_back_game`, then `forget_client`, and
 `forget_client_seed`, which closes the look's gate until the next client has put its
 seed, in `src/game_calls.cpp`). A change held by a menu no longer open is gone with it. A running trap's
 AILMENTS patch stays, as the trap does ("Traps"). It goes inactive
@@ -1830,9 +1830,11 @@ game's own save getting the logo, and a plain randomizer save beside it none: wo
 `src/offline.cpp`, `src/game_offline.cpp`; the client side is `client/offline.py`.
 
 **Changed in 2.0.0 development, stand-in tests only, not run in the game on Windows** (on Linux,
-the look's place in the frame, a client's going and `helper.py status` leaving the look ran in the
-game on a Steam Deck, 2026-12-05, 2.0.0's test build, by the owner's report: "The Linux helper";
-a seed put and not kept is stand-in tests only there too): the look's place in the frame (`Game::watch_rest`: right
+the look's place in the frame, the look's put-back when a client goes (the labels, INTEL CHIP, the
+ASSIST lock, the file select's entries and AP logo) and `helper.py status` leaving the look ran in
+the game on a Steam Deck, 2026-12-05, 2.0.0's test build, by the owner's report: "The Linux
+helper"; the rest of a client's going, and a seed put and not kept, are stand-in tests only there
+too): the look's place in the frame (`Game::watch_rest`: right
 after the ARCHIPELAGO choice, before the file select's, INTEL CHIP's, the title's and the disks'
 watches; the Windows helper ran it after them); a client's going (`Game::client_gone`, each part
 guarded, only after a request that sets something: `helper.py status` no longer redresses the
@@ -2663,8 +2665,9 @@ RETURN HOME prompt put back being offered again, and the look's gate on the seed
 Run 3 (2026-11-20, develop at 5611378) checked the attach with the token, #162, the file select's
 fixes (#164, #165), DeathLink's death count (#169) and the client's seed and labels (#170, #171)
 in the game (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); 2.0.0's test build on a
-Steam Deck (2026-12-05, below) then showed the put-back of whatever a connection set when it goes,
-and, since run 3, the `config` that carries only the client's targets for the helper to check
+Steam Deck (2026-12-05, below) then showed the put-back of the look a connection set when it goes
+(the labels, INTEL CHIP, the ASSIST lock, the file select's entries and AP logo; the rest of
+what a connection sets is put back on stand-ins only), and, since run 3, the `config` that carries only the client's targets for the helper to check
 against its own addresses and the language in the Linux `hello` (#201). The rest of the list has
 run on stand-ins only.
 
@@ -2697,10 +2700,11 @@ What the sections check, each item recorded in `docs/re/linux.md`, "Seen on a St
 2026-12-05 (the 2.0.0 test build)": B, what both helpers now share (#200): a client's going
 leaving the look of a save with no client within a second, on the file select too (the entries
 and the AP logo put back, then dressed again), `helper.py status` changing nothing, and the first
-frame with no client right, with no flicker (the counts, INTEL CHIP, the title lines, the
-scanner's line in English(HD)'s font); C, the attach of #201 (the helper's log saying
+frame with no client right, with no flicker (the counts, INTEL CHIP, the title lines, and the
+checklist's English(HD) step: the scanner's line in that translation's font); C, the attach of #201 (the helper's log saying
 `configured from the game's symbols, no client`, the client's `config` taken, items from another
-slot with their popups, traps too, one note for a translation other than English, `lang=` in the
+slot with their popups, traps too, one note for a translation other than the default English or
+English(HD), `lang=` in the
 `hello`, the look back within a second of the client stopping); D, the client of #198 (no item
 given twice or never, no hold that never ended, no check lost during a reconnect); E, the Linux
 archive of #196 (its files, the `.so` executable, its `README.md` enough to install from).
@@ -3390,7 +3394,9 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   back by `intel off` and by the client going, and not named for the next client until it has put
   its seed; stand-in tests only, not run in game on Linux) and with stand-ins for the client
   (`tests/test_ticks_linux.py`); a received chip and its hint run in the game, 2026-11-19 ("The
-  Linux helper", above).
+  Linux helper", above); INTEL CHIP in the look a client's going leaves seen on a Steam Deck,
+  2026-12-05 (the checklist's B1, the owner's report: "The Linux helper", above), but not
+  `intel off`, nor the cases where a chip is named with its event off.
 - **The ASSIST lock.** `assists lock` and `assists free` are taken as on Windows ("The assist
   menu"), and `Game::watch_assists` runs at each frame call: while locked, the options menu's
   ASSIST entry found afresh each frame call, drawn in STYLE: AUTO's style with the padlock after
@@ -3400,7 +3406,8 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   known seed's save that disallows assists); in a translation, the entry's text
   built again with the HD padlock; the lock and the padlock apply only in the look's own save
   (`Game::seed_look_loaded`, "The assist menu", "Intel Chips"), on Linux the seed the client put
-  with `offline_put` (stand-in tested on Windows only, not run in game). Nothing the lock
+  with `offline_put` (stand-in tested on Windows only, not run in game; the lock in the look a
+  client's going leaves ran on a Steam Deck, 2026-12-05: below). Nothing the lock
   reads or writes differs on Linux but the
   callback's arguments, none, which the lock only clears and puts back; the options menu has one
   more way to be built again (the translation-mod screens' way back), which finding the entry
@@ -3410,7 +3417,10 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   which the client asks again every few seconds, saying nothing. Tested through the socket only
   for the requests (`tests/test_native_linux.py`: refused unconfigured, then taken; the stand-in
   opens no options menu) and with stand-ins for the client (`tests/test_ticks_linux.py`); the
-  lock itself is stand-in tested on Windows (`tests/menu_tests.cpp`); not run in the game.
+  lock itself is stand-in tested on Windows (`tests/menu_tests.cpp`). The lock in the look a
+  client's going leaves ran in the game on a Steam Deck, 2026-12-05 (ASSIST locked, the
+  checklist's B1, the owner's report: "The Linux helper", above); the padlock's painting, and
+  `assists lock` and `free` through a live client, have not run in the game.
 - **Seed files.** `offline_put seed` writes the seed's file as the Windows helper does ("AP saves
   without the client", `src/offline.cpp`), into `$XDG_DATA_HOME/ZexionAP/seeds/NAME.txt`, else
   under `~/.local/share` (an absolute path only): the base the game's own saves use, as SDL finds
