@@ -155,7 +155,10 @@ know where the game's state and functions are.
   copy in the save folder: a fresh Steam Deck) configures from the first frames, once the game's
   player pointer reads the player state, so the title lines show with no client having connected
   (stand-in tests only; the Steam Deck run of 2026-11-20 loaded the mod, but whether the title
-  lines showed with no client was not reported). It used to wait for a seed
+  lines showed with no client was not reported; on a Steam Deck on 2026-12-05, 2.0.0's test build
+  logged `configured from the game's symbols, no client` and showed the title lines with no
+  client, but whether that was a first start, or a seed file had been taken, was not reported:
+  "The Linux helper"). It used to wait for a seed
   file to have been read; that rule dated from before the Windows scan, when a config came only
   from files a client had written.
 - **Cost, and the pipe's start:** the pipe comes up after the scan, so a helper loaded late (the
@@ -296,7 +299,7 @@ had no server connection), and had sent a request that sets something (`zap::set
 grant, a death, a shield or an `apply` set nothing, so `tools/helper.py status` and a connection made
 again in the middle of a poll leave the game as it was), the next frame call, before it serves
 any request, puts back everything the parts below set in the game's memory and drops what the
-client asked for (`Game::client_gone`, each part guarded on its own: stand-in tests only, not run in the game on Windows; `put_back_game`, then `forget_client`, and
+client asked for (`Game::client_gone`, each part guarded on its own: stand-in tests only, not run in the game on Windows; on Linux, run in the game on a Steam Deck, 2026-12-05, 2.0.0's test build: "The Linux helper"; `put_back_game`, then `forget_client`, and
 `forget_client_seed`, which closes the look's gate until the next client has put its
 seed, in `src/game_calls.cpp`). A change held by a menu no longer open is gone with it. A running trap's
 AILMENTS patch stays, as the trap does ("Traps"). It goes inactive
@@ -1826,8 +1829,10 @@ game's own save getting the logo, and a plain randomizer save beside it none: wo
 
 `src/offline.cpp`, `src/game_offline.cpp`; the client side is `client/offline.py`.
 
-**Changed in 2.0.0 development, stand-in tests only, not run in the game on Windows** (the Linux
-half of each is stand-in tests too): the look's place in the frame (`Game::watch_rest`: right
+**Changed in 2.0.0 development, stand-in tests only, not run in the game on Windows** (on Linux,
+the look's place in the frame, a client's going and `helper.py status` leaving the look ran in the
+game on a Steam Deck, 2026-12-05, 2.0.0's test build, by the owner's report: "The Linux helper";
+a seed put and not kept is stand-in tests only there too): the look's place in the frame (`Game::watch_rest`: right
 after the ARCHIPELAGO choice, before the file select's, INTEL CHIP's, the title's and the disks'
 watches; the Windows helper ran it after them); a client's going (`Game::client_gone`, each part
 guarded, only after a request that sets something: `helper.py status` no longer redresses the
@@ -2657,9 +2662,11 @@ RETURN HOME prompt put back being offered again, and the look's gate on the seed
 (`offline_put`: Intel Chips, the ASSIST lock and the disks' count only in that seed's save, #162).
 Run 3 (2026-11-20, develop at 5611378) checked the attach with the token, #162, the file select's
 fixes (#164, #165), DeathLink's death count (#169) and the client's seed and labels (#170, #171)
-in the game (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); the rest of the list has
-run on stand-ins only: and, since run 3, the `config` that carries only the client's targets
-for the helper to check against its own addresses, and the language in the Linux `hello` (#201).
+in the game (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); 2.0.0's test build on a
+Steam Deck (2026-12-05, below) then showed the put-back of whatever a connection set when it goes,
+and, since run 3, the `config` that carries only the client's targets for the helper to check
+against its own addresses and the language in the Linux `hello` (#201). The rest of the list has
+run on stand-ins only.
 
 **Seen on a Steam Deck, and a Linux PC's sync (2026-11-20).** Two short runs the
 owner reported (the Deck's helper is `develop` at 246c850, with the self-configure of #189 and the
@@ -2681,6 +2688,25 @@ seed copies of #187; the CachyOS PC's build was not reported). Recorded in `docs
   what was cleared, whether Steam is native or Flatpak there, which helper build ran, which
   saves. (A guess, not seen: that the earlier helper, which ignores the `ZexionAP-seed-*.sav`
   copies yet carried the same version number, 1.2.0, as develop's builds then, was still the one loaded until it was replaced.)
+
+**Seen on a Steam Deck: 2.0.0's test build (2026-12-05).** The owner ran sections B to E of the
+2.0.0 test checklist on a Steam Deck, B1 (Linux), with the test build of `develop` at f70c89f (CI
+run 46329819606's `release-dry-run` artifact, installed from `zexion-ap-2.0.0-linux.tar.gz`;
+`libzexion_ap.so` SHA-256 `bdb5a28a560b…`), and reported "everything functioned as expected".
+What the sections check, each item recorded in `docs/re/linux.md`, "Seen on a Steam Deck,
+2026-12-05 (the 2.0.0 test build)": B, what both helpers now share (#200): a client's going
+leaving the look of a save with no client within a second, on the file select too (the entries
+and the AP logo put back, then dressed again), `helper.py status` changing nothing, and the first
+frame with no client right, with no flicker (the counts, INTEL CHIP, the title lines, the
+scanner's line in English(HD)'s font); C, the attach of #201 (the helper's log saying
+`configured from the game's symbols, no client`, the client's `config` taken, items from another
+slot with their popups, traps too, one note for a translation other than English, `lang=` in the
+`hello`, the look back within a second of the client stopping); D, the client of #198 (no item
+given twice or never, no hold that never ended, no check lost during a reconnect); E, the Linux
+archive of #196 (its files, the `.so` executable, its `README.md` enough to install from).
+Nothing else was reported: not covered are Windows' section A, `grant.py set` on Linux, a first
+start on a machine no client has run on, the helper configured with no seed file at all, and this
+world's own traps and disks with no client.
 
 **Running it in the game.** A build's first run, in this order. A step that changes the game,
 its folder or a save is the owner's, asked first (`CLAUDE.md`, "Ask first"):
@@ -3442,12 +3468,16 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
   parameter), so a client's `config` and the requests refused before it stay tested, and a test
   can write the pointer later to let the helper configure);
   the helper configured from a seed's file, run in the game, 2026-11-19 ("The Linux helper",
-  above); configured with no seed file at all is stand-in tests only, not yet run in the game.
+  above); configured with no client, its log line seen on a Steam Deck, 2026-12-05 (2.0.0's test
+  build, whether a seed file had been taken not reported: "The Linux helper", above); configured
+  with no seed file at all is stand-in tests only, not yet run in the game.
   The same holds for the title lines on a first start, below.
 - **The look without the client.** `Game::watch_offline` runs at each frame call, before the
   watches that apply what it sets (`Game::watch_rest` runs it right after the ARCHIPELAGO choice,
   on both helpers; the Windows helper ran INTEL CHIP's and the disks' watches before it, a frame
-  behind, until 2.0.0; stand-in tests only, not run in the game on Windows) ("AP saves without the client"): with
+  behind, until 2.0.0; stand-in tests only, not run in the game on Windows; on a Steam Deck,
+  2026-12-05, the first frame with no client right with no flicker: "The Linux helper", above)
+  ("AP saves without the client"): with
   no client (configured from the game's symbols, or its client gone), or with one that said
   `other_save`, a known seed's save is dressed once in play since it loaded, from its seed file:
   the item labels, INTEL CHIP, the ASSIST lock and the disk count and scanner's line, with the
@@ -3508,8 +3538,10 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
   lies in ("Seed files."): it did at the title screen before any save, and in play
   (`docs/re/linux.md`, "Read from the running game"), so from the first title, on a machine no
   client has run on too (the lines ran in the game, 2026-11-19, once the client had configured the
-  helper; configured by the helper alone, with a seed file read or with none, they are stand-in
-  tests only, not yet run in the game). If
+  helper; with no client, in a run whose helper said it configured itself from the game's
+  symbols, they showed right on a Steam Deck, 2026-12-05, 2.0.0's test build, whether a seed file
+  had been read not reported ("The Linux helper", above); with no seed file at all, and on a first
+  start, they are stand-in tests only, not yet run in the game). If
   the mouse sets `menu_state` to 1 at the title (open: `docs/re/linux.md`), the lines wait unmade,
   or the translated ones hidden, until a key is pressed. `title_status` says what the watch last
   found (for checks). Tested through the socket only for the watch and the request
