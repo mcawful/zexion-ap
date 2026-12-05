@@ -21,11 +21,18 @@ Deck (the Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's ow
 game's addresses, so a first start needs no client (not yet run in game); the seed copies in the
 save folder for Steam Cloud ("How it fits together", "The seed copies in the save folder": run in
 game Windows to Windows, 2026-11-20); the Linux helper's self-configuring start (the mod loaded on
-a Steam Deck; whether the title screen's lines showed there was not reported); and an archive for
-each system ("Branches and releases"). The Linux helper's `config` request, since those runs,
-carries only the client's own targets for the helper to check against its own addresses, and the
-language comes in `hello`: stand-in tests only, not run in game when 2.0.0's version was raised
-("Platforms"). Its notes are `docs/releases/2.0.0.md`.
+a Steam Deck, 2026-11-20; on 2026-12-05 2.0.0's test build there said it configured itself with no
+client and showed the title screen's lines); and an archive for each system ("Branches and
+releases"). The Linux helper's `config` request, since those runs, carries only the client's own
+targets for the helper to check against its own addresses, and the language comes in `hello`:
+not run in game when 2.0.0's version was raised, then run in game on a Steam Deck ("Platforms").
+Its notes are `docs/releases/2.0.0.md`.
+
+**2.0.0's test build in game.** The test build of `develop` at f70c89f (CI run 46329819606's
+`release-dry-run` artifact) ran on a Steam Deck on 2026-12-05: the owner ran sections B to E of the
+test checklist (the behavior both helpers share, seen on the Linux helper only: the look and a
+client's going; the Linux attach; the client; the Linux archive) and reported "everything functioned as expected" (`docs/re/linux.md`, "Seen on a
+Steam Deck, 2026-12-05 (the 2.0.0 test build)"). Section A, Windows on a fresh PC, is not run yet.
 
 Every in-game run was on game build B1. A release build has run from Archipelago 0.6.8's Launcher
 since 2026-10-25
@@ -35,7 +42,8 @@ builds on 2026-11-03 and 04, the 1.1.0 candidate's on 2026-11-08 (develop 559775
 (develop 88bebfb), `develop` 4205871's Area Maps on 2026-11-09, and `develop` e500ab9's traps on
 2026-11-11. The runs since, of the checkpoint checks, own disks and traps following the save and
 other players' items kept collected (2026-11-13 to 16), are in "Features, and when each was working
-in game", below.
+in game", below; the Linux runs (2026-11-18 to 20, and 2.0.0's test build on a Steam Deck on
+2026-12-05) in "Platforms".
 
 ## How it fits together
 
@@ -125,7 +133,8 @@ worlds/zexion/ → generation → slot data → client
   Linux helper configures itself from the game's symbols instead (by name, once the binary's build
   id matches), also at every start with no client and no seed file read, so a fresh Linux machine
   or Steam Deck shows the title screen's lines on its first start. Stand-in tests only: neither is
-  run in the game from a first start.
+  run in the game from a first start (the Linux helper's configuring itself with no client ran on
+  a Steam Deck, 2026-12-05, whether as a first start not reported: "Platforms").
 - **The offline files.** The client sends the helper a small file per seed it connects to (and,
   as a fallback should the helper's own scan fail, the addresses it found for this build); the
   helper keeps them in `%LOCALAPPDATA%\ZexionAP` (the Linux helper the seeds alone, under
@@ -336,9 +345,14 @@ in the game, the attach with the socket's token, the look's gate on the client's
 file select's fixes, DeathLink's death count and the client's seed file and labels, and a release's
 Steam Runtime build ran there too (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); the
 review's other later fixes (`native/README.md`, "The Linux helper", lists them) have run on
-stand-ins only; a later CI build loaded on a Steam Deck with the relative launch option, and a
+stand-ins only, but for the put-back of the look a connection set (the labels, INTEL CHIP, the
+ASSIST lock, the file select's entries and AP logo), which 2.0.0's test build showed (below; the
+rest of that put-back is stand-ins only); a later CI build loaded on a Steam Deck with the relative launch option, and a
 CachyOS PC showed AP saves synced from Windows as AP saves (helper build not reported): `docs/re/linux.md`,
-"Seen on a Steam Deck and a CachyOS PC, 2026-11-20"); the client attaches to either build. Everything else runs on
+"Seen on a Steam Deck and a CachyOS PC, 2026-11-20"; and 2.0.0's test build, `develop` at f70c89f,
+ran sections B to E of the test checklist on a Steam Deck on 2026-12-05, "everything functioned as
+expected" in the owner's words: `docs/re/linux.md`, "Seen on a Steam Deck, 2026-12-05 (the 2.0.0
+test build)"); the client attaches to either build. Everything else runs on
 Windows, Linux and macOS, and CI runs ruff and pytest on all three.
 
 Windows only:
@@ -393,8 +407,9 @@ there is:
   runs the OS Install Disks goal (its count, this world's own disks counted at their pickup with
   no client, and RETURN HOME); it keeps the seeds' files (under `$XDG_DATA_HOME`) and, with no
   client, configures itself from the game's symbols (with no seed file read either: stand-in tests
-  only; the Steam Deck run loaded the mod from this helper, which says nothing of what it did with
-  no client), so this world's own traps and disks
+  only; the Steam Deck run of 2026-11-20 loaded the mod from this helper, which says nothing of what
+  it did with no client; on 2026-12-05 2.0.0's test build there logged `configured from the game's
+  symbols, no client`, whether with a seed file taken not reported), so this world's own traps and disks
   work with no client, gives AP saves their look without the client and the file select's AP logo,
   disk counts and ITEMS row, shows the title screen's lines, keeps Feats and Steam achievements
   out of AP saves, with the Feats screen's note, and repairs tall popups' text. Tested against a
@@ -411,11 +426,15 @@ there is:
   client's lines said the ASSIST lock and the labels were set; not looked at); run 3, 2026-11-20,
   checked the socket's token, the look's gate on the seed the client put, the file select's fixes,
   DeathLink's death count and the client's seed file and labels in the game (`re/linux.md`, "Seen in
-  the running game, 2026-11-20"), and the release's Steam Runtime build ran there too; the review's
-  other later fixes (the put-back of whatever a connection set, `write` taking only the ranges the
-  client writes, the auth deadline, the token candidates, the narrower map cache, the Steam check's
-  retry, the settings sent only on the configured connection, a RETURN HOME prompt put back offered
-  again) have run on stand-ins only. How
+  the running game, 2026-11-20"), and the release's Steam Runtime build ran there too; 2.0.0's test
+  build on a Steam Deck, 2026-12-05, showed the put-back of the look a connection set (the look of
+  a save with no client back within a second of the client going: the labels, INTEL CHIP, the
+  ASSIST lock, the file select's entries and AP logo; the rest of what a connection sets is put
+  back on stand-ins only), the client's `config` of its own targets taken, and `lang=` in the `hello` (`re/linux.md`,
+  "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test build)"); the review's other later fixes
+  (`write` taking only the ranges the client writes, the auth deadline, the token candidates, the
+  narrower map cache, the Steam check's retry, the settings sent only on the configured
+  connection, a RETURN HOME prompt put back offered again) have run on stand-ins only. How
   to run it in the game, and what to try first: `native/README.md`, "Running it in the game".
   `menu_state` is the game's cursor mode on Linux (`gCursorMode`), which the mouse may set to 1,
   but only in menus: in play it stays 0 (read live, 2026-11-19: `re/linux.md`, `menu_state`).

@@ -12,7 +12,8 @@ are published from `main` on GitHub's
 `world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only
 mod; 2.0.0 adds Linux and the Steam Deck, the Windows helper's own scan, the seed copies for Steam
 Cloud, the Linux helper's self-configure and an archive for each system, each with what has run in
-the game: [`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Status".
+the game (2.0.0's test build on a Steam Deck, 2026-12-05; Windows on a fresh PC not yet):
+[`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Status".
 
 Where things are:
 
@@ -339,7 +340,8 @@ rebuild 1.0.0's published message (the later ones carry an install guide that ha
   `version.dll`; in `linux/`, the Linux helper `libzexion_ap.so`, which also builds the sources of
   `src/` it shares (`Game`, through `src/platform.h`) and configures itself from the game's own
   symbols at every start, like the Windows helper from its scan (stand-in tests only, not yet run
-  in the game from a first start). The helpers share, in `src/`: the requests that act on the game
+  in the game from a first start; it configured itself with no client on a Steam Deck, 2026-12-05,
+  whether as a first start not reported). The helpers share, in `src/`: the requests that act on the game
   and which of them set something a client's going puts back (`game_requests.cpp`), what the
   serving thread hands the game's thread of the seeds (`offline_inbox.cpp`), `Game::client_gone`
   and the frame's watch order (`Game::watch_rest`), and the seed files (`offline.cpp`, over a file
