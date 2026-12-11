@@ -15,6 +15,9 @@ own world: "What do Area Maps and Intel Chips do?").
 You need the Zexion Archipelago mod and the Zexion Client: see the setup guide
 (`zexion-setup-guide.md` in the release's archive).
 
+This release works with Zexion 1.20 (Steam build 23943567) only. Zexion 1.21 isn't supported yet;
+a later release will add it.
+
 ## What is the goal?
 
 Set with the Goal option.
