@@ -114,10 +114,10 @@ day.
 | Value | **No byte pattern matches.** None of the 253 patterns of the 97 targets in `client/patterns.py` matches even once in this exe's `.text`, which is 3,076,459 bytes (B1's is 2,129,889). In B1's exe copy all 253 match once each. |
 | | **The patch notes** list: a port from SDL2 to SDL3; custom sprites in the randomizer; Steam Workshop sprites and translations; Traditional Chinese; randomizer logic changes (the bottom of the central Guardia tower with just the Gravity harness is now in logic, and "various other" logic fixes); a new randomizer option, "Scavenger Mode"; new map pings; saved color sets. |
 | | **The Linux build** is not yet fingerprinted or checked. |
-| Status | measured (the fingerprint, DLLs, data file hashes and pattern counts); assumed (what the patch notes list: the developer's account, of which only SDL3 was seen here, as DLL names); open (the Linux build) |
+| Status | measured (the fingerprint, DLLs, data file hashes and pattern counts); assumed (what the patch notes list: the developer's account, of which only SDL3 was seen here, as DLL names; and that this exe is 1.21, inferred from the notes' title and its arriving with that update, not read from the game); open (the Linux build) |
 | Method | `tools/build_id.py`; `sha256sum` of `Palettes`, `Sprites` and `Sprites.png`; each pattern compiled by `client/game.py`'s `compile_pattern` and counted over `.text` of both exe copies; the developer (patch notes) |
 | Build | B2; B1 for the comparisons |
-| Evidence | Output read on screen, 2026-12-11. Copies in `lab/data/b190ac719dd2/` and `lab/data/6d8a94bd4d64/`. |
+| Evidence | Output read on screen, 2026-12-11. Copies in `lab/data/b190ac719dd2/` and `lab/data/6d8a94bd4d64/`. The patch notes, 2026-12-11 (not saved). |
 
 ## Older builds
 
