@@ -16,11 +16,11 @@ on 2026-11-16 (the version in the repo is `world_version` in `worlds/zexion/arch
 1.2.0 is for Windows only, with the two traps, other players' items kept collected and the OS
 Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
-**The game is now 1.21.** It updated on 2026-12-11, and the mod (2.0.0, released 2026-12-05)
-supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
+**The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
+2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
 
-**2.0.0.** The version in the repo, which adds, on top of 1.2.0, the mod for Linux and the Steam
-Deck (the Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
+**2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
+Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
 game's addresses, so a first start needs no client (not yet run in game); the seed copies in the
 save folder for Steam Cloud ("How it fits together", "The seed copies in the save folder": run in
 game Windows to Windows, 2026-11-20); the Linux helper's self-configuring start (the mod loaded on

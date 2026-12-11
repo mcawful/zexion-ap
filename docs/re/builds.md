@@ -31,7 +31,7 @@ Measured 2026-10-20 with `tools/build_id.py`, on the Steam install that was curr
 
 | Field | |
 |---|---|
-| Value | B1 is Zexion 1.20, by the developer's numbering. |
+| Value | B1 is Zexion 1.20, by the developer's numbering (for the Linux build, by the same Steam build id: assumed). |
 | Status | assumed: inferred from the title of the 1.21 patch notes, "VERSION 1.20 -> VERSION 1.21", and from B1 being the build in use until 1.21 arrived on 2026-12-11 (the owner's install). The number was not read from the game or its files. |
 | Method | assumption, from the developer's patch notes and the owner's install |
 | Build | B1 |
@@ -80,11 +80,12 @@ Status below; `../DEVELOPING.md`, "Platforms").
 
 ## B2
 
-**Seen, not supported.** Zexion 1.21, by the developer's numbering (the patch notes' title). No
-release of the mod works with it: the client refuses a build it does not know, and the helper
-hooks nothing in one ([`new-build.md`](new-build.md); neither seen in the game on this build). Of
-that page's checklist, only the fingerprint, the data copies and a count of the patterns are done,
-for the Windows build.
+**Seen, not supported.** Zexion 1.21, by the developer's numbering (assumed: inferred from the
+patch notes' title, not read from the game). No release of the mod works with it: the client
+refuses a build it does not know, and the helper hooks nothing in one
+([`new-build.md`](new-build.md); neither seen in the game on this build). Of that page's
+checklist, only the fingerprint, the data copies and a count of the patterns are done, for the
+Windows build.
 
 Measured 2026-12-11 with `tools/build_id.py`, on the owner's Steam install after it updated that
 day.

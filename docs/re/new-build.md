@@ -97,5 +97,10 @@ the same heading with the new build, beside the old one, never in its place.
 12. **Release it:** raise the version and release
     ([`docs/DEVELOPING.md`](../DEVELOPING.md), "Branches and releases"), so players get a build
     that supports the new game version. In the same release, update the supported game version
-    where it is written by hand: `.github/release-footer.md`, the repo's `README.md`,
-    `worlds/zexion/docs/setup_en.md` and `en_Zexion.md`, `docs/DEVELOPING.md` and `CLAUDE.md`.
+    everywhere it is written by hand:
+    - `.github/release-footer.md` and the repo's `README.md`;
+    - `worlds/zexion/docs/setup_en.md`: "What you need", "Install", "Linux and Steam Deck",
+      "When Steam updates Zexion" and "Troubleshooting";
+    - `worlds/zexion/docs/en_Zexion.md`, under "What does randomization do to this game?";
+    - `docs/DEVELOPING.md`: "Status" and the **B1** term;
+    - `CLAUDE.md`: the **Status** paragraph.

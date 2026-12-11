@@ -2,18 +2,20 @@
 
 Archipelago (AP) multiworld support for **Zexion** (Gallant Leaf, Steam app 3392510), a native
 x64 exe on SDL2 (SDL3 from 1.21) and FMOD with no modding API (it also has a Linux build, which
-the mod supports too: [`docs/re/linux.md`](docs/re/linux.md)): its mod folders are for sprites and translations
-only, and build B1 does not read the sprite ones ([`docs/re/builds.md`](docs/re/builds.md)).
+the mod supports too: [`docs/re/linux.md`](docs/re/linux.md)): its mod folders are for sprites
+and translations only, and build B1 does not read the sprite ones
+([`docs/re/builds.md`](docs/re/builds.md)).
 Everything here comes from reverse engineering, hence the evidence rules below.
 
-**Status:** played in game on build B1 only; the game is now 1.21, and the mod supports 1.20 (B1)
-only. Releases (the version: "Releases and versions") are published from `main` on GitHub's
+**Status:** played in game on build B1 only; the Windows game is now 1.21 (the Linux build is not
+checked), and the mod supports 1.20 (B1) only. Releases (the version: "Releases and versions") are
+published from `main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
 `world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only
-mod; 2.0.0 adds Linux and the Steam Deck, the Windows helper's own scan, the seed copies for Steam
-Cloud, the Linux helper's self-configure and an archive for each system, each with what has run in
-the game (2.0.0's test build on a Steam Deck, 2026-12-05; Windows on a fresh PC not yet):
-[`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Status".
+mod; 2.0.0, released 2026-12-05, added Linux and the Steam Deck, the Windows helper's own scan,
+the seed copies for Steam Cloud, the Linux helper's self-configure and an archive for each system,
+each with what has run in the game (2.0.0's test build on a Steam Deck, 2026-12-05; Windows on a
+fresh PC not yet): [`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Status".
 
 Where things are:
 
