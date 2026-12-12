@@ -27,6 +27,16 @@ Measured 2026-10-20 with `tools/build_id.py`, on the Steam install that was curr
 \* Fingerprinted on 2026-10-22, from the same install.
 \*\* Fingerprinted on 2026-11-02, from the copy `tools/game_data.py` made of the same install that day.
 
+## B1's version number
+
+| Field | |
+|---|---|
+| Value | B1 is Zexion 1.20, by the developer's numbering (for the Linux build, by the same Steam build id: assumed). |
+| Status | assumed: inferred from the title of the 1.21 patch notes, "VERSION 1.20 -> VERSION 1.21", and from B1 being the build in use until 1.21 arrived on 2026-12-11 (the owner's install). The number was not read from the game or its files. |
+| Method | assumption, from the developer's patch notes and the owner's install |
+| Build | B1 |
+| Evidence | The patch notes' title, 2026-12-11 (the notes are not saved). The build that followed: "B2", below. |
+
 ## Engine and mod support (B1)
 
 | Field | |
@@ -67,6 +77,48 @@ Status below; `../DEVELOPING.md`, "Platforms").
 | Method | `tools/build_id.py` on the install; `readelf -h -l -d -p .comment` and `nm` on a copy in `lab/linux-b1/`; `sha256sum` of the data files; the app manifest's `InstalledDepots`; `tools/save_lab.py slots`; Steam's `logs/compat_log.txt` (the runtime mapping) |
 | Build | B1 (Linux) |
 | Evidence | Output read on screen, 2026-11-18. The save folder: `~/.var/app/com.valvesoftware.Steam/.local/share/Gallant Leaf/Zexion` (Flatpak Steam keeps its home there), with slots 1 to 30 synced by Steam Cloud from the Windows PC's saves. The runtime mapping: read from Steam's `logs/compat_log.txt` on the test PC by the research agent, 2026-11-20 (not kept). No evidence is recorded for the native Steam and Steam Deck claim in the Status: the store's platform list and the reading of a Deck's Properties (2026-11-16) were not saved, so it stays assumed. The Steam Deck run of 2026-12-05: the owner's report, recorded in `linux.md`, "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test build)". |
+
+## B2
+
+**Seen, not supported.** Zexion 1.21, by the developer's numbering (assumed: inferred from the
+patch notes' title, not read from the game). No release of the mod works with it: the client
+refuses a build it does not know, and the helper hooks nothing in one
+([`new-build.md`](new-build.md); neither seen in the game on this build). Of that page's
+checklist, only the fingerprint, the data copies and a count of the patterns are done, for the
+Windows build.
+
+Measured 2026-12-11 with `tools/build_id.py`, on the owner's Steam install after it updated that
+day.
+
+- Zexion.exe SHA-256: `b190ac719dd20660bcd322fd148605637d527bf0689d782bb383200f2d2af868`
+- Size: 3,399,680 bytes
+- PE timestamp: 2026-12-10 23:41:39 UTC
+- Machine: x64; DllCharacteristics: HighEntropyVA, DynamicBase (ASLR), NX
+- DLLs beside the exe: SDL3.dll, SDL3_image.dll, fmod.dll, freetype.dll, glew32.dll,
+  steam_api64.dll, zlib.dll, and the mod's version.dll and zexion_ap.dll, left in the folder
+- Steam build id: 27302775
+- Data files (SHA-256, first 16 hex):
+  - `Files/RandoCells`: `9eacb281df8fa6cd` (247,860 bytes), changed from B1
+  - `Files/MapData`: `33b542db1c92d053` (4,590,805 bytes), changed
+  - `Files/Objects`: `72ea406ad4ff9b37` (6,128 bytes), B1's
+  - `Files/AreaEvents`: `44e373e887bd3322` (152,802 bytes), changed
+  - `Files/Enemies`: `e2c466ad1d202ed6` (2,708,184 bytes), changed
+  - `Files/Flags`: `e9882b596fc69a59` (8 bytes), B1's
+  - `Files/Text`: `3442d8f6cb10b07e` (118,074 bytes), changed
+  - `Files/Bosses`: `81e3fc7da4259f32` (1,177,374 bytes), changed
+  - `Files/Missiles`: `491a6a6bc3063adf` (478,804 bytes), changed
+- `Palettes`, `Sprites` and `Sprites.png`, which `build_id.py` does not fingerprint: all three
+  differ from B1's copies.
+
+| Field | |
+|---|---|
+| Value | **No byte pattern matches.** None of the 253 patterns of the 97 targets in `client/patterns.py` matches even once in this exe's `.text`, which is 3,076,459 bytes (B1's is 2,129,889). In B1's exe copy all 253 match once each. |
+| | **The patch notes** list: a port from SDL2 to SDL3; custom sprites in the randomizer; Steam Workshop sprites and translations; Traditional Chinese; randomizer logic changes (the bottom of the central Guardia tower with just the Gravity harness is now in logic, and "various other" logic fixes); a new randomizer option, "Scavenger Mode"; new map pings; saved color sets. |
+| | **The Linux build** is not yet fingerprinted or checked. |
+| Status | measured (the fingerprint, DLLs, data file hashes and pattern counts); assumed (what the patch notes list: the developer's account, of which only SDL3 was seen here, as DLL names; and that this exe is 1.21, inferred from the notes' title and its arriving with that update, not read from the game); open (the Linux build) |
+| Method | `tools/build_id.py`; `sha256sum` of `Palettes`, `Sprites` and `Sprites.png`; each pattern compiled by `client/game.py`'s `compile_pattern` and counted over `.text` of both exe copies; the developer (patch notes) |
+| Build | B2; B1 for the comparisons |
+| Evidence | Output read on screen, 2026-12-11. Copies in `lab/data/b190ac719dd2/` and `lab/data/6d8a94bd4d64/`. The patch notes, 2026-12-11 (not saved). |
 
 ## Older builds
 

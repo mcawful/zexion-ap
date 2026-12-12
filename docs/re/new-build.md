@@ -82,8 +82,11 @@ the same heading with the new build, beside the old one, never in its place.
    the start table follow the exe it read; `client/newgame.py` uses that table only on the
    build it was measured on. If `RandoCells` changed, compare the logic (`randocells.md`,
    `locations.md`) and have the `logic-reviewer` subagent check the world.
-9. **The proxy.** If `SDL2.dll` changed, check that it still imports from `VERSION.dll` by
-   name with no delay-load (`memory.md`, "Loading with the game").
+9. **The proxy and the frame hook.** If `SDL2.dll` changed, check that it still imports from
+   `VERSION.dll` by name with no delay-load (`memory.md`, "Loading with the game"). 1.21 ships
+   `SDL3.dll` instead: there the proxy needs that check on the new DLL, and the frame hook,
+   which names `SDL2.dll` (`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`), its call in the new
+   exe.
 10. **Run every check:** ruff, pytest and AP's world tests (`/preflight`), and the native
     build and its tests (`CLAUDE.md`, "Checks").
 11. **Live-test in the game** on the new build before calling anything working: the client
@@ -93,4 +96,11 @@ the same heading with the new build, beside the old one, never in its place.
     the build.
 12. **Release it:** raise the version and release
     ([`docs/DEVELOPING.md`](../DEVELOPING.md), "Branches and releases"), so players get a build
-    that supports the new game version.
+    that supports the new game version. In the same release, update the supported game version
+    everywhere it is written by hand:
+    - `.github/release-footer.md` and the repo's `README.md`;
+    - `worlds/zexion/docs/setup_en.md`: "What you need", "Install", "Linux and Steam Deck",
+      "When Steam updates Zexion" and "Troubleshooting";
+    - `worlds/zexion/docs/en_Zexion.md`, under "What does randomization do to this game?";
+    - `docs/DEVELOPING.md`: "Status" and the **B1** term;
+    - `CLAUDE.md`: the **Status** paragraph.

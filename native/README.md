@@ -63,7 +63,7 @@ mutex `Local\zexion-ap-load-<pid>`, which the proxy takes too.
 ### The proxy
 
 `proxy/`, built as `build/proxy/Release/version.dll`. The player copies it into the game's
-folder with the helper (the setup guide has the steps; our tools never write there). Zexion's
+folder with the helper (the setup guide has the steps; our tools never write there). B1's
 `SDL2.dll` imports `VERSION.dll`, which is not a KnownDLL, so Windows takes the one in the
 game's folder first (`docs/re/memory.md`, "Loading with the game").
 

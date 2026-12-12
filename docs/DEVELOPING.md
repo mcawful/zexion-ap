@@ -16,8 +16,11 @@ on 2026-11-16 (the version in the repo is `world_version` in `worlds/zexion/arch
 1.2.0 is for Windows only, with the two traps, other players' items kept collected and the OS
 Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
-**2.0.0.** The version in the repo, which adds, on top of 1.2.0, the mod for Linux and the Steam
-Deck (the Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
+**The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
+2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
+
+**2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
+Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
 game's addresses, so a first start needs no client (not yet run in game); the seed copies in the
 save folder for Steam Cloud ("How it fits together", "The seed copies in the save folder": run in
 game Windows to Windows, 2026-11-20); the Linux helper's self-configuring start (the mod loaded on
@@ -193,7 +196,7 @@ How the helper works: [`native/README.md`](../native/README.md).
 - **Frame call**: one call the game makes, once per frame, through the hooked import; the
   helper runs its frame function in it. The Linux helper's is the game's `SDL_GL_SwapWindow`
   call from `SWHardwareEnd`, which the preloaded library defines in SDL's place.
-- **B1**: the only game build supported so far (Steam build 23943567:
+- **B1**: the only game build supported so far (Zexion 1.20, Steam build 23943567:
   [`docs/re/builds.md`](re/builds.md)).
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right
   thing ([`docs/re/README.md`](re/README.md) defines it). A test on synthetic data is not that.
