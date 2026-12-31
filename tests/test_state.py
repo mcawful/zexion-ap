@@ -189,7 +189,7 @@ def test_a_seed_that_names_no_data_is_120s_and_fits_only_120s_games() -> None:
     line = state.seed_build_line(conn.data_build, windows)
     assert "made for Zexion 1.20 and this game is Zexion 1.21" in line
     assert "won't be started as a new game" in line and "goes on as before" in line
-    assert "generate a new seed" in line
+    assert "generated again with this release's Zexion APWorld" in line
 
 
 def test_a_121_seed_on_the_120_linux_build_is_not_for_it() -> None:
@@ -248,6 +248,8 @@ def test_reload_mod_says_whether_the_mod_unloaded() -> None:
     assert unloaded and "didn't answer" in line
     unloaded, line = state.reload_reply("error a menu is open; not unloading")
     assert not unloaded and "with a menu open" in line
+    unloaded, line = state.reload_reply(f"error {state.FEATS_HELD}; not unloading")
+    assert not unloaded and "Load a save and try /reload_mod again" in line
     reply = "error the frame hook was replaced by something else; not unloading"
     unloaded, line = state.reload_reply(reply)
     assert not unloaded and "(the frame hook was replaced by something else)" in line
@@ -275,7 +277,7 @@ def test_a_guard_on_without_all_of_it_is_said_once() -> None:
     line, detail = check.seen("on:the_slot_could_not_be_written", True, 0.0, said)
     assert line == state.FEATS_UNGUARDED
     assert detail == "not all in place: the_slot_could_not_be_written"
-    assert "achievements may be earned in this save" in line
+    assert "some of them may still be earned" in line
     assert check.known and not check.due(10.0)
     # The next load (a new check), the same again: not said twice.
     assert state.FeatsCheck().seen("on:the_slot_could_not_be_written", True, 0.0, said) is None

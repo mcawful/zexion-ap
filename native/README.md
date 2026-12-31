@@ -374,6 +374,13 @@ held it, and the ending ran and sent the goal (`docs/re/memory.md`, "The mission
 run was before the ending's wrapper: its refusal and its put back on unload are stand-in tests
 only (`native/tests/mission_tests.cpp`, `game_tests.cpp`).
 
+It refuses (`error achievements are held: load a save, or restart Zexion; not unloading`) with
+no save loaded after an AP ending the patch did not jump over, with or without a frame: only
+the helper's hold keeps that run's achievements from Steam, and the next helper could not take
+it up ("Feats and achievements in AP saves"). `/reload_mod` says so; a client replacing an
+older helper tries again, and gets there once a save is loaded. Stand-in tests
+(`tests/feats_tests.cpp`).
+
 It refuses (`error a trap is running; not unloading`), before putting anything back, while a trap's
 AILMENTS patch is held ("Traps"): putting it back would let AILMENTS end or shorten the trap. That
 is at most a trap's 12 s, longer with traps of one kind queued. It refuses too (`error a trap is
@@ -1967,7 +1974,7 @@ disconnected.
 `offline_dir`, `snapshot_saves`, `copy_loop`), the Linux helper's `g_save_folder`, `g_saved` and
 `copy_loop`, and `copy_pass` (`src/offline.cpp`), the pass both copy threads run;
 `docs/re/save-format.md`, "Steam Auto-Cloud syncs only `*.sav` and `*.png` in the save folder
-itself". Working in game on Windows, between two PCs (2026-11-20, B1 inferred: the helper hooks only B1, develop bf86eb5,
+itself". Working in game on Windows, between two PCs (2026-11-20, B1 inferred: the helper then hooked only B1, develop bf86eb5,
 `zexion_ap.dll` `2d8b696f…`, `version.dll` `b5a196b2…`, `zexion.apworld` `a2bcc022…`; the owner's
 report, `docs/re/save-format.md`, "The helpers keep the file of each seed a save uses here"): AP
 saves made on one PC showed as AP saves on the other after Steam Cloud synced them. Seen once,
@@ -2319,11 +2326,13 @@ closed, gone with it open.
   AP save loaded: a load writes the section and the marker in one game call, so a frame call
   never sees half of one (`docs/re/memory.md`, "The loaded save's randomizer section is at
   +0xCDD6D0"). It goes off at once: no save loaded (MISSION COMPLETE onward, the title), a normal save, a
-  randomizer save of no known seed. The load test (above) is set with no save loaded, while the
+  randomizer save of no known seed; with no save loaded, not while Steam is held after an ending
+  the patch did not jump over (above). The load test (above) is set with no save loaded, while the
   guard is off. `hello` reports `feats=off`, `on`, or `on:` and why a change could not be made:
   the guard's state, not the load test's (with the guard off it reads `off`, the test set or
   not).
-- **Put back:** both as soon as no AP save is loaded, and before an unload; Steam's slot stays
+- **Put back:** both as soon as no AP save is loaded (that hold aside), and before an unload
+  (which is refused while the hold is on); Steam's slot stays
   hooked with the guard off while the load test is set (the title and the file select, with an AP
   save in a slot), the stub then passing every call but a load's through (at the title, a
   menu's 12GetBonus or 13SecretCode reaches Steam). It stays on when a client
@@ -2339,8 +2348,8 @@ closed, gone with it open.
   client's `/reload_mod` waits 3 s before loading it again), an AP save in play has no guard, so
   a pickup's achievement (a weapon, 10Burst, 11Armor and the like) then reaches Steam, and so
   would an ending the game itself starts then (the escape's). RETURN HOME WITH THE DISKS?'s
-  ending is not exposed: an unload refuses from its YES until the ending has run
-  ("Unloading"). Closing the gap would mean keeping the slot and the patch across an unload for
+  ending is not exposed: an unload refuses from its YES until the ending has run, and, after
+  an ending the patch did not jump over, until a save is loaded ("Unloading"). Closing the gap would mean keeping the slot and the patch across an unload for
   the next helper to take over, which is more than a few seconds' gap is worth, so it stays,
   documented here (by code reading; not measured in game).
 - **Left as it was:** database entries an AP game unlocks (lore, game-wide) stay in

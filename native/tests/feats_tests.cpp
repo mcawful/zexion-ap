@@ -425,6 +425,12 @@ void test_refusals() {
     check(!call_stats(g_stats_context, kSetAchievement, "14Victory") &&
               stub_calls(kSetAchievement) == set_before,
           "after an unjumped AP ending: Steam still blocked with no save loaded");
+    // Only the hold keeps them back, and the next helper could not take it up: no unload.
+    check(lea.unload_refusal() == zap::kFeatsHeldRefusal &&
+              lea.unload_blocker() == zap::kFeatsHeldRefusal,
+          "held: an unload refuses, with or without a frame");
+    g_save_loaded = 3;
+    check(lea.unload_refusal() == nullptr, "a save loaded: an unload may go on");
     g_flags[250] = 0;
     g_flags[251] = 0;
     g_save_loaded = 3;
@@ -432,6 +438,17 @@ void test_refusals() {
     check(call_stats(g_stats_context, kSetAchievement, "02MachineGun") &&
               stub_calls(kSetAchievement) == set_before + 1,
           "a normal save loaded: Steam again");
+    // The save just left and no watch since (an unload stops them first): refused already.
+    guard_on(lea);
+    g_flags[250] = 1;
+    g_flags[251] = 1;
+    check(lea.unload_refusal() == nullptr, "in the save: the next helper takes the guard up");
+    g_save_loaded = 0xFF;
+    check(lea.unload_refusal() == zap::kFeatsHeldRefusal, "left, not watched yet: refused");
+    g_flags[250] = 0;
+    g_flags[251] = 0;
+    check(lea.unload_refusal() == nullptr, "no unjumped ending: nothing held");
+    guard_off(lea);
 
     reset();
     void* other_hook = reinterpret_cast<void*>(&stub_calls);

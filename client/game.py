@@ -130,12 +130,15 @@ def unsupported_line(stamp: int, size: int, known: Iterable[Build] = KNOWN_BUILD
         if old.timestamp == stamp and old.size_of_image == size:
             return (
                 f"This version of the Zexion client and mod needs Zexion {needs}, and this is "
-                f"Zexion {old.version}: update the game, or use Zexion AP {old.release} for "
-                f"{old.version}."
+                f"Zexion {old.version}: update the game, or use Zexion AP {old.release}, its "
+                f"APWorld included, for {old.version}."
             )
     if builds and stamp > max(b.timestamp for b in builds):
         return UNSUPPORTED
-    return f"This version of Zexion isn't supported: this client needs Zexion {needs}."
+    return (
+        f"This version of Zexion isn't supported: this client needs the latest Zexion {needs}. "
+        "Let Steam update the game, then try again."
+    )
 
 
 class PatternError(GameError):

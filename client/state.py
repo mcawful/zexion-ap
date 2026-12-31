@@ -618,7 +618,10 @@ def seed_build_line(data_build: str, build: patterns.Build | patterns.LinuxBuild
     elif older is not None:
         advice = f"For a new game here, use a seed made with Zexion AP {older.release}'s APWorld."
     else:
-        advice = "For a new game, generate a new seed with this release's Zexion APWorld."
+        advice = (
+            "For a new game, the multiworld has to be generated again with this release's "
+            "Zexion APWorld."
+        )
     return (
         f"This seed was made {made} and this game is Zexion {build.version}, whose map may "
         f"differ, so it won't be started as a new game. A save of it you already have goes on "
@@ -645,7 +648,7 @@ def attach_failed(exc: game.GameError) -> str:
 
 FEATS_UNGUARDED = (
     "The Zexion mod couldn't fully turn off Feats and Steam achievements for this Archipelago "
-    "save (details in the log): achievements may be earned in this save."
+    "save (details in the log): some of them may still be earned in it."
 )
 FEATS_OFF = (
     "The Zexion mod doesn't recognize this save as an Archipelago save, so Feats and Steam "
@@ -673,6 +676,10 @@ def language_line(lang: str) -> str | None:
     )
 
 
+# The helper's refusal of an unload while it holds achievements back (kFeatsHeldRefusal).
+FEATS_HELD = "achievements are held: load a save, or restart Zexion"
+
+
 def reload_reply(reply: str | None) -> tuple[bool, str]:
     """/reload_mod: whether the mod is to be loaded again, from its ``unload`` reply
     (native.Helper.unload; None: the request failed, its pipe broken, so it unloads itself),
@@ -685,6 +692,12 @@ def reload_reply(reply: str | None) -> tuple[bool, str]:
     why = reply.removeprefix("error ").removesuffix("; not unloading")
     if why == "a menu is open":
         return False, "The Zexion mod can't be reloaded with a menu open: close it and try again."
+    if why == FEATS_HELD:
+        return False, (
+            "The Zexion mod can't be reloaded yet: it is keeping your Archipelago ending's "
+            "achievements from Steam until a save is loaded. Load a save and try /reload_mod "
+            "again, or restart Zexion."
+        )
     return False, (
         f"The Zexion mod can't be reloaded right now ({why}). Try /reload_mod again in a "
         "moment, out of any menu; if it keeps refusing, restart Zexion."
