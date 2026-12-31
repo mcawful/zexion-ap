@@ -5,7 +5,7 @@
 Zexion has its own randomizer. This world uses its map and its rules for what each item opens
 up, but lets Archipelago decide what is at each of the game's 154 item locations. In OHKO there
 are 150, and in Custom the ones your settings and start room can reach, plus a 155th with
-Secret Shuffle. A location the seed can't reach holds Scrap, as in the game's own randomizer.
+Secret Shuffle (not with Scavenger Mode). A location the seed can't reach holds Scrap, as in the game's own randomizer.
 Items found in Zexion can belong to other players, and their games can send items to
 you. Excluded locations (`exclude_locations`) can hold only filler (Scrap, traps, Area Maps,
 Intel Chips or Energy Shields): exclude more locations than you have filler, and generation stops with an error that
@@ -104,7 +104,7 @@ would cut at random, keys included. Where the filler runs short, in any mode, fo
 your start leaves out and the disks, ten Missile Containers or Mega Bombs become a box and nine
 Scrap Metal, as the game makes filler; with none to spare, generation stops. Not yet: starting
 Mega Bombs. Secret Shuffle adds a 155th location, the Bomb Box at X48 Y20, named ??? from the
-game's area table ("??? 48,20").
+game's area table ("??? 48,20"); with Scavenger Mode the seed leaves it out.
 With Guns First on (every preset), each gun and its upgrade are one item, Progressive
 Machine Gun and the like: the first is the gun, the second its upgrade. With it off,
 the five upgrades (Pulse Wave, Pentashot, Tunneler, Focal Crystal and Plasma Burst) are
@@ -117,13 +117,15 @@ core goal: the core's door needs only the four keys. With the OS Install Disks g
 Vanilla becomes Unlocked ("What is the goal?").
 Abridged Finale ends the game when you grab Zexion, so it can't go with the OS Install Disks
 goal.
-Scavenger Mode (`scavenger_mode`, new in Zexion 1.21 and off in every preset) means missiles and
-bombs are replenished only from scrap. Where a way asks for Missile Containers or Mega Bombs
-themselves, the seed's logic then counts at most 1 of each (5 Missile Containers once you have the
-X-Missile), as the game's logic does; the game's combat requirements still count them all. The
-items in the pool are the same. A location that needs more is left out: Secret Shuffle's 155th,
-whose ways ask for at least ten Missile Containers, and with some items excluded in
-`custom_items`, others (without the Arc Plasma and the Plasma Burst, Guardia 29,9).
+Scavenger Mode (`scavenger_mode`, new in Zexion 1.21 and off in every preset) is the game's
+setting that "can only replenish missiles and bombs from scrap items". Where a passage or item
+asks for a number of missiles or Mega Bombs, the seed's logic counts very few, as the game's does:
+at most 1 Missile Container (5 once you have the X-Missile) and 1 Mega Bomb. How ready you are
+for combat is still judged on everything you hold. The items in the pool are the same. A location
+that needs more is left out: Secret Shuffle's 155th, whose ways ask for at least ten Missile
+Containers, and with some items excluded in `custom_items`, others (without the Arc Plasma and
+the Plasma Burst, Guardia 29,9). In your own world a Scrap Energy or Scrap Chunk is a Scrap
+Metal, so it gives no Mega Bomb.
 
 With Easy, Standard or OHKO, only Starting Location (`start_room`) and Safety can be changed,
 as in the game (OHKO takes Safety `light` or `off`).

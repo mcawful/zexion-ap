@@ -538,7 +538,7 @@ Zexion:
   secret_shuffle:
     # Allows an item to be placed in the 7th layer.
     # Custom mode only; 'preset': the mode's. On adds a 155th location, the Bomb Box at X48 Y20
-    # ("??? 48,20").
+    # ("??? 48,20"), but not with Scavenger Mode.
     'off': 0
     'on': 0
     preset: 50

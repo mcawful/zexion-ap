@@ -575,7 +575,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--starts", type=Path)
     parser.add_argument("--mode", type=parse_mode, action="append", help="NAME=SAVE")
     parser.add_argument(
-        "--backup", default=BACKUP, help="the lab/backups/ folder of Easy and Standard's saves"
+        "--backup",
+        default=BACKUP,
+        help="the lab/backups/ folder of the three modes' fresh saves (slots 7, 8 and 9)",
     )
     parser.add_argument("--exe", type=Path, help="default: Zexion.exe next to RandoCells")
     parser.add_argument("--map-data", type=Path, help="default: MapData next to RandoCells")

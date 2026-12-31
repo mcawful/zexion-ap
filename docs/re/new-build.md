@@ -74,7 +74,8 @@ the same heading with the new build, beside the old one, never in its place.
    diffing a fresh save of each mode).
 8. **Regenerate the world's data.** `tools/gen_world_data.py` pins what it
    reads by build:
-   - the hashes of `MapData` and `Text` (`FILE_SHA256`), whose cell and area offsets it uses;
+   - the hashes of `RandoCells`, `MapData` and `Text` (`FILE_SHA256`), the last two for the cell
+     and area offsets it uses, and the exe's own, which must be the one its folder is named for;
    - each mode's menu preset in the exe (`PRESETS`, by `<exe-hash-12>`);
    - the build whose start candidates it takes, if the new build's cannot be read
      (`STARTS_BUILD`).
