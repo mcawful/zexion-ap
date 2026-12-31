@@ -42,7 +42,7 @@ B4 yet, and nothing here has run in the game on it.
 | Value | **The locations are B1's:** the list (154, and the 155th), the names, the areas and the 34 start rooms. 62 of the 154 have their own item rule: (44, 47), X47 Y44, gained one, a combat tier of 4. Location (23, 5) is the one behind the tier 16 passage. |
 | | **The graph,** X Blocks' and Secret Shuffle's cells included, holds 1,648 cells in 452 regions with 1,092 region links (1,117 ways); B1's held 1,649 (the difference is (24, 6), behind a wall now) in 453 regions with 1,094 links (1,119 ways). Region numbers moved: X Blocks' way runs from region 171 to 172 by the graph's own way, and through 173 (by code 68 tier 31) and 174; Secret Shuffle's location is in region 450, entered from 382 (by code 68 tier 37) through 447 to 449. |
 | | **Scavenger Mode** is Custom mode's own option (`scavenger_mode`, off in every preset), the game's t44. The pool is the same; the logic caps what the missiles and bombs count (`randocells.md`, "1.21 (B4) against B1"). With every item of each preset's pool, under every Safety and with or without the X-Missile, a seed reaches the same locations and goal with it on as off, but Secret Shuffle's 155th: its two ways ask for the Plasma Burst and ten Missile Containers, or for the Lance, the Javelin Missiles and fifty, so the seed leaves it out, as the game's logic never counts it reached. With items excluded, up to two at a time on each Custom base with Secret Shuffle off, more can be lost, from some or all of the start rooms. With Guns First on, only 65 (Guardia 29,9; its own rule asks for the Jump Booster with 12 Missile Containers or the Arc Plasma), without the Arc Plasma and the Plasma Burst. With it off, Guardia 29,9 without the Arc Plasma alone; without the Zenith Thrusters too, Exodia 20,0, 22,1, 27,0 and 29,1; without the X-Missile too, R'Talva 36,37; and without the Snake too, R'Talva 36,44 and 36,45. The game's logic never counts them reached, and the world leaves them out. |
-| | **Ammunition is treated as permanent.** A way asks for a number of missiles or Mega Bombs held (containers and boxes), never for what is left to fire, on the assumption that a player can always refill (from enemy drops: not measured). With Scavenger Mode the ordinary missile and bomb drops are gone and few sources are left (`randocells.md`, "What refills ammunition with Scavenger Mode"), so a player who spends their ammunition and saves may be unable to pass a way the logic counts as open; the world's one answer is to keep some Scrap in the pool ("Where the world departs from the game", "Scrap kept with Scavenger Mode"), which makes running out less likely, not impossible: each Scrap is picked up once. A known limit there: this world's own Scrap Energy and Scrap Chunk are written as Scrap Metal (47 and 48 mean a stand-in), so they refill as a Scrap Metal does, with no Mega Bomb.
+| | **Ammunition is treated as permanent.** A way asks for a number of Missile Containers or Mega Bombs held (a box counts only in the combat tier and in code 69's weapon test), never for what is left to fire, on the assumption that a player can always refill (from enemy drops: not measured). With Scavenger Mode the ordinary missile and bomb drops are gone and few sources are left (`randocells.md`, "What refills ammunition with Scavenger Mode"), so a player who spends their ammunition and saves may be unable to pass a way the logic counts as open; the world's one answer is to keep some Scrap in the pool ("Where the world departs from the game", "Scrap kept with Scavenger Mode"), which makes running out less likely, not impossible: each Scrap is picked up once. A known limit there: this world's own Scrap Energy and Scrap Chunk are written as Scrap Metal (47 and 48 mean a stand-in), so they refill as a Scrap Metal does, with no Mega Bomb.
 | | **The start rooms** are those of B1's `start-candidates.json`, **assumed unchanged**: B4 fills the table while it runs, so it cannot be read from the exe copy. B1's rule for the table applied to B4's `MapData` gives the same 34 rooms (`randocells.md`, "1.21 (B4) against B1"). |
 | Status | measured offline (the data's generation from B4's `RandoCells` and exe copies with the three fresh 1.21 saves, whose preset rows the tool checked against them; the graph's counts, from `data.py`; Scavenger Mode's reach, by `worlds/zexion/reach.py`); assumed (the start rooms); tested only (the world's tests and 600 filled Custom seeds with Scavenger Mode on, random settings, all beatable); not run in game |
 | Method | `tools/gen_world_data.py`, which takes the presets' rows from the B4 exe and checks each mode's fresh save against them; `reach.py` over the generated data; `worlds/zexion/test/test_scavenger.py`, and scratch scripts (not kept) filling 600 Custom seeds and comparing the reach with Scavenger on and off on each Custom base, with Guns First on and off, under every Safety, for every exclusion of up to two items, from every start room whose starting items reach a location with it on, and, on OHKO's base with Guns First off, for the exclusions above with every second target |
@@ -480,7 +480,8 @@ where its subject is:
   as one of its owner's upgrades, keys or OS Install Disks), kept by the owner's decisions,
   2026-11-11.
 - **Scrap kept with Scavenger Mode** is not the game's: the game's randomizer draws its filler
-  and keeps what it drew. With Scavenger Mode, scrap is what mostly refills ammunition
+  and keeps what it drew. With Scavenger Mode, scrap is almost the only thing that
+  refills ammunition past what each container and box adds once
   (`randocells.md`, "What refills ammunition with Scavenger Mode"), and the disks and the traps
   would otherwise take it, so at least 10 of the player's pool items stay Scrap, 46 to 48, the
   keys' places made Scrap Metal counted (`world.SCAVENGER_SCRAP`; 10 is the owner's choice,
@@ -489,14 +490,24 @@ where its subject is:
   only Scrap past them (`goal_pool`, `add_traps`, `filler_needed`). Where the pool has too little
   filler for that, ten Missile Containers or Mega Bombs become a box and nine Scrap Metal, as
   elsewhere, and where that cannot make enough either, generation stops and names the most OS
-  Install Disks that fit; the count is never lowered for the player. So with Scavenger Mode and
-  the disks goal a seed often has no Area Map or Intel Chip left. Measured by generation,
+  Install Disks that fit; the count is never lowered for the player. So with 12 or more disks
+  expect no Area Map or Intel Chip, and usually no Energy Shield: of 2,000 drawn pools a base,
+  none had an Area Map left at 16 disks (at 12, 5 in OHKO and none in Easy or Standard), and 9 to
+  98 an Energy Shield at 16. Measured by generation,
   2026-12-31, Custom mode from each base with the disks goal, random starts, scratch scripts not
   kept: the default 16 disks fit in all of 400 seeds a base, needing no more compression (at most
   21 did in Easy and Standard and 22 in OHKO without it), and the option's 30 in all of 200 seeds
   a base, at 0 and 100% traps. Scrap received from another world drops as the game's own does,
   through the helper (`memory.md`, "Received scrap": seen in game on B1, not run on B4).
   Kept Scrap does not make a supply that cannot run out.
+  Known limits. Item plando that makes new items can leave fewer than 10 in the seed: Archipelago
+  leaves the excess filler out (8 Intel Chips the pool no longer held, with 30 disks: 2 Scrap
+  placed, in each of five seeds). The minimum does not protect the very start: from the Landing
+  Pod on Easy's or Standard's starting items, all three locations in reach need missiles. And
+  naming Scrap in `local_items` or `non_local_items` can stop Archipelago's fill, as Scrap may
+  be all the filler left: with two Zexion players on the disks goal, both naming all three, 7 of
+  60 seeds stopped at 16 disks and 32 of 60 at 30 (one naming them: 3 to 7, and 14 to 18); none
+  with Scavenger Mode off.
 - **The ASSIST lock** (`allow_assists`, off by default) is a protection the game does not have
   (the game's randomizer menu has no assist setting: `randocells.md`, "The randomizer menu's
   settings"), kept by the owner's decision, 2026-10-27.

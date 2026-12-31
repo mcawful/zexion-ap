@@ -107,7 +107,8 @@ PROGRESSION |= {27, 28, 29, 30, 33, 34, 36, 37} | UPGRADES
 SUPPLIES = {0, 1, 2, 36, 37}
 # Intel Chips are filler like the Area Maps they replace, so excluded locations still have
 # filler. The Energy Shield is filler too: no rule reads it, and the OS Install Disks goal's
-# disks replace it last (world.py, DISC_REPLACES). Classified useful, it could go only where a
+# disks replace it last (world.py, DISC_REPLACES; with Scavenger Mode: Area Maps, Energy
+# Shields, then the Scrap past SCAVENGER_SCRAP). Classified useful, it could go only where a
 # useful item may: with another player on minimal accessibility, whose unreachable locations
 # take only filler, a full accessibility player's disks ate the filler and left it, and the
 # Navcore, no place (docs/re/locations.md, "Where the world departs from the game").

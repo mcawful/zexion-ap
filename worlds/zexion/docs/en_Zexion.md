@@ -5,9 +5,9 @@
 Zexion has its own randomizer. This world uses its map and its rules for what each item opens
 up, but lets Archipelago decide what is at each of the game's 154 item locations. In OHKO there
 are 150, and in Custom the ones your settings and start room can reach, plus a 155th with
-Secret Shuffle (not with Scavenger Mode). A location the seed can't reach holds Scrap, as in the game's own randomizer.
-Items found in Zexion can belong to other players, and their games can send items to
-you. Excluded locations (`exclude_locations`) can hold only filler (Scrap, traps, Area Maps,
+Secret Shuffle (not with Scavenger Mode). A location the seed can't reach holds Scrap, as in the
+game's own randomizer. Items found in Zexion can belong to other players, and their games can send
+items to you. Excluded locations (`exclude_locations`) can hold only filler (Scrap, traps, Area Maps,
 Intel Chips or Energy Shields): exclude more locations than you have filler, and generation stops with an error that
 says so, unless the other players' filler makes up the difference (not Area Maps kept in their
 own world: "What do Area Maps and Intel Chips do?").
@@ -103,9 +103,9 @@ Tanks, more missiles than the pool has room for, and so on) stop generation with
 names them, and so do a few the menu allows: missiles and Mega Bombs (with Bulk Missiles, Bulk
 Bombs or Box Compression) that would make more items than the pool has places, which the game
 would cut at random, keys included. Where the filler runs short, in any mode, for the locations
-your start leaves out and the disks, ten Missile Containers or Mega Bombs become a box and nine
-Scrap Metal, as the game makes filler; with none to spare, generation stops. Not yet: starting
-Mega Bombs. Secret Shuffle adds a 155th location, the Bomb Box at X48 Y20, named ??? from the
+your start leaves out, the disks and the 10 Scrap that Scavenger Mode keeps, ten Missile
+Containers or Mega Bombs become a box and nine Scrap Metal, as the game makes filler; with none to
+spare, generation stops. Not yet: starting Mega Bombs. Secret Shuffle adds a 155th location, the Bomb Box at X48 Y20, named ??? from the
 game's area table ("??? 48,20"); with Scavenger Mode the seed leaves it out.
 With Guns First on (every preset), each gun and its upgrade are one item, Progressive
 Machine Gun and the like: the first is the gun, the second its upgrade. With it off,
@@ -123,17 +123,18 @@ Scavenger Mode (`scavenger_mode`, new in Zexion 1.21 and off in every preset) is
 setting that "can only replenish missiles and bombs from scrap items". Where a passage or item
 asks for a number of missiles or Mega Bombs, the seed's logic counts very few, as the game's does:
 at most 1 Missile Container (5 once you have the X-Missile) and 1 Mega Bomb. How ready you are
-for combat is still judged on everything you hold. A location that needs more is left out: Secret Shuffle's 155th, whose ways ask for at least ten Missile
-Containers, and with some items excluded in `custom_items`, others (without the Arc Plasma and
-the Plasma Burst, Guardia 29,9).
+for combat is still judged on everything you hold. A location that needs more is left out: Secret
+Shuffle's 155th, whose ways ask for at least ten Missile Containers, and with some items excluded
+in `custom_items`, others (without the Arc Plasma and the Plasma Burst, Guardia 29,9).
 
-With Scavenger Mode, Scrap is where your ammunition mostly comes from, and each one is picked up
-once, so don't waste your missiles and Mega Bombs: you can run out. The seed keeps at least 10
-Scrap among your items (some may be in other players' worlds; Scrap sent to you drops what the
-game's own does). Your OS Install Disks and traps use the rest, so with disks you may
-have no Area Maps or Intel Chips. If the disks you ask for don't fit, generation stops and says
-how many do. In your own world a Scrap Energy or Scrap Chunk is a Scrap Metal, so it gives no
-Mega Bomb.
+With Scavenger Mode, each Missile Container, Mega Bomb or box fills you by what it adds, once.
+Beyond those, Scrap is almost the only refill, and each Scrap works once: don't waste your
+missiles and Mega Bombs. The seed keeps at least 10 Scrap among your items (some may be in other
+players' worlds; Scrap sent to you drops what the game's own does). In your own world a Scrap
+Energy or Scrap Chunk is a Scrap Metal, so it gives no Mega Bomb. Your OS Install Disks take your
+Area Maps (Intel Chips) first, then your Energy Shields. With 12 or more disks, the default 16
+included, expect no Intel Chips, so no hints from them, and usually no Energy Shields. If the
+disks you ask for don't fit, generation stops and says how many do.
 
 With Easy, Standard or OHKO, only Starting Location (`start_room`) and Safety can be changed,
 as in the game (OHKO takes Safety `light` or `off`).
@@ -365,9 +366,9 @@ an item link aren't kept this way), has no square in your world and reveals noth
 Traps take the place of some of your Scrap: 15% of it by default, so usually 2 or 3 (1 to 4) in
 an Easy, Standard or OHKO seed (Trap Percentage, `trap_percentage`; 0 for none). Each is one of
 two, picked by their weights (`disruption_trap_weight`, `disorient_trap_weight`). With the OS
-Install Disks goal the disks take the Scrap first, so there may be few traps or none. With
-Scavenger Mode the traps leave at least 10 Scrap. Traps are
-filler, so excluded locations can hold them.
+Install Disks goal the disks take their places before the traps do, so there may be few traps or
+none. With Scavenger Mode the traps leave at least 10 Scrap. Traps are filler, so excluded
+locations can hold them.
 
 - **Disruption Trap:** what a Phazo's touch does, for about 12 seconds (a Phazo's lasts about 4):
   your energy weapons don't fire and your charge stays empty; missiles and Mega Bombs still

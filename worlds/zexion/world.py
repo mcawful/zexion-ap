@@ -89,8 +89,9 @@ FOREIGN, FOREIGN_PROGRESSION = SCRAP_ENERGY, SCRAP_CHUNK
 # Install Disks are hinted: each is a step to the goal.
 NOT_HINTED = SUPPLIES
 # With the OS Install Disks goal, what each disk takes the place of, in this order: Scrap (the keys'
-# places become Scrap Metal first), then Area Maps, then Energy Shields. No rule reads any of
-# them (worlds/zexion/data.py).
+# places become Scrap Metal first), then Area Maps, then Energy Shields; with Scavenger Mode Area
+# Maps, then Energy Shields, then the Scrap past SCAVENGER_SCRAP (goal_pool). No rule reads any
+# of them (worlds/zexion/data.py).
 DISC_REPLACES = (*FILLER_ORDER, custom.ENERGY_SHIELD)
 # The most OS Install Disks a player can hold, placed and starting: the helper's count on the
 # pause screen ("NN OF NN": native/src/pause.cpp) and the equipment screen, and the file select's
@@ -98,9 +99,9 @@ DISC_REPLACES = (*FILLER_ORDER, custom.ENERGY_SHIELD)
 # no disk count.
 MAX_DISKS = 99
 # With Scavenger Mode, at least this many of this player's pool items stay Scrap (goal_pool,
-# add_traps): the game then refills ammunition only from its few scrap items and other rare
-# pickups, so a seed whose disks and traps took all the Scrap could leave a player stuck. The
-# number is our choice (the owner's, 2026-12-31), not a game rule.
+# add_traps): past what each container and box adds once, Scrap is then almost the only thing
+# that refills ammunition, so a seed whose disks and traps took all of it could leave a player
+# stuck. The number is our choice (the owner's, 2026-12-31), not a game rule.
 SCAVENGER_SCRAP = 10
 GUN_CODES = tuple(custom.MENU_CODES[i] for i in custom.GUNS)  # the five guns' item codes
 # The most draws of the menu's items (``ZexionWorld.draw_items``) tried for starting items the
@@ -721,7 +722,7 @@ class ZexionWorld(World):
                     break
             kept = (
                 f"Scavenger Mode keeps at least {SCAVENGER_SCRAP} Scrap in your item pool, as "
-                f"ammunition comes back only from scrap"
+                f"Scrap is almost the only thing that refills ammunition"
             )
             if most:
                 lower = f"set OS Install Disks to {most} or less"

@@ -212,7 +212,7 @@ def derive(c: list[int], settings: Settings) -> None:
     c[58] = int(bool(c[12] or c[4] or c[3] or c[5]))
     c[59] = int(bool(c[3] or c[5] or c[12]))
     c[62] = combat_tier(c, settings)  # from the counts before Scavenger's caps
-    if settings.scavenger:  # ammo comes only from scrap: fewer of it counts
+    if settings.scavenger:  # refills are scarce: fewer of it counts
         c[1] = min(c[1], scavenger_missiles(c[18]))
         c[2] = min(c[2], 1)
     c[56] = 1
