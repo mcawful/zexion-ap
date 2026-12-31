@@ -53,6 +53,10 @@ constexpr int kArrowPhases = 2;  // the arrow's colors, by phase: yellow, then w
 // GL enums (GL 1.1, and the buffer bindings from 2.1).
 constexpr unsigned kTexture2D = 0x0DE1, kTextureBinding2D = 0x8069;
 constexpr unsigned kTextureWidth = 0x1000, kTextureHeight = 0x1001;
+// TextureCheck's mark: GL_TEXTURE_MAX_LEVEL, 1000 on a new texture. The sprite texture has level 0
+// alone and no mipmap filter, so a lower one changes nothing drawn.
+constexpr unsigned kTextureMaxLevel = 0x813D;
+constexpr int kMark = 999;
 constexpr unsigned kRgba = 0x1908, kUnsignedByte = 0x1401;
 constexpr unsigned kUnpackRowLength = 0x0CF2, kUnpackSkipRows = 0x0CF3, kUnpackSkipPixels = 0x0CF4;
 constexpr unsigned kUnpackBufferBinding = 0x88EF, kPackBufferBinding = 0x88ED;
@@ -137,6 +141,8 @@ GlFunctions load_gl() {
     get(gl.TexSubImage2D, "glTexSubImage2D");
     get(gl.GetTexImage, "glGetTexImage");
     get(gl.IsTexture, "glIsTexture");
+    get(gl.TexParameteri, "glTexParameteri");
+    get(gl.GetTexParameteriv, "glGetTexParameteriv");
     get(gl.GetError, "glGetError");
     return gl;
 }
@@ -310,12 +316,45 @@ uint8_t TextureCheck::alpha(int x, int y) const {
     return 0xFF;  // not kept (place_ok asks `kept` first)
 }
 
+void TextureCheck::look(unsigned texture, const GlFunctions& gl) {
+    bool same = texture == texture_;
+    if (same && marked_) {
+        int level = 0;
+        gl.GetTexParameteriv(kTexture2D, kTextureMaxLevel, &level);
+        same = level == kMark;
+    }
+    if (same) return;
+    texture_ = texture;
+    ++generation_;
+    tries_ = 0;
+    good_ = false;
+    if constexpr (kTextureRebuilt) {
+        gl.TexParameteri(kTexture2D, kTextureMaxLevel, kMark);
+        int level = 0;
+        gl.GetTexParameteriv(kTexture2D, kTextureMaxLevel, &level);
+        marked_ = level == kMark;  // one that takes no mark is told by its name alone
+    }
+}
+
+uint64_t TextureCheck::generation(unsigned texture, const GlFunctions& gl) {
+    if (texture == 0) return 0;
+    if constexpr (!kTextureRebuilt) {
+        look(texture, gl);  // the names alone: no GL calls
+    } else {
+        if (!gl.IsTexture(texture)) return 0;  // binding a name not in use would make one
+        int bound = 0;
+        gl.GetIntegerv(kTextureBinding2D, &bound);
+        gl.BindTexture(kTexture2D, texture);
+        look(texture, gl);
+        gl.BindTexture(kTexture2D, static_cast<unsigned>(bound));
+        drain(gl);
+    }
+    return generation_;
+}
+
 bool TextureCheck::ready(unsigned texture, const GlFunctions& gl) {
-    if (texture != texture_) {
-        texture_ = texture;
-        tries_ = 0;
-        read(gl);
-    } else if (!good_ && tries_ < kReadTries && ticks_ms() - tried_ms_ >= kRetryMs) {
+    look(texture, gl);  // inside on_texture, so it is bound
+    if (!good_ && (tries_ == 0 || (tries_ < kReadTries && ticks_ms() - tried_ms_ >= kRetryMs))) {
         read(gl);
     }
     return good_;
@@ -397,32 +436,33 @@ bool FontGlyph::upload(unsigned texture, const GlFunctions& gl, TextureCheck& ch
 
 void FontGlyph::paint(BYTE* holder, const GlFunctions& gl, TextureCheck& check) {
     if (!gl.loaded()) return;
-    unsigned texture = sprite_texture(holder);
-    if (texture == 0) return;
+    const unsigned texture = sprite_texture(holder);
+    const uint64_t now = check.generation(texture, gl);
+    if (now == 0) return;
     // Painted (or found not as expected) at most once every kRepaintFrames frames a texture.
-    if ((texture == painted_ || texture == failed_) && white_ == painted_white_ &&
+    if ((now == painted_in_ || now == failed_in_) && white_ == painted_white_ &&
         frames_to_paint_-- > 0) {
         return;
     }
     frames_to_paint_ = kRepaintFrames;
-    bool ok = upload(texture, gl, check, false);
-    if (ok) {
-        painted_ = texture;
+    if (upload(texture, gl, check, false)) {
+        painted_in_ = now;
         painted_white_ = white_;
-        failed_ = 0;
+        failed_in_ = 0;
     } else {
         // A repaint that failed leaves the earlier image in that texture, still to be cleared.
-        if (texture != painted_) painted_ = 0;
-        failed_ = texture;
+        if (now != painted_in_) painted_in_ = 0;
+        failed_in_ = now;
     }
 }
 
 void FontGlyph::clear(BYTE* holder, const GlFunctions& gl, TextureCheck& check) {
-    if (painted_ != 0 && gl.loaded() && sprite_texture(holder) == painted_) {
-        upload(painted_, gl, check, true);
+    if (painted_in_ != 0 && gl.loaded()) {
+        const unsigned texture = sprite_texture(holder);
+        if (check.generation(texture, gl) == painted_in_) upload(texture, gl, check, true);
     }
-    painted_ = 0;
-    failed_ = 0;
+    painted_in_ = 0;
+    failed_in_ = 0;
     frames_to_paint_ = 0;
 }
 
@@ -462,21 +502,32 @@ void ApItems::paint(BYTE* holder, const GlFunctions& gl, TextureCheck& check, ui
         return;
     }
     int phase = static_cast<int>((now_ms / kFlashMs) % kArrowPhases);
+    const unsigned texture = sprite_texture(holder);
+    const uint64_t now = check.generation(texture, gl);
+    if constexpr (kTextureRebuilt) {
+        if (now != seen_) frames_to_paint_ = 0;  // a new texture is painted at once
+    }
+    seen_ = now;
     if (frames_to_paint_-- <= 0) {
         frames_to_paint_ = kRepaintFrames;
         arrow_phase_ = phase;
-        unsigned texture = sprite_texture(holder);
-        if (texture != 0 && upload(texture, gl, check, false, false)) painted_ = texture;
+        if (now != painted_in_) painted_ = 0;  // what was painted is gone
+        if (now != 0 && upload(texture, gl, check, false, false)) {
+            painted_ = texture;
+            painted_in_ = now;
+        }
         return;
     }
     // Between full paints, only the arrow on a color change, into a texture already painted.
-    if (phase == arrow_phase_ || painted_ == 0 || sprite_texture(holder) != painted_) return;
+    if (phase == arrow_phase_ || painted_ == 0 || now != painted_in_) return;
     arrow_phase_ = phase;
-    upload(painted_, gl, check, false, true);
+    upload(texture, gl, check, false, true);
 }
 
-bool ApItems::logo_shown(BYTE* texture_holder) const {
-    return painted_ != 0 && sprite_texture(texture_holder) == painted_;
+bool ApItems::logo_shown(BYTE* texture_holder, const GlFunctions& gl,
+                         TextureCheck& check) const {
+    return painted_ != 0 && gl.loaded() &&
+           check.generation(sprite_texture(texture_holder), gl) == painted_in_;
 }
 
 void ApItems::restore(BYTE* records_holder, BYTE* texture_holder, const GlFunctions& gl,
@@ -486,8 +537,9 @@ void ApItems::restore(BYTE* records_holder, BYTE* texture_holder, const GlFuncti
 }
 
 void ApItems::clear(BYTE* holder, const GlFunctions& gl, TextureCheck& check) {
-    if (painted_ != 0 && gl.loaded() && sprite_texture(holder) == painted_) {
-        upload(painted_, gl, check, true, false);
+    if (painted_ != 0 && gl.loaded()) {
+        const unsigned texture = sprite_texture(holder);
+        if (check.generation(texture, gl) == painted_in_) upload(texture, gl, check, true, false);
     }
     painted_ = 0;
     frames_to_paint_ = 0;

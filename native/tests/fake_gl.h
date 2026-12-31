@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <vector>
 
 #include "apitem.h"
@@ -80,6 +81,18 @@ inline void WINAPI fake_get_tex_image(unsigned, int, unsigned, unsigned, void* p
     if (g_disc_place_used) opaque(996, 1924);  // the disc's top left, transparent in its rows
 }
 inline unsigned char WINAPI fake_is_texture(unsigned texture) { return texture != 0; }
+// Each texture's GL_TEXTURE_MAX_LEVEL where one was set; a new one reads 1000.
+inline std::map<unsigned, int> g_max_level;
+inline void WINAPI fake_tex_parameter(unsigned, unsigned name, int value) {
+    if (name == 0x813D) g_max_level[g_bound] = value;
+}
+inline void WINAPI fake_get_tex_parameter(unsigned, unsigned name, int* value) {
+    if (name != 0x813D) return;
+    auto it = g_max_level.find(g_bound);
+    *value = it == g_max_level.end() ? 1000 : it->second;
+}
+// The game makes texture `texture` anew under the name it had.
+inline void remake(unsigned texture) { g_max_level.erase(texture); }
 
 inline zap::GlFunctions fake_gl() {
     zap::GlFunctions gl;
@@ -91,6 +104,8 @@ inline zap::GlFunctions fake_gl() {
     gl.GetError = fake_get_error;
     gl.GetTexImage = fake_get_tex_image;
     gl.IsTexture = fake_is_texture;
+    gl.TexParameteri = fake_tex_parameter;
+    gl.GetTexParameteriv = fake_get_tex_parameter;
     return gl;
 }
 
@@ -117,6 +132,7 @@ inline void reset_gl() {
     g_disc_place_used = false;
     g_icon_cell_used = false;
     g_readbacks = 0;
+    g_max_level.clear();
 }
 
 }  // namespace gl_fake

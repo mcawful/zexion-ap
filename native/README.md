@@ -1577,7 +1577,8 @@ the helper:
   holds the wrapper;
 - while that row is on, paints its disc, a 24 x 24 white image of the helper's own, at (996,
   1924) in the sprite texture (blank there in B1's and B4's art, clear of what a custom sprite is
-  written over, and checked as the glyphs are), and
+  written over, and checked as the glyphs are; a texture B4 has made anew is read and painted
+  again at once, even under the name the last had), and
   points the row's icon sprite at one frame-list entry the helper owns: a copy of the small Data
   Disc's (frame 829) with the image's place, drawn 24 x 24 at (160, 184) (`kIconY`): 4 above
   the middle of the game's four key icons, (160, 188) (`docs/re/memory.md`, "The pause screen's

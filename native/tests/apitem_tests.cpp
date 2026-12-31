@@ -524,6 +524,59 @@ void test_an_image_in_colors() {
 
 // Everything painted into the sprite texture shares one read of it (16 MB), until the game
 // makes the texture again.
+// B4 makes the sprite texture anew, often under the name it had: noticed by every painter, read
+// again and painted at once, but for what the new one's art is in the way of.
+void test_a_new_texture_under_the_same_name() {
+    if (!zap::kTextureRebuilt) return;
+    reset_records();
+    reset_gl();
+    zap::GlFunctions gl = fake_gl();
+    zap::TextureCheck shared;
+    zap::ApItems items;
+    items.set_labels(named(1, "X"));
+    zap::FontGlyph disc(zap::kDiscX, zap::kDiscY, zap::kDiscRows);
+    auto frame = [&] {
+        g_uploads.clear();
+        items.paint(sprites(), gl, shared, 0);
+        disc.paint(sprites(), gl, shared);
+    };
+    frame();
+    check(g_uploads.size() == 4 && g_readbacks == 1, "the logos, the glyph and the disc");
+    frame();
+    check(g_uploads.empty() && g_readbacks == 1, "the same texture: nothing read or painted");
+
+    remake(7);
+    check(!items.logo_shown(sprites(), gl, shared), "the logos are not in the new one");
+    frame();
+    check(g_uploads.size() == 4 && g_readbacks == 2 && items.logo_shown(sprites(), gl, shared) &&
+              disc.painted(),
+          "a new one under the name: read once, all painted at once");
+    check(g_bound == 3, "the game's binding put back");
+
+    remake(7);
+    g_disc_place_used = true;
+    frame();
+    check(g_uploads.size() == 3 && !disc.painted() && items.logo_shown(sprites(), gl, shared),
+          "art where the disc goes: the disc alone is left out");
+
+    remake(7);
+    g_disc_place_used = false;
+    g_frame95_used = true;
+    frame();
+    check(g_uploads.size() == 1 && disc.painted() && !items.logo_shown(sprites(), gl, shared) &&
+              items.painted_texture() == 0,
+          "art where a logo goes: no logo is painted or counted as shown");
+
+    g_frame95_used = false;
+    remake(7);
+    frame();
+    remake(7);
+    g_uploads.clear();
+    items.restore(holder(), sprites(), gl, shared);
+    disc.clear(sprites(), gl, shared);
+    check(g_uploads.empty() && !disc.painted(), "nothing is cleared out of a new texture");
+}
+
 void test_one_readback_for_every_painter() {
     reset_records();
     reset_gl();
@@ -658,6 +711,7 @@ int main() {
     test_an_image_of_its_own();
     test_an_image_in_colors();
     test_one_readback_for_every_painter();
+    test_a_new_texture_under_the_same_name();
     test_restyle_and_names();
     test_own_scrap_metal_names_scrap_metals_event();
     test_one_record_not_as_expected_leaves_the_other_restyled();
