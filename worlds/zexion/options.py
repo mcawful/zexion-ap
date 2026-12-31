@@ -200,6 +200,20 @@ class BoxCompression(Setting):
     bits = (custom.BOX_COMPRESSION,)
 
 
+class ScavengerMode(Setting):
+    """Can only replenish missiles and bombs from scrap items.
+    Custom mode only; 'preset': the mode's, off in every preset. Each Missile Container, Mega
+    Bomb or box fills you by what it adds, once. Beyond those, Scrap is almost the only refill,
+    and each Scrap works once: don't waste your missiles and Mega Bombs. The seed keeps at least
+    10 Scrap among your items; those in your own world are all Scrap Metal, which gives no Mega
+    Bombs. Where a way asks for Missile Containers or Mega Bombs the logic counts at most 1 of
+    each (5 Missile Containers with the X-Missile). A location that needs more is left out:
+    Secret Shuffle's, and with some items excluded, others."""
+
+    display_name = "Scavenger Mode"
+    bits = (custom.SCAVENGER,)
+
+
 class DoubleTeleport(Setting):
     """Be able to teleport to a random second location.
     Custom mode only; 'preset': the mode's. The second location is any room but the start; the
@@ -239,7 +253,7 @@ class AbridgedFinale(Setting):
 class SecretShuffle(Setting):
     """Allows an item to be placed in the 7th layer.
     Custom mode only; 'preset': the mode's. On adds a 155th location, the Bomb Box at X48 Y20
-    ("??? 48,20")."""
+    ("??? 48,20"), but not with Scavenger Mode."""
 
     display_name = "Secret Shuffle"
     bits = (custom.SECRET_SHUFFLE,)
@@ -425,7 +439,7 @@ class AreaMapHints(DefaultOnToggle):
     """Area Maps become Intel Chips: each one you get, found or sent to you, hints where one of
     your upgrades, keys or OS Install Disks is. Intel Chips don't reveal the map. Off: Area
     Maps work as in the normal game, revealing the map around where they lie, and stay in your
-    own world."""
+    own world. With Scavenger Mode and the OS Install Disks goal, the disks may leave none."""
 
     display_name = "Area Map Hints"
 
@@ -458,6 +472,10 @@ class OSInstallDisks(Range):
     Standard 27 filler items, on average about 17 Scrap (traps take some of it: Trap Percentage),
     5 Area Maps and 5 Energy Shields, and OHKO 32, 4 of them for the locations it leaves out. In
     Easy, Standard and OHKO the 30 disks always fit; in Custom your pool sets the numbers.
+    With Scavenger Mode the disks take Area Maps (Intel Chips) first, then Energy Shields, so with
+    12 or more expect no Intel Chips and usually no Energy Shields, and Scrap only past the 10
+    the seed keeps. 30 fit with the default Custom pool; where they don't, generation stops and
+    says how many do.
     Excluded locations can hold only filler: Scrap, traps, Area Maps (Intel Chips with Area Map
     Hints on) and Energy Shields. An Easy or Standard seed has 31 of them (32 in OHKO; in Custom
     your pool sets it), counting the keys' places, and each disk takes one, so many excluded
@@ -478,7 +496,10 @@ class OSInstallDisks(Range):
     two Zexion players, one on full and one on minimal, both at 16 disks 1 seed in 100 stopped,
     and both at 30, 28 in 100 (5 in 100 with the other player on the core goal). Fewer disks
     make it rarer. It did not happen in 100 seeds with the other player on accessibility items,
-    or with you on the core goal."""
+    or with you on the core goal.
+
+    With Scavenger Mode, Scrap is all the filler the disks may leave, so naming it in local_items
+    or non_local_items can stop generation in a multiworld in the same way."""
 
     display_name = "OS Install Disks"
     range_start = 1
@@ -501,7 +522,8 @@ class TrapPercentage(Range):
     filler) that becomes traps, rounded to the nearest whole trap. Easy, Standard and OHKO seeds
     usually have 2 or 3 traps at 15 (1 to 4). Only the Scrap left after everything else takes its
     share becomes traps: the locations the seed leaves out and, with the OS Install Disks goal,
-    the disks take theirs first, so a disks seed may have few or none. 0: no traps. Which trap
+    the disks take theirs first, so a disks seed may have few or none. With Scavenger Mode at
+    least 10 Scrap stay, whatever this says. 0: no traps. Which trap
     each one is: the two weights below.
 
     A trap does what the enemy it copies does on touch, for about 12 seconds (the enemies' last
@@ -554,6 +576,7 @@ class ZexionOptions(PerGameCommonOptions):
     bulk_missiles: BulkMissiles
     bulk_bombs: BulkBombs
     box_compression: BoxCompression
+    scavenger_mode: ScavengerMode
     hints: Hints
     gates: Gates
     start_room: StartRoom

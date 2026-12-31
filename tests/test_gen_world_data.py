@@ -35,16 +35,22 @@ def test_a_cell_is_looked_up_with_x_major_index(monkeypatch: pytest.MonkeyPatch)
     # This repo's cell (a, b) = (7, 22) is X 22, Y 7: record 22 * 54 + 7. Its mirror (22, 7)
     # must not share the record.
     map_data, text = tables({(7, 22): 3, (22, 7): 1}, {1: 0, 3: 2}, ["KRESEZOA", "X", "R'TALVA"])
-    monkeypatch.setattr(gwd, "MAP_DATA_SHA256", hashlib.sha256(map_data).hexdigest()[:16])
-    monkeypatch.setattr(gwd, "TEXT_SHA256", hashlib.sha256(text).hexdigest()[:16])
-    got = gwd.cell_areas(map_data, text, [(7, 22), (22, 7)])
+    pins = {"MapData": hashlib.sha256(map_data), "Text": hashlib.sha256(text)}
+    monkeypatch.setitem(
+        gwd.FILE_SHA256, "made-up", {name: h.hexdigest()[:16] for name, h in pins.items()}
+    )
+    got = gwd.cell_areas(map_data, text, [(7, 22), (22, 7)], "made-up")
     assert got == {(7, 22): "R'Talva", (22, 7): "Kresezoa"}
 
 
 def test_other_builds_files_are_refused() -> None:
     map_data, text = tables({}, {0: 0}, ["KRESEZOA"])
-    with pytest.raises(SystemExit, match="MapData is not build B1's"):
-        gwd.cell_areas(map_data, text, [(0, 0)])
+    with pytest.raises(SystemExit, match="MapData is not build ddf529305701's"):
+        gwd.cell_areas(map_data, text, [(0, 0)], "ddf529305701")
+    with pytest.raises(SystemExit, match="RandoCells is not build ddf529305701's"):
+        gwd.check_file("RandoCells", bytes(85), "ddf529305701")
+    with pytest.raises(SystemExit, match="no MapData known for build 7ce88aa1cbba"):
+        gwd.cell_areas(map_data, text, [(0, 0)], "7ce88aa1cbba")
 
 
 def cell(**open_to):
@@ -119,10 +125,10 @@ def test_a_relative_backup_is_a_name_under_the_labs_backups_only(tmp_path, monke
     monkeypatch.chdir(tmp_path)
     (tmp_path / "b1").mkdir()  # a folder of that name here is not what ``--backup b1`` means
     modes = gwd.default_modes("b1")
-    assert modes["easy"] == tmp_path / "lab" / "backups" / "b1" / "Save Game 28.sav"
-    assert modes["ohko"] == tmp_path / "lab" / "work" / "slot5-ohko-fresh.sav"
+    assert modes["easy"] == tmp_path / "lab" / "backups" / "b1" / "Save Game 7.sav"
+    assert modes["ohko"] == tmp_path / "lab" / "backups" / "b1" / "Save Game 9.sav"
     elsewhere = tmp_path / "elsewhere"
-    assert gwd.default_modes(str(elsewhere))["standard"] == elsewhere / "Save Game 29.sav"
+    assert gwd.default_modes(str(elsewhere))["standard"] == elsewhere / "Save Game 8.sav"
 
 
 def test_a_core_without_its_door_is_refused() -> None:

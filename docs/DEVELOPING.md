@@ -18,9 +18,15 @@ Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
 **The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
 2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
-3.0.0, for 1.21 only, is in progress. The Windows helper here already hooks `SDL3.dll`'s
-`SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"), so a build of
-it hooks nothing on B1, and nothing on 1.21 until it knows the build. Nothing has run on 1.21.
+3.0.0, for 1.21 only, is in progress. On `develop`, the world's data and logic are 1.21's (build
+B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option, and the
+Windows helper hooks `SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The
+per-frame call"); the client, the known builds and the byte patterns are still B1's. So what
+`develop` builds is not ready to release (its Windows helper hooks nothing on 1.20 or 1.21), and
+nothing has run on 1.21. On Linux, whose helper is still B1's, a 1.20 game takes `develop`'s seeds
+with no warning, though their logic is 1.21's; a seed with a second teleport target, such as
+OHKO's, it can start from RANDOMIZER only, not from ARCHIPELAGO, having no start table for that
+build (from the code, not run).
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the

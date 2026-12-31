@@ -38,6 +38,7 @@ STATES = {"start": (1, 0), "random": (1, 1), "pool": (0, 1), "excluded": (0, 0)}
 FIRST_SETTING = 10  # the menu holds t10 to t73
 GUNS_FIRST, SAFETY, GATES = logic.GUNS_FIRST, logic.SAFETY, logic.GATES  # logic.Settings.of reads
 SECRET_SHUFFLE = logic.SECRET_SHUFFLE  # reach.seed_locations reads it
+SCAVENGER = logic.SCAVENGER  # Scavenger Mode (1.21)
 RANDOM_GUN = 15
 BULK_MISSILES, BULK_BOMBS, BOX_COMPRESSION = 16, 17, 28
 X_CRYSTALS, X_BLOCKS, ABRIDGED_FINALE, DOUBLE_TELEPORT = 30, 31, 32, 33
@@ -47,9 +48,9 @@ START_KEYS = (34, 35, 36)
 LIGHT = 0  # Safety's first value
 # The settings the logic reads, which a new game must have as the seed's (client/newgame.py,
 # the expect lines): Guns First's item redirects, code 68's settings, Double Teleport, Safety
-# (code 69's mode) and Gates (Open's gate travel).
+# (code 69's mode), Gates (Open's gate travel) and Scavenger Mode's caps.
 CHECKED = (GUNS_FIRST, X_CRYSTALS, X_BLOCKS, ABRIDGED_FINALE, DOUBLE_TELEPORT, SECRET_SHUFFLE)
-CHECKED += (*SAFETY, *GATES)
+CHECKED += (SCAVENGER, *SAFETY, *GATES)
 
 # The amounts, in the menu's and the save's order.
 START_ENERGY, POOL_ENERGY, START_MISSILES, POOL_MISSILES, START_BOMBS, POOL_BOMBS = range(6)

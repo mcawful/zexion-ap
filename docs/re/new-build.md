@@ -74,14 +74,18 @@ the same heading with the new build, beside the old one, never in its place.
    diffing a fresh save of each mode).
 8. **Regenerate the world's data.** `tools/gen_world_data.py` pins what it
    reads by build:
-   - the hashes of `MapData` and `Text` (`MAP_DATA_SHA256`, `TEXT_SHA256`), whose cell and area
-     offsets it uses;
-   - each mode's menu preset in the exe (`PRESETS`, by `<exe-hash-12>`).
+   - the hashes of `RandoCells`, `MapData` and `Text` (`FILE_SHA256`), the last two for the cell
+     and area offsets it uses, and the exe's own, which must be the one its folder is named for;
+   - each mode's menu preset in the exe (`PRESETS`, by `<exe-hash-12>`);
+   - the build whose start candidates it takes, if the new build's cannot be read
+     (`STARTS_BUILD`).
 
-   Re-measure what changed, then run it to regenerate `worlds/zexion/data.py`. `DATA_BUILD` and
-   the start table follow the exe it read; `client/newgame.py` uses that table only on the
-   build it was measured on. If `RandoCells` changed, compare the logic (`randocells.md`,
-   `locations.md`) and have the `logic-reviewer` subagent check the world.
+   Re-measure what changed, then run it to regenerate `worlds/zexion/data.py`, with three fresh
+   saves of the new build's modes (`--backup`). `DATA_BUILD` follows the exe it read, and so does
+   the start table, unless `STARTS_BUILD` names another build's candidates, which `data.py` then
+   marks assumed unchanged; `client/newgame.py` uses the table only on `DATA_BUILD`. If
+   `RandoCells` changed, compare the logic (`randocells.md`, `locations.md`) and have the
+   `logic-reviewer` subagent check the world.
 9. **The proxy and the frame hook.** The Windows helper hooks the exe's import of
    `SDL_GL_SwapWindow` from the DLL `ZAP_TARGET_DLL` names (`native/src/dllmain.cpp`):
    `SDL3.dll`, Zexion 1.21's (B1 ships `SDL2.dll`, which the helper no longer hooks). On a copy

@@ -8,10 +8,12 @@ and translations only, and build B1 does not read the sprite ones
 Everything here comes from reverse engineering, hence the evidence rules below.
 
 **Status:** played in game on build B1 only; the Windows game is now 1.21 (the Linux build is not
-checked), and the released mod supports 1.20 (B1) only. 3.0.0, for 1.21 only, is in progress: the
-Windows helper here hooks `SDL3.dll`, so a build of it hooks nothing on B1, and nothing on 1.21
-until it knows the build. Releases (the version: "Releases and versions") are published from
-`main` on GitHub's
+checked), and the released mod supports 1.20 (B1) only. 3.0.0, for 1.21 only, is in progress: on
+`develop` the world's data and logic are 1.21's (B4), with Scavenger Mode as a Custom option, and
+the Windows helper hooks `SDL3.dll`, but the client, the known builds and the byte patterns are
+still B1's. So what `develop` builds is not ready to release (its Windows helper hooks nothing on
+1.20 or 1.21), and nothing has run on 1.21. Releases (the version: "Releases and versions") are
+published from `main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
 `world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only
 mod; 2.0.0, released 2026-12-05, added Linux and the Steam Deck, the Windows helper's own scan,
@@ -222,7 +224,7 @@ game or save folders.
 | `game_data.py NAMES --exe` | copy game data into `lab/data/<exe-hash-12>/` | no |
 | `make_pattern.py EXE RVA` | candidate byte patterns | no |
 | `randocells.py SAVE --fresh` | reachable locations of a new seed | no |
-| `gen_world_data.py [--backup FOLDER]` | regenerate `worlds/zexion/data.py` (Easy's and Standard's fresh saves come from a `lab/backups/` folder, `--backup`) | no |
+| `gen_world_data.py [--backup FOLDER]` | regenerate `worlds/zexion/data.py` (the three modes' fresh saves come from a `lab/backups/` folder, `--backup`) | no |
 | `gen_native_patterns.py [--check]` | regenerate `native/src/findaddr_patterns.h` from `client/patterns.py` (after any change to it) | no |
 | `gen_sample_yamls.py` | regenerate `samples/` (needs `.ap/`) | no |
 | `build_apworld.py` | a release into `dist/`: the apworld and an archive for each system | no |

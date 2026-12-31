@@ -6,11 +6,12 @@ Reads (all copies in lab/, never the game folder):
 
 - RandoCells (``game_data.py RandoCells`` copies it to lab/data/<build>/);
 - for each of the three modes, a randomizer save made right at the start of a seed in that
-  mode, for its item pool, starting inventory and settings (by default Easy: slot 28's and
-  Standard: slot 29's fresh saves of a backup in lab/backups/, ``--backup`` names it, and OHKO:
-  lab/work/slot5-ohko-fresh.sav; docs/re/randocells.md, "The randomizer's modes"); ``--mode``
-  replaces one mode's save; the location list is the same in every seed;
-- the start-room candidates (lab/data/<build>/start-candidates.json, docs/re/save-format.md);
+  mode, for its item pool, starting inventory and settings (by default slots 7 (Easy),
+  8 (Standard) and 9 (OHKO) of a backup in lab/backups/, ``--backup`` names it;
+  docs/re/randocells.md, "The randomizer's modes"); ``--mode`` replaces one mode's save; the
+  location list is the same in every seed;
+- the start-room candidates (lab/data/<build>/start-candidates.json, docs/re/save-format.md;
+  for B4, B1's: ``STARTS_BUILD``);
 - the game's exe (lab/data/<build>/Zexion.exe, ``game_data.py --exe``), for each mode's preset
   of the randomizer menu (docs/re/memory.md, "The game-mode panel"), which the client's
   ARCHIPELAGO choice sets up; each preset is checked against the mode's fresh save;
@@ -49,24 +50,28 @@ from client import newgame, pe  # noqa: E402
 from client import save_patch as sp  # noqa: E402
 
 OUT = ROOT / "worlds" / "zexion" / "data.py"
-# The backup in lab/backups/ whose slots 28 and 29 are the fresh Easy and Standard saves
-# (docs/re/locations.md names it as the evidence); ``--backup`` takes another.
-BACKUP = "20261020-212018"
-MODES = ("easy", "standard", "ohko")
+# The backup in lab/backups/ holding each mode's fresh save (``SLOTS``), made at the start of its
+# seed on build B3 (1.21's earlier build, whose menu presets are B4's: docs/re/builds.md);
+# docs/re/locations.md names it as the evidence; ``--backup`` takes another with the same slots.
+BACKUP = "20261218-183102"
+SLOTS = {"easy": 7, "standard": 8, "ohko": 9}
+MODES = tuple(SLOTS)
 
 
 def default_modes(backup: str = BACKUP) -> dict[str, Path]:
-    """Fresh saves matched to the modes (docs/re/randocells.md, "The randomizer's modes"): Easy's
-    and Standard's from ``backup`` (a name under lab/backups/, or an absolute path), OHKO's from
-    lab/work/."""
+    """Fresh saves matched to the modes (docs/re/randocells.md, "The randomizer's modes"): the
+    ``SLOTS`` of ``backup`` (a name under lab/backups/, or an absolute path)."""
     folder = Path(backup)
     if not folder.is_absolute():
         folder = lab_dir() / "backups" / backup
-    return {
-        "easy": folder / "Save Game 28.sav",
-        "standard": folder / "Save Game 29.sav",
-        "ohko": lab_dir() / "work" / "slot5-ohko-fresh.sav",
-    }
+    return {name: folder / f"Save Game {slot}.sav" for name, slot in SLOTS.items()}
+
+
+# The build whose start-candidates.json a build's data takes, where it is not its own. The
+# game's start table is filled while it runs (zero in the exe), so B4's cannot be read from the
+# exe copy: B1's 34 rooms are assumed unchanged on 1.21. Every cell's object list, and every
+# one of those rooms' MapData records, are byte-identical in B1 and B4 (docs/re/builds.md).
+STARTS_BUILD = {"ddf529305701": "6d8a94bd4d64"}
 
 
 def full_inventory(start: Counter, pool: list[int]) -> Counter:
@@ -123,13 +128,18 @@ ARRAY = len(newgame.START_WITH_ORDER)
 # The section's 27-entry arrays, the start-with array then the pool (docs/re/save-format.md).
 START_WITH, POOL = newgame.START_WITH, newgame.START_WITH + ARRAY
 # Each mode's menu preset in the exe's .rdata, per build: the start-with array, the pool
-# array, and settings 10 to 73, as the mode buttons (0x1458C0) copy them (docs/re/memory.md,
-# "The game-mode panel"). Checked against the fresh saves below, so a wrong address fails.
+# array, and settings 10 to 73 (docs/re/memory.md, "The mode presets' rows in the exe").
+# Checked against the fresh saves below, so a wrong address fails.
 PRESETS = {
     "6d8a94bd4d64": {
         "easy": (0x20D3E8, 0x20D1E0, 0x20D190),
         "standard": (0x20E3D0, 0x20E3B0, 0x20D220),
         "ohko": (0x20D260, 0x20D200, 0x20D420),
+    },
+    "ddf529305701": {
+        "easy": (0x26D670, 0x26D720, 0x26D750),
+        "standard": (0x26D540, 0x26D560, 0x26D6C0),
+        "ohko": (0x26D6A0, 0x26D700, 0x26D610),
     },
 }
 # The array entries of the five guns (4-8) and their upgrades (13-17), which the Random Gun
@@ -209,10 +219,23 @@ def shared(values: list, name: str, what: str) -> list:
 
 
 # The area of each map cell, as the pause screen shows it (docs/re/locations.md, "Location
-# names"; B1): MAP_CELLS is record 0's 16-bit area field in MapData, records indexed X * 54 + Y
+# names"): MAP_CELLS is record 0's 16-bit area field in MapData, records indexed X * 54 + Y
 # (this repo's cell (a, b) is X = b, Y = a); MAP_AREAS gives each area's index into Text.
-MAP_DATA_SHA256 = "79a0510f4dbbee0f"
-TEXT_SHA256 = "3bf8cd5e07ede18f"
+# The offsets were measured on B1 and hold on B4, whose item bytes, area table and object lists
+# equal B1's (docs/re/builds.md). The files they read are pinned per build (the data folder's
+# name), by the first 16 digits of their SHA-256.
+FILE_SHA256 = {
+    "6d8a94bd4d64": {
+        "RandoCells": "c7c841fbd8378ed4",
+        "MapData": "79a0510f4dbbee0f",
+        "Text": "3bf8cd5e07ede18f",
+    },
+    "ddf529305701": {
+        "RandoCells": "0046e6cdbac5fd47",
+        "MapData": "2aa58faef4f520cb",
+        "Text": "3442d8f6cb10b07e",
+    },
+}
 MAP_CELLS, MAP_CELL_SIZE, MAP_AREAS = 0x3E5749, 0x9A, 0x45F94D
 TEXT_HEADER, TEXT_ENTRY = 6, 32
 
@@ -222,16 +245,20 @@ def area_name(text: str) -> str:
     return "'".join(part.capitalize() for part in text.split("'"))
 
 
-def check_b1(name: str, data: bytes, want: str) -> None:
+def check_file(name: str, data: bytes, build: str) -> None:
+    """Refuse a data file that is not ``build``'s, as ``FILE_SHA256`` pins it."""
+    want = FILE_SHA256.get(build, {}).get(name)
+    if want is None:
+        raise SystemExit(f"no {name} known for build {build}")
     got = hashlib.sha256(data).hexdigest()[:16]
     if got != want:
-        raise SystemExit(f"{name} is not build B1's ({got}); its area offsets are B1's")
+        raise SystemExit(f"{name} is not build {build}'s ({got}): nothing here was checked on it")
 
 
-def cell_areas(map_data: bytes, text: bytes, cells) -> dict[tuple, str]:
-    """The area name of each cell (a, b) given, from MapData and Text of build B1."""
-    check_b1("MapData", map_data, MAP_DATA_SHA256)
-    check_b1("Text", text, TEXT_SHA256)
+def cell_areas(map_data: bytes, text: bytes, cells, build: str) -> dict[tuple, str]:
+    """The area name of each cell (a, b) given, from MapData and Text of ``build``."""
+    check_file("MapData", map_data, build)
+    check_file("Text", text, build)
     out = {}
     for a, b in cells:
         area = struct.unpack_from("<h", map_data, MAP_CELLS + (b * 54 + a) * MAP_CELL_SIZE)[0]
@@ -251,9 +278,9 @@ MAP_ITEM, ZEXION = 0x3E5701 + 0x3A, 31
 ABRIDGED_FINALE = (68, 32)  # the code-68 entry that passes only with Abridged Finale on
 
 
-def item_cells(map_data: bytes, item: int) -> list[tuple[int, int]]:
-    """The cells (a, b) whose item byte is ``item``, from MapData of build B1."""
-    check_b1("MapData", map_data, MAP_DATA_SHA256)
+def item_cells(map_data: bytes, item: int, build: str) -> list[tuple[int, int]]:
+    """The cells (a, b) whose item byte is ``item``, from MapData of ``build``."""
+    check_file("MapData", map_data, build)
     return [
         (i % 54, i // 54) for i in range(54 * 54) if map_data[MAP_ITEM + i * MAP_CELL_SIZE] == item
     ]
@@ -349,10 +376,10 @@ def components_after(base: set, extra: set, grid) -> dict:
     return comp
 
 
-def secret_location(map_data: bytes, locations: list) -> tuple[int, int]:
+def secret_location(map_data: bytes, locations: list, build: str) -> tuple[int, int]:
     """The cell (a, b) whose item byte is ``SECRET_ITEM``: the location Secret Shuffle adds
-    (docs/re/randocells.md, "The pool"), from MapData of build B1."""
-    found = item_cells(map_data, SECRET_ITEM)
+    (docs/re/randocells.md, "The pool"), from MapData of ``build``."""
+    found = item_cells(map_data, SECRET_ITEM, build)
     if len(found) != 1 or found[0] in locations:
         raise SystemExit(f"expected one cell of item {SECRET_ITEM} outside the list, got {found}")
     return found[0]
@@ -365,8 +392,13 @@ def build(
     exe_path: Path,
     map_data: bytes,
 ) -> dict:
-    grid = rc.parse(cells_path.read_bytes())
+    cells = cells_path.read_bytes()
+    check_file("RandoCells", cells, cells_path.parent.name)
+    grid = rc.parse(cells)
     exe = exe_path.read_bytes()
+    got = hashlib.sha256(exe).hexdigest()
+    if not got.startswith(cells_path.parent.name):
+        raise SystemExit(f"{exe_path.name} is not build {cells_path.parent.name}'s ({got[:12]})")
     candidates = json.loads(starts_path.read_text(encoding="utf-8"))
     modes, locations = {}, None
     for name, save_path in mode_saves.items():
@@ -389,7 +421,8 @@ def build(
         }
 
     union = opened_cells(grid, modes, candidates)
-    secret = secret_location(map_data, locations)
+    build_name = cells_path.parent.name
+    secret = secret_location(map_data, locations, build_name)
     extra = opened_cells(grid, modes, candidates, OPENING + (sp.SECRET_SHUFFLE,)) - union
     if secret not in extra:
         raise SystemExit(f"Secret Shuffle's location {secret} is not among the cells it opens")
@@ -451,7 +484,7 @@ def build(
         "start_table": [
             (c["cell"][0], c["cell"][1], int(OBJECT_25 in c["objects"])) for c in candidates
         ],
-        "core": core_goal(grid, set(cell_region), item_cells(map_data, ZEXION)),
+        "core": core_goal(grid, set(cell_region), item_cells(map_data, ZEXION, build_name)),
     }
 
 
@@ -505,10 +538,12 @@ def render(d: dict, source: str) -> str:
         "",
         "# Every start-room candidate, in the start table's order: its index, cell and the",
         "# save point's tile column and row (docs/re/save-format.md).",
+        *d["starts_note"],
         f"START_ROOMS = {d['start_rooms']!r}",
         "",
-        "# The randomizer menu's start table: each candidate room's cell (x, y) and flag, and",
-        "# the start of the SHA-256 of the exe whose data it came from (the build it holds in).",
+        "# The randomizer menu's start table: each candidate room's cell (x, y) and flag (the",
+        "# rooms of START_ROOMS, above). And the start of the SHA-256 of the exe this file's",
+        "# data came from: the client uses the table on that build alone.",
         f"START_TABLE = {d['start_table']!r}",
         f"DATA_BUILD = {d['build']!r}",
         "",
@@ -540,7 +575,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--starts", type=Path)
     parser.add_argument("--mode", type=parse_mode, action="append", help="NAME=SAVE")
     parser.add_argument(
-        "--backup", default=BACKUP, help="the lab/backups/ folder of Easy and Standard's saves"
+        "--backup",
+        default=BACKUP,
+        help="the lab/backups/ folder of the three modes' fresh saves (slots 7, 8 and 9)",
     )
     parser.add_argument("--exe", type=Path, help="default: Zexion.exe next to RandoCells")
     parser.add_argument("--map-data", type=Path, help="default: MapData next to RandoCells")
@@ -552,7 +589,9 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"no such mode {unknown}: the modes are {sorted(MODES)}")
     mode_saves = {**default_modes(args.backup), **dict(args.mode or [])}
     cells_path = rc.find_randocells(args.cells)
-    starts_path = args.starts or cells_path.parent / "start-candidates.json"
+    build_name = cells_path.parent.name
+    starts_build = STARTS_BUILD.get(build_name, build_name)
+    starts_path = args.starts or cells_path.parent.parent / starts_build / "start-candidates.json"
     exe_path = args.exe or cells_path.parent / "Zexion.exe"
     map_path = args.map_data or cells_path.parent / "MapData"
     text_path = args.text or cells_path.parent / "Text"
@@ -560,14 +599,22 @@ def main(argv: list[str] | None = None) -> int:
     d = build(cells_path, mode_saves, starts_path, exe_path, map_data)
     named = {tuple(c) for c in d["locations"]} | {(x, y) for x, y, _ in d["start_table"]}
     named.add(d["secret_location"])
-    d["cell_areas"] = dict(sorted(cell_areas(map_data, text_path.read_bytes(), named).items()))
+    text = text_path.read_bytes()
+    d["cell_areas"] = dict(sorted(cell_areas(map_data, text, named, build_name).items()))
+    d["starts_note"] = []
+    if args.starts is None and starts_build != build_name:
+        d["starts_note"] = [
+            f"# These are build {starts_build}'s, assumed unchanged on {build_name} (1.21): the",
+            "# table is filled while the game runs, so it cannot be read from the exe copy.",
+        ]
     saves = ", ".join(
         f"{name}: {path.name} (SHA-256 {hashlib.sha256(path.read_bytes()).hexdigest()[:12]})"
         for name, path in mode_saves.items()
     )
+    origin = f"from {args.starts.name}" if args.starts else f"of build {starts_build}"
     source = (
-        f"RandoCells, MapData, Text and Zexion.exe of build {cells_path.parent.name}; "
-        f"fresh saves {saves}"
+        f"RandoCells, MapData, Text and Zexion.exe of build {build_name}; "
+        f"start candidates {origin}; fresh saves {saves}"
     )
     out = assert_writable(OUT)
     out.write_text(render(d, source), encoding="utf-8", newline="\n")

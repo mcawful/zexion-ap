@@ -15,7 +15,7 @@ logic = rc.logic  # worlds/zexion/logic.py, as the tool loads it
 
 
 def _load_data():
-    """worlds/zexion/data.py (generated from B1's RandoCells), loaded by path: literals only."""
+    """worlds/zexion/data.py (generated from B4's RandoCells), loaded by path: literals only."""
     spec = importlib.util.spec_from_file_location("zexion_data", rc.ROOT / "worlds/zexion/data.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -87,15 +87,16 @@ def test_satisfied(entries, have, expected) -> None:
     assert logic.satisfied(entries, Counter(have)) is expected
 
 
-# B1's six lists with a tier-4 entry and another way to pass (worlds/zexion/data.py): the tier-4
+# The six lists with a tier-4 entry and another way to pass (worlds/zexion/data.py), B1's and
+# B4's alike: the tier-4
 # item alone opens none of them, as in the game's evaluator; each passes only by a tier-1 entry,
 # a count or its group (docs/re/randocells.md, "Entry values").
-B1_TIER_4 = [
+TIER_4_LISTS = [
     # X24 Y22 to X24 Y21: code 57 (here the Lance), and the Gravity Harness or the Wall Jump Boots.
-    (world_data.ENTRANCES[(118, 137)][0][0], {6: 1}, False),
-    (world_data.ENTRANCES[(118, 137)][0][0], {6: 1, 19: 1}, True),
-    (world_data.ENTRANCES[(118, 137)][0][0], {6: 1, 24: 1}, True),
-    (world_data.ENTRANCES[(118, 137)][0][0], {19: 1, 24: 1}, False),  # no code 57
+    (world_data.ENTRANCES[(117, 136)][0][0], {6: 1}, False),
+    (world_data.ENTRANCES[(117, 136)][0][0], {6: 1, 19: 1}, True),
+    (world_data.ENTRANCES[(117, 136)][0][0], {6: 1, 24: 1}, True),
+    (world_data.ENTRANCES[(117, 136)][0][0], {19: 1, 24: 1}, False),  # no code 57
     # Location 65: the Jump Booster, and 12 Missile Containers or the Arc Plasma.
     (world_data.LOCATION_RULES[65], {22: 1}, False),
     (world_data.LOCATION_RULES[65], {22: 1, 1: 12}, True),
@@ -104,28 +105,28 @@ B1_TIER_4 = [
     (world_data.LOCATION_RULES[77], {16: 1}, False),
     (world_data.LOCATION_RULES[77], {16: 1, 23: 1}, True),
     (world_data.LOCATION_RULES[77], {16: 1, 17: 1}, True),  # the S-Blade, with the Slide Mod: 57
-    # Regions 72 to 171: the Slide Mod, and one of 52, 54, 51 or the group.
-    (world_data.ENTRANCES[(72, 171)][0][0], {16: 1}, False),
-    (world_data.ENTRANCES[(72, 171)][0][0], {16: 1, 19: 1, 25: 1, 0: 6}, True),
-    # Regions 82 and 84, each way: the Slide Mod, and the Tunneler, the Plasma Burst or (one
+    # Regions 71 to 170: the Slide Mod, and one of 52, 54, 51 or the group.
+    (world_data.ENTRANCES[(71, 170)][0][0], {16: 1}, False),
+    (world_data.ENTRANCES[(71, 170)][0][0], {16: 1, 19: 1, 25: 1, 0: 6}, True),
+    # Regions 81 and 83, each way: the Slide Mod, and the Tunneler, the Plasma Burst or (one
     # way) the Lance with the S-Blade.
-    (world_data.ENTRANCES[(82, 84)][0][0], {16: 1}, False),
-    (world_data.ENTRANCES[(82, 84)][0][0], {16: 1, 6: 1}, False),
-    (world_data.ENTRANCES[(82, 84)][0][0], {16: 1, 6: 1, 17: 1}, True),
-    (world_data.ENTRANCES[(84, 82)][0][0], {16: 1}, False),
-    (world_data.ENTRANCES[(84, 82)][0][0], {16: 1, 5: 1, 15: 1}, True),
+    (world_data.ENTRANCES[(81, 83)][0][0], {16: 1}, False),
+    (world_data.ENTRANCES[(81, 83)][0][0], {16: 1, 6: 1}, False),
+    (world_data.ENTRANCES[(81, 83)][0][0], {16: 1, 6: 1, 17: 1}, True),
+    (world_data.ENTRANCES[(83, 81)][0][0], {16: 1}, False),
+    (world_data.ENTRANCES[(83, 81)][0][0], {16: 1, 5: 1, 15: 1}, True),
 ]
 
 
-def test_b1_lists_with_a_tier_4_entry_are_listed() -> None:
+def test_lists_with_a_tier_4_entry_are_listed() -> None:
     lists = [w[0] for ways in world_data.ENTRANCES.values() for w in ways if w]
     lists += world_data.LOCATION_RULES.values()
     with_tier_4 = {tuple(e) for e in lists if any(t == 4 for _, t in e)}
-    assert with_tier_4 == {tuple(entries) for entries, _, _ in B1_TIER_4}
+    assert with_tier_4 == {tuple(entries) for entries, _, _ in TIER_4_LISTS}
 
 
-@pytest.mark.parametrize(("entries", "have", "expected"), B1_TIER_4)
-def test_b1_tier_4_lists(entries, have, expected) -> None:
+@pytest.mark.parametrize(("entries", "have", "expected"), TIER_4_LISTS)
+def test_tier_4_lists(entries, have, expected) -> None:
     assert logic.satisfied(entries, Counter(have)) is expected
 
 
@@ -189,7 +190,7 @@ def test_code_68_follows_the_options() -> None:
 @pytest.mark.parametrize(
     ("mode", "tier", "energy", "total", "expected"),
     [
-        (0, 11, 0, 20, True),  # modes 0 and 3: always passes
+        (0, 11, 0, 20, True),  # modes 0 and 3: passes, but tier 16 needs a weapon
         (2, 11, 10, 20, True),  # tier 11: energy above 9
         (2, 11, 9, 20, False),
         (2, 14, 25, 20, False),  # tier 14 in mode 2: above 29

@@ -131,8 +131,9 @@ def plan_text(plan: sp.SeedPlan, build_sha256: str = "", offer_choice: bool = Tr
 
 
 def start_table(plan: sp.SeedPlan, build_sha256: str) -> tuple[tuple[int, int, int], ...] | None:
-    """The menu setup's start table, if it has one measured on this build; checked for shape,
-    and for the seed's second start being the room the table lists at its index."""
+    """The menu setup's start table, if it has one measured (or, for B4, assumed: ``data.py``)
+    for this build; checked for shape, and for the seed's second start being the room the table
+    lists at its index."""
     menu = plan.menu
     if not menu.start_table:
         return None

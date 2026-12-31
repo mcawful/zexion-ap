@@ -168,17 +168,24 @@ class TestClientReadsTheSlotData(ZexionTestBase):
     run_default_tests = False
 
     def test_each_mode_and_goal(self) -> None:
-        # A build whose start table the world's data was measured on, so plan_text uses it.
-        build = next(b for b in patterns.KNOWN_BUILDS if b.sha256.startswith(data.DATA_BUILD))
+        # The build the world's data was generated from, so plan_text uses its start table: a
+        # build client/patterns.py knows. B4 alone is not yet one (its patterns come later), so
+        # for it the hash prefix stands in.
+        known = [b.sha256 for b in patterns.KNOWN_BUILDS if b.sha256.startswith(data.DATA_BUILD)]
+        if not known:
+            self.assertEqual(data.DATA_BUILD, "ddf529305701")
+        build = known[0] if known else data.DATA_BUILD
         custom = {"mode": "custom", "x_blocks": "on", "hints": "revealed", "start_keys": 1}
         guns_first_off = {"guns_first": "off", "custom_items": {"Pentashot": "start"}}
         secret = {"secret_shuffle": "on", "start_room": "landing_pod"}
+        scavenger = {"scavenger_mode": "on"}
         for options in (
             *({"mode": mode} for mode in ("easy", "standard", "ohko")),
             custom,
             {**custom, "custom_base": "ohko", "safety": "off"},
             {**custom, **guns_first_off},
             {**custom, **secret},
+            {**custom, **scavenger},
         ):
             for goal in ("core", "os_install_disks"):
                 with self.subTest(**options, goal=goal):
@@ -187,7 +194,7 @@ class TestClientReadsTheSlotData(ZexionTestBase):
                         self.options["abridged_finale"] = "on"
                     self.world_setup()
                     distribute_items_restrictive(self.multiworld)
-                    self.check(self.world.fill_slot_data(), goal, build.sha256)
+                    self.check(self.world.fill_slot_data(), goal, build)
 
     def check(self, slot: dict, goal: str, build_sha256: str) -> None:
         plan = save_patch.plan_from_slot_data(slot)
@@ -227,7 +234,7 @@ class TestClientReadsTheSlotData(ZexionTestBase):
         # And the seed's amounts, the logic's Energy total among them.
         amounts = struct.pack("<6h", *slot["amounts"]).hex()
         self.assertIn(f"expect {newgame.section(save_patch.AMOUNTS):#x} {amounts}", lines)
-        for t in (10, 30, 31, 32, 33, 37, 42, 43, 72, 73):
+        for t in (10, 30, 31, 32, 33, 37, 42, 43, 44, 72, 73):
             value = slot["options"][str(t)]
             self.assertIn(f"expect {newgame.section(save_patch.OPTIONS + t):#x} {value:02x}", lines)
         self.assertEqual(slot["options"]["32"], int(slot["mode"] == "custom" and goal == "core"))
