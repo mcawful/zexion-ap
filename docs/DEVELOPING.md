@@ -18,6 +18,9 @@ Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
 **The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
 2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
+3.0.0, for 1.21 only, is in progress. The Windows helper here already hooks `SDL3.dll`'s
+`SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"), so a build of
+it hooks nothing on B1, and nothing on 1.21 until it knows the build. Nothing has run on 1.21.
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
@@ -194,8 +197,10 @@ How the helper works: [`native/README.md`](../native/README.md).
   `world.important_elsewhere`), or, with the OS Install Disks goal, one of this world's own disks
   (48), or one of this world's own traps (48). The helper restyles them.
 - **Frame call**: one call the game makes, once per frame, through the hooked import; the
-  helper runs its frame function in it. The Linux helper's is the game's `SDL_GL_SwapWindow`
-  call from `SWHardwareEnd`, which the preloaded library defines in SDL's place.
+  helper runs its frame function in it. The Windows helper's is `SDL_GL_SwapWindow` as the game
+  imports it from `SDL3.dll` (1.21; up to 2.0.0, B1's `SDL2.dll`). The Linux helper's is the
+  game's `SDL_GL_SwapWindow` call from `SWHardwareEnd`, which the preloaded library defines in
+  SDL's place.
 - **B1**: the only game build supported so far (Zexion 1.20, Steam build 23943567:
   [`docs/re/builds.md`](re/builds.md)).
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right

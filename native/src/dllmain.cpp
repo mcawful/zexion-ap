@@ -32,8 +32,8 @@
 #define ZAP_TARGET_FUNCTION "GetTickCount"
 #define ZAP_CHECK_BUILD 0
 #else
-#define ZAP_TARGET_DLL "SDL2.dll"
-#define ZAP_TARGET_DLL_W L"SDL2.dll"
+#define ZAP_TARGET_DLL "SDL3.dll"
+#define ZAP_TARGET_DLL_W L"SDL3.dll"
 #define ZAP_TARGET_FUNCTION "SDL_GL_SwapWindow"
 #define ZAP_CHECK_BUILD 1
 #endif
@@ -66,7 +66,8 @@ std::wstring host_save_folder(const char* build) {
 constexpr char kVersion[] = "2.0.0";
 constexpr DWORD kFrameWaitMs = 1000;  // how long a request waits for a frame to take it
 
-// Passes on the original's rax: the test target returns a value, SDL_GL_SwapWindow none.
+// Passes on the original's rax: the test target returns a value, and SDL3's SDL_GL_SwapWindow a
+// bool, which is rax's low byte.
 using Passthrough = uintptr_t (*)(void* argument);
 
 HMODULE g_self = nullptr;

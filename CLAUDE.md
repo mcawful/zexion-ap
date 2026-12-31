@@ -8,8 +8,10 @@ and translations only, and build B1 does not read the sprite ones
 Everything here comes from reverse engineering, hence the evidence rules below.
 
 **Status:** played in game on build B1 only; the Windows game is now 1.21 (the Linux build is not
-checked), and the mod supports 1.20 (B1) only. Releases (the version: "Releases and versions") are
-published from `main` on GitHub's
+checked), and the released mod supports 1.20 (B1) only. 3.0.0, for 1.21 only, is in progress: the
+Windows helper here hooks `SDL3.dll`, so a build of it hooks nothing on B1, and nothing on 1.21
+until it knows the build. Releases (the version: "Releases and versions") are published from
+`main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
 `world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only
 mod; 2.0.0, released 2026-12-05, added Linux and the Steam Deck, the Windows helper's own scan,
