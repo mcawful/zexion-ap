@@ -127,14 +127,14 @@ private:
     bool good_ = false;     // read, with the game's art where expected
     int tries_ = 0;
     uint64_t tried_ms_ = 0;
-    std::vector<uint8_t> alpha_;  // the kept rectangle's alpha, as read
+    std::vector<uint8_t> alpha_;  // the kept rectangles' alpha, as read
 };
 
 // A pixel's color: '#' white, or the logo's (k outline; r y g b p o circles); false otherwise.
 bool glyph_rgb(char c, uint8_t (&rgb)[3]);
 
 // An 8 x 8 font glyph painted into a slot empty in the game's art (the logo glyph, the padlock,
-// the disk glyphs), or an image in the texture check's kept rectangle (pause.h, files.h). Painted
+// the disk glyphs), or an image in a rectangle the texture check keeps (pause.h, files.h). Painted
 // while wanted, again now and then and on a texture change; cleared when no longer wanted.
 class FontGlyph {
 public:

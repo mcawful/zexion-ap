@@ -20,7 +20,7 @@ own; it calls the game's and adds the helper's part.
 
 **Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
 helper knows B4 (Zexion 1.21) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
-the Linux helper is still B1's (its pause row's disc moved with the Windows one's). **Nothing has run on B4.** The bytes of five code patches are
+the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **Nothing has run on B4.** The bytes of five code patches are
 B4's own (the pause screen's KEYS branch, the map's on-screen item square, the two AILMENTS tests
 and the ending's Feats guard), each compared with its B1 site and tried on a copy of B4's exe
 offline ([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4"). Where a part
@@ -1575,8 +1575,9 @@ the helper:
   `tools/check_patterns.py --live`). The game's way back sets the pointer to its own again; the
   helper puts it back when the row turns off and before an unload, while its menu is open and still
   holds the wrapper;
-- while that row is on, paints its disc, a 24 x 24 white image of the helper's own, at (180,
-  612) in the sprite texture (blank there in B1's and B4's art, and checked as the glyphs are), and
+- while that row is on, paints its disc, a 24 x 24 white image of the helper's own, at (996,
+  1924) in the sprite texture (blank there in B1's and B4's art, clear of what a custom sprite is
+  written over, and checked as the glyphs are), and
   points the row's icon sprite at one frame-list entry the helper owns: a copy of the small Data
   Disc's (frame 829) with the image's place, drawn 24 x 24 at (160, 184) (`kIconY`): 4 above
   the middle of the game's four key icons, (160, 188) (`docs/re/memory.md`, "The pause screen's

@@ -91,7 +91,7 @@ struct GameAddresses {
     BYTE* routine_table = nullptr;    // the transition routines
     BYTE* fade = nullptr;             // the global level's fade (mission.h, fade_state)
     BYTE* fade_level = nullptr;       // the global level, a signed byte
-    BYTE* keys_branch = nullptr;      // the `jne` (75 35 on B4) that skips the pause screen's KEYS
+    BYTE* keys_branch = nullptr;      // the `jne` (75 35 on B4) to the pause screen's KEYS row
     BYTE* options_back_fn = nullptr;  // OPTION MENU's way back (pause.h)
     // The loaded save's major-item list and its count (game_layout.h, pickups).
     BYTE* pickup_list = nullptr;

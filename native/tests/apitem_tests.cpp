@@ -13,8 +13,10 @@
 
 #include "check.h"
 #include "apitem.h"
+#include "equip.h"  // kDiskGlyph
 #include "files.h"
 #include "game_calls.h"
+#include "menu.h"  // kLockGlyph
 #include "pause.h"  // the pause row's disc
 #include "stand_in.h"  // the item records and the sprite data
 #include "fake_gl.h"
@@ -404,6 +406,35 @@ void test_font_glyph() {
     check(g_readbacks == reads, "and not read back again every frame");
 }
 
+// Where B4 writes a custom sprite's image over the sprite texture (x, y, w, h), as its
+// compositor at 0x261910 does (docs/re/memory.md, "The sprite texture's free places").
+void test_places_clear_of_custom_sprites() {
+    constexpr int kWritten[][4] = {
+        {0, 0, 256, 512},     {0, 544, 256, 96},    {32, 448, 32, 32},    {96, 512, 32, 32},
+        {128, 512, 128, 32},  {128, 1408, 32, 144}, {256, 912, 128, 112}, {1408, 672, 32, 32},
+        {1472, 1472, 96, 32}, {1632, 1280, 32, 32}, {1600, 1280, 32, 32}, {1408, 1312, 32, 32},
+        {1440, 1248, 160, 32}, {768, 576, 64, 32},  {1024, 384, 48, 48},  {288, 800, 32, 16}};
+    auto clear = [&](int x, int y, int w, int h) {
+        for (const auto& r : kWritten) {
+            if (x < r[0] + r[2] && r[0] < x + w && y < r[1] + r[3] && r[1] < y + h) return false;
+        }
+        return true;
+    };
+    check(clear(zap::kDiscX, zap::kDiscY, zap::kDiscSize, zap::kDiscSize), "the pause disc");
+    for (int frame : zap::kStandInFrames) {
+        check(clear(128 + (frame % 8) * 16, 640 + (frame / 8) * 16, 16, 16), "a logo's item frame");
+    }
+    for (uint8_t glyph : {zap::kApItemGlyph, zap::kLockGlyph, zap::kDiskGlyph,
+                          zap::kDiskHeaderGlyphs[0], zap::kDiskHeaderGlyphs[1]}) {
+        check(clear(zap::font_x(glyph), zap::font_y(glyph), 8, 8), "a font glyph");
+    }
+    check(clear(zap::kApLogoX, zap::kApLogoY, 16, 16), "the file select's AP logo");
+    // What TextureCheck knows the texture by.
+    check(clear(128 + (134 % 8) * 16 + 6, 640 + (134 / 8) * 16, 1, 1) &&
+              clear(zap::font_x(0xC0) + 2, zap::font_y(0xC0) + 1, 1, 1),
+          "the known art");
+}
+
 // An image of the helper's own at a place of its own: the pause row's 24 x 24 disc.
 void test_an_image_of_its_own() {
     reset_gl();
@@ -411,9 +442,9 @@ void test_an_image_of_its_own() {
     zap::FontGlyph disc(zap::kDiscX, zap::kDiscY, zap::kDiscRows);
     zap::TextureCheck check_disc;
     disc.paint(sprites(), gl, check_disc);
-    check(disc.painted() && g_uploads.size() == 1 && g_uploads[0].x == 180 &&
-              g_uploads[0].y == 612 && g_uploads[0].w == 24 && g_uploads[0].h == 24,
-          "the disc goes to (180, 612), 24 x 24");
+    check(disc.painted() && g_uploads.size() == 1 && g_uploads[0].x == 996 &&
+              g_uploads[0].y == 1924 && g_uploads[0].w == 24 && g_uploads[0].h == 24,
+          "the disc goes to (996, 1924), 24 x 24");
     auto pixel = [&](int px, int py) {
         const uint8_t* p = &g_uploads[0].pixels[(py * 24 + px) * 4];
         return p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF && p[3] == 0xFF ? '#'
@@ -623,6 +654,7 @@ void test_the_icon_sheets() {
 int main() {
     test_the_icon_sheets();
     test_font_glyph();
+    test_places_clear_of_custom_sprites();
     test_an_image_of_its_own();
     test_an_image_in_colors();
     test_one_readback_for_every_painter();

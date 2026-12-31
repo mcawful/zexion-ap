@@ -140,7 +140,7 @@ void test_the_helpers_disc() {
               at<const BYTE*>(s, 0x1B0) == entry && at<int32_t>(s, 0x1BC) == 1 &&
               p.frame(s) == 0,
           "the sprite drawn from the helper's entry, its only frame");
-    const float rect[4] = {180 / 2048.0f, 612 / 2048.0f, 204 / 2048.0f, 636 / 2048.0f};
+    const float rect[4] = {996 / 2048.0f, 1924 / 2048.0f, 1020 / 2048.0f, 1948 / 2048.0f};
     check(entry != nullptr && std::memcmp(entry, rect, sizeof(rect)) == 0,
           "the disc's place in the texture");
     check(entry != nullptr && std::memcmp(entry + 16, g_disc_frame + 16, 0x38 - 16) == 0,

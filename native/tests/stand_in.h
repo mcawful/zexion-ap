@@ -183,7 +183,7 @@ inline BYTE* g_draw_layer = nullptr;
 inline void* g_map_handler = nullptr;  // no map open
 inline void* g_malloc_slot = nullptr;
 inline void* g_routine_table[16] = {};  // the transition routines (mission.h)
-// The pause screen's `jne` past its KEYS panel (pause.h), in code as the game's.
+// The pause screen's `jne` to its KEYS panel's code (pause.h), in code as the game's.
 __declspec(allocate(".zapcode")) inline unsigned char g_keys_branch[4] = {0x75, 0x35, 0x90, 0xC3};
 // The item update's write of an on-screen item's square (mapmarks.h), as on B4.
 constexpr unsigned char kSeenMarkerGame[46] = ZAP_SEEN_MARKER_GAME;

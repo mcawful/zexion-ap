@@ -10,7 +10,7 @@
 #include "equip.h"  // kDiskRows
 #include "game_mem.h"
 #include "menu.h"  // kLockRows
-#include "pause.h"  // kDiscX: inside the kept rectangle
+#include "pause.h"  // kDiscX: a kept rectangle
 
 namespace zap {
 
@@ -208,15 +208,21 @@ void ApItems::watch(BYTE* holder, const int (&cells)[2], bool scrap_event) {
 namespace {
 
 constexpr int kMaxErrors = 16;  // a lost context can report an error on every call
-// TextureCheck's reads of a texture not as expected, how far apart, and the rectangle whose
-// alpha is kept: the item frames (x 128 to 256), the font (x 0 to 128, from y 976) and the pause
-// row's disc (pause.h).
+// TextureCheck's reads of a texture not as expected, how far apart, and the rectangles whose
+// alpha is kept: the item frames (x 128 to 256) with the font (x 0 to 128, from y 976), and the
+// pause row's disc (pause.h).
 constexpr int kReadTries = 3;
 constexpr uint64_t kRetryMs = 5000;
-constexpr int kKeptX = 0, kKeptY = 608, kKeptWidth = 256, kKeptHeight = 544;
-static_assert(kKeptY + kKeptHeight >= 976 + 16 * 8 && frame_y(255) + 16 <= kKeptY + kKeptHeight);
-static_assert(kDiscX >= kKeptX && kDiscY >= kKeptY && kDiscX + kDiscSize <= kKeptX + kKeptWidth &&
-              kDiscY + kDiscSize <= kKeptY + kKeptHeight);
+struct Kept {
+    int x, y, w, h;
+};
+constexpr Kept kKept[] = {{0, 640, 256, 512}, {kDiscX, kDiscY, kDiscSize, kDiscSize}};
+static_assert(kKept[0].y + kKept[0].h >= 976 + 16 * 8 &&
+              frame_y(255) + 16 <= kKept[0].y + kKept[0].h);
+
+constexpr bool within(const Kept& k, int x, int y, int w, int h) {
+    return x >= k.x && y >= k.y && x + w <= k.x + k.w && y + h <= k.y + k.h;
+}
 
 void drain(const GlFunctions& gl) {
     for (int i = 0; i < kMaxErrors && gl.GetError() != 0; ++i) {
@@ -288,12 +294,20 @@ void logo_pixels(const StandIn& s, int arrow_phase, bool clear, uint8_t (&rgba)[
 }  // namespace
 
 bool TextureCheck::kept(int x, int y, int w, int h) {
-    return x >= kKeptX && y >= kKeptY && x + w <= kKeptX + kKeptWidth &&
-           y + h <= kKeptY + kKeptHeight;
+    for (const Kept& k : kKept) {
+        if (within(k, x, y, w, h)) return true;
+    }
+    return false;
 }
 
+// alpha_ holds the kept rectangles' rows, one rectangle after another.
 uint8_t TextureCheck::alpha(int x, int y) const {
-    return alpha_[static_cast<size_t>(y - kKeptY) * kKeptWidth + (x - kKeptX)];
+    size_t start = 0;
+    for (const Kept& k : kKept) {
+        if (within(k, x, y, 1, 1)) return alpha_[start + static_cast<size_t>(y - k.y) * k.w + (x - k.x)];
+        start += static_cast<size_t>(k.w) * k.h;
+    }
+    return 0xFF;  // not kept (place_ok asks `kept` first)
 }
 
 bool TextureCheck::ready(unsigned texture, const GlFunctions& gl) {
@@ -325,10 +339,9 @@ void TextureCheck::read(const GlFunctions& gl) {
         alpha_at(kIconX + 2, kIconY + 1) != 0xFF) {
         return;
     }
-    alpha_.resize(static_cast<size_t>(kKeptWidth) * kKeptHeight);
-    for (int y = 0; y < kKeptHeight; ++y) {
-        for (int x = 0; x < kKeptWidth; ++x) {
-            alpha_[static_cast<size_t>(y) * kKeptWidth + x] = alpha_at(kKeptX + x, kKeptY + y);
+    for (const Kept& k : kKept) {
+        for (int y = 0; y < k.h; ++y) {
+            for (int x = 0; x < k.w; ++x) alpha_.push_back(alpha_at(k.x + x, k.y + y));
         }
     }
     good_ = true;

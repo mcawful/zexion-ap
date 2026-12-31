@@ -22,10 +22,11 @@ namespace zap {
 
 constexpr int kRowCells = 8;  // the characters the row can show: "41 OF 41"
 
-// The helper's disc: 24 x 24, white, at a free place in the sprite texture, blank and inside no
-// sprite definition's frames in B1's and B4's art, 4 pixels clear around it (docs/re/memory.md,
-// "The pause screen's KEYS row"). The Linux build's art is B1's.
-constexpr int kDiscX = 180, kDiscY = 612, kDiscSize = 24;
+// The helper's disc: 24 x 24, white, at a free place in the sprite texture: blank and inside no
+// sprite definition's frames in B1's and B4's art, 4 pixels clear around it, and outside what
+// B4 writes over with a custom sprite (docs/re/memory.md, "The sprite texture's free places").
+// The Linux build's art is B1's.
+constexpr int kDiscX = 996, kDiscY = 1924, kDiscSize = 24;
 extern const char kDiscRows[kDiscSize][kDiscSize + 1];
 
 // The row's text, centered on its 8 cells: "2 of ?" before the player has been told how many

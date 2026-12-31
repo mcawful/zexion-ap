@@ -74,7 +74,11 @@ the same heading with the new build, beside the old one, never in its place.
    offset the helper uses (`native/src/game_layout.h` and each part file, citing `memory.md`)
    is labeled B1 in `docs/re/memory.md`: confirm each on the new build and record it. The
    helper's own checks before writing (handlers, sizes, expected values) are not
-   measurements.
+   measurements. Re-check too what no pattern finds: each code patch's bytes, against the
+   instructions they stand for (`memory.md`, "The helper's patches on B4"); the places the helper
+   paints in `Sprites.png` (blank, in no definition's frames and outside what the game writes over
+   with a custom sprite: "The sprite texture's free places"); and `kPaletteCount` ("The palette
+   table").
 7. **Re-check the save format** ([`save-format.md`](save-format.md)) if saves of the new build
    differ: `client/save_patch.py` and `client/ids.py` take their offsets from it (`/save-lab`,
    diffing a fresh save of each mode).

@@ -77,7 +77,7 @@ inline void WINAPI fake_get_tex_image(unsigned, int, unsigned, unsigned, void* p
     opaque(128 + (134 % 8) * 16 + 6, 640 + (134 / 8) * 16);
     opaque((0xC0 % 16) * 8 + 2, 976 + (0xC0 / 16) * 8 + 1);
     if (g_frame95_used) opaque(128 + (95 % 8) * 16, 640 + (95 / 8) * 16);  // where the logo is not
-    if (g_disc_place_used) opaque(180, 612);  // the disc's top left, transparent in its rows
+    if (g_disc_place_used) opaque(996, 1924);  // the disc's top left, transparent in its rows
 }
 inline unsigned char WINAPI fake_is_texture(unsigned texture) { return texture != 0; }
 
