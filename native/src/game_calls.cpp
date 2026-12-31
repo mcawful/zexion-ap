@@ -1259,7 +1259,6 @@ void Game::watch_feats() {
     // A load writes the section and the marker in one game call, so a frame call sees both or
     // neither (docs/re/memory.md, "The loaded save's randomizer section is at +0xCDD6D0").
     bool on = ap_save_loaded();
-#ifndef _WIN32
     // An AP ending the patch did not jump over (it could not be made: feats_state says why)
     // earns this run's Feats, and the Feats of Natu screen after it (no save loaded) sets the
     // flashing ones' achievements: then Steam stays blocked from that ending until a save is
@@ -1271,7 +1270,6 @@ void Game::watch_feats() {
         feats_ending_hold_ = true;  // left an AP save whose ending set its Feats (flag 251)
     }
     on = on || feats_ending_hold_;
-#endif
     // The AP saves' slots for the stub's load test (feats.h): looked for with no save loaded,
     // kept while one loads, dropped once a frame call finds another save.
     if (*at_.save_loaded == kNoSaveLoaded) {
@@ -1440,7 +1438,7 @@ bool Game::ending_pending() const {
     if (!configured_) return false;
     // The black after YES too, until faded back in (with a menu open, after it closes).
     return mission_.ending() || mission_.dark() ||
-           (feats_.ending_patched() && mission_.ending_queued(at_));
+           (feats_.on() && mission_.ending_queued(at_));
 }
 
 void Game::mission_after_no() {

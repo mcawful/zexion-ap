@@ -24,7 +24,18 @@ import enum
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from . import aplabels, deathlink, discs, game, ids, native, save_patch, session, shields
+from . import (
+    aplabels,
+    deathlink,
+    discs,
+    game,
+    ids,
+    native,
+    patterns,
+    save_patch,
+    session,
+    shields,
+)
 
 
 class UnsupportedSeed(ValueError):
@@ -67,6 +78,9 @@ class Connection:
     # the stand-ins but this player's own OS Install Disks and traps. Kept collected in the
     # save once the server has them as checked (others_gone; session.Session.mark).
     others: frozenset[int] = frozenset()
+    # The start of the SHA-256 of the exe whose data the seed's world used (patterns.same_data):
+    # 1.20's for a seed from before the slot data named it.
+    data_build: str = patterns.OLD_DATA_BUILD
     # The server's full item list has come (the packet after Connected may be it).
     items_listed: bool = False
     awaiting_backlog: bool = True
@@ -119,6 +133,7 @@ class Connection:
                 traps=traps,
                 trap_looks=trap_looks(slot_data.get("trap_looks", [])),
                 others=frozenset(foreign) - own,
+                data_build=str(slot_data.get("data_build", patterns.OLD_DATA_BUILD)),
             )
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             raise UnsupportedSeed(
@@ -586,13 +601,35 @@ OTHER_SAVE = (
 )
 
 
+def seed_build_line(data_build: str, build: patterns.Build | patterns.LinuxBuild) -> str | None:
+    """What the client says of a seed made with another game version's data than ``build``'s, or
+    None for one that fits. Such a seed is not started as a new game (ticks.newgame_tick): the
+    map differs, so its logic may not hold. A save of it already made goes on as usual, items
+    and checks and all, since holding them back would strand it."""
+    if patterns.same_data(data_build, build):
+        return None
+    seed = patterns.data_version(data_build)
+    made = f"for Zexion {seed}" if seed else "for a Zexion this client doesn't know"
+    older = next(
+        (r for r in patterns.RETIRED_BUILDS if r.sha256 == build.data_sha256), None
+    )  # a game this release still runs on for older seeds: 1.20's Linux build
+    if not seed:
+        advice = "Look for a newer release of the Zexion client."
+    elif older is not None:
+        advice = f"For a new game here, use a seed made with Zexion AP {older.release}'s APWorld."
+    else:
+        advice = "For a new game, generate a new seed with this release's Zexion APWorld."
+    return (
+        f"This seed was made {made} and this game is Zexion {build.version}, whose map may "
+        f"differ, so it won't be started as a new game. A save of it you already have goes on "
+        f"as before, though the seed's logic may not fit. {advice}"
+    )
+
+
 def attach_failed(exc: game.GameError) -> str:
     """The client's line when attaching to the game failed (the details go to the log)."""
     if isinstance(exc, game.UnknownBuild):
-        return (
-            "This version of Zexion isn't supported yet (a game update?): wait for a new "
-            "release of the Zexion client and mod."
-        )
+        return exc.player
     if isinstance(exc, game.PatternError):
         return (
             "Can't find what the client needs in this version of Zexion: please report it at "

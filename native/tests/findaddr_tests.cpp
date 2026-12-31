@@ -15,7 +15,12 @@
 #include <vector>
 
 #include "check.h"
+#include "feats.h"
 #include "findaddr.h"
+#include "mapmarks.h"
+#include "pause.h"
+#include "text.h"
+#include "trap.h"
 
 namespace {
 
@@ -241,6 +246,67 @@ std::string env(const char* name) {
     return n > 0 && n < sizeof(value) ? std::string(value, n) : std::string();
 }
 
+// The helper's own patch code on B4's sites, where the game's bytes differ from the ones it was
+// written for (B1): each is refused and not a byte written, until its constants are B4's
+// (docs/re/memory.md, "The helper's patches on B4"). The two sites B4 kept take theirs.
+void test_the_patch_sites_of_b4(BYTE* image, const zap::find::Found& found) {
+    const auto at = [&](const char* key) { return image + found.rvas.at(key); };
+    zap::GameAddresses a;
+    a.keys_branch = at("keys_branch");
+    a.current_menu = at("current_menu");
+    a.seen_marker_code = at("seen_marker_code");
+    a.text_cut_code = at("text_cut_code");
+    a.popup_width_code = at("popup_width_code");
+    a.ailments = at("ailments");
+    a.ailments_hit_code = at("ailments_hit_code");
+    a.ailments_wave_code = at("ailments_wave_code");
+    a.ending_unlocks = at("ending_unlocks");
+    a.ending_join = at("ending_join");
+    a.context_init_slot = at("context_init_slot");
+    a.flags = at("flags");
+    const auto bytes = [](const BYTE* p) { return std::vector<BYTE>(p, p + 64); };
+    const std::vector<BYTE> keys = bytes(a.keys_branch), seen = bytes(a.seen_marker_code),
+                            hit = bytes(a.ailments_hit_code), wave = bytes(a.ailments_wave_code),
+                            ending = bytes(a.ending_unlocks), join = bytes(a.ending_join);
+
+    zap::PauseDiskRow row;
+    row.set(zap::pause_row_text(2, 15));
+    row.watch(a, false);
+    check(!row.patched() && bytes(a.keys_branch) == keys, "B4's KEYS jne is left as it is");
+    row.restore(a);
+
+    zap::SeenMarker marker;
+    marker.watch(a.seen_marker_code);
+    check(!marker.patched() && bytes(a.seen_marker_code) == seen, "B4's square write is left");
+
+    zap::trap::HitPatch hit_patch;
+    zap::trap::WavePatch wave_patch;
+    hit_patch.watch(a.ailments_hit_code);
+    wave_patch.watch(a.ailments_wave_code);
+    check(!hit_patch.patched() && !wave_patch.patched() && bytes(a.ailments_hit_code) == hit &&
+              bytes(a.ailments_wave_code) == wave,
+          "B4's AILMENTS tests are left");
+    check(!zap::trap::ailments_reads(a.ailments_hit_code, zap::trap::kHitJumps, a.ailments) &&
+              !zap::trap::ailments_reads(a.ailments_wave_code, zap::trap::kWaveJumps, a.ailments),
+          "and are not asked to be patched");
+
+    zap::FeatsGuard feats;
+    feats.watch(a, true);
+    check(!feats.ending_patched() && bytes(a.ending_unlocks) == ending &&
+              bytes(a.ending_join) == join &&
+              feats.state().find("the ending's call reads otherwise") != std::string::npos,
+          "B4's ending is left, and hello says why", feats.state());
+    feats.restore();
+
+    zap::TextCut cut;
+    cut.watch(a.text_cut_code);
+    check(cut.patched(), "B4's text window cut takes the helper's patch");
+    cut.restore();
+    check(!cut.patched(), "and is put back");
+    check(*a.popup_width_code == 0xBA && a.popup_width_code[1] == 24,
+          "B4's popup width is where the helper writes it");
+}
+
 // find_in_image's known-build branch, as it runs in the game: the exe copy mapped as an image
 // (its sections at their RVAs, as a loaded module's), whose headers identify_build and the section
 // walk read, and whose .text safe_read copies. `file_found` is what find_all found on the file's
@@ -265,6 +331,7 @@ void test_the_exe_mapped_as_an_image(const std::string& path, const zap::find::F
         check(why.empty(), "a known build mapped as an image is scanned", why);
         check(found.failed.empty() && found.rvas == file_found.rvas,
               "the same addresses as the file's bytes give");
+        if (found.failed.empty()) test_the_patch_sites_of_b4(static_cast<BYTE*>(view), found);
         UnmapViewOfFile(view);
     }
     if (mapping != nullptr) CloseHandle(mapping);

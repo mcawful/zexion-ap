@@ -456,6 +456,7 @@ _FILE_NAMES = (
     "token",
     "seeds",
     "config-B1.txt",
+    "config-B4.txt",
 )
 # The longest name pattern part read against them: a longer one is read as a file's name.
 _MAX_FILE_PART = 200

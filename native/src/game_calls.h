@@ -705,7 +705,7 @@ private:
     std::set<int> feats_slots_;  // the AP saves' slots, for the stub's load test
     int feats_slot_frames_ = 0;  // frames until the next look for them
     bool feats_ended_ = false;
-    // Linux: Steam held blocked from an AP save's ending until a save loads (watch_feats).
+    // Steam held blocked from an AP save's unpatched ending until a save loads (watch_feats).
     bool feats_ending_hold_ = false;
     bool note_seen_ = false;  // the Feats of Natu screen was up since the ending
     int note_frames_ = 0;  // frames until the next look for it

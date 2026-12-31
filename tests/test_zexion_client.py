@@ -29,6 +29,8 @@ NONE, LET_GO, LOST = state.Reattach.NONE, state.Reattach.LET_GO, state.Reattach.
 class Closed:
     """A game that has exited: every read raises GameNotRunning, after ``meanwhile``."""
 
+    build = patterns.KNOWN_BUILDS[0]
+
     def __init__(self, meanwhile=lambda: None) -> None:
         self.meanwhile = meanwhile
         self.pm = types.SimpleNamespace(close_process=lambda: None)
@@ -261,12 +263,6 @@ def back(order: list[str]) -> Answering:
     return Answering({"client_back": lambda text: order.append(text) or "shown"}, default="ok")
 
 
-class OnB1(Showing):
-    """A running B1 game (newgame_tick reads its build) whose state() is ``shown``."""
-
-    build = patterns.KNOWN_BUILDS[0]
-
-
 @pytest.mark.parametrize(
     ("states", "expected"),
     [
@@ -287,7 +283,7 @@ def test_client_connected_is_asked_for_before_the_step_that_gives(
     monkeypatch, states, expected
 ) -> None:
     conn = connection()
-    ctx = context(conn, OnB1(game.IN_PLAY))
+    ctx = context(conn, Showing(game.IN_PLAY))
     order: list[str] = []
     ctx.helper, ctx.told = back(order), state.HelperState()
     looks = iter(states)
@@ -707,6 +703,23 @@ def test_a_disconnect_undresses_the_save_for_the_next_connection() -> None:
     ctx.seed_state.dressed = True
     asyncio.run(ctx.disconnect())
     assert ctx.conn is None and not ctx.seed_state.dressed
+
+
+def test_a_seed_for_another_version_is_not_armed_said_once_and_still_played(
+    monkeypatch, caplog
+) -> None:
+    ctx = context(connection(data_build=patterns.OLD_DATA_BUILD), Running(game.IN_PLAY))
+    ctx.helper, ctx.told = Answering(default="ok"), state.HelperState()
+    monkeypatch.setattr(zc, "attach_helper", lambda c: asyncio.sleep(0))
+    calls = stepping(monkeypatch, ctx, session.Step(seed_matches=True, state=game.IN_PLAY))
+    with caplog.at_level(logging.WARNING):
+        for _ in range(3):
+            asyncio.run(zc.poll(ctx))
+    lines = [r.getMessage() for r in caplog.records if "made for Zexion 1.20" in r.getMessage()]
+    assert len(lines) == 1
+    assert not any(text.startswith("ap_newgame") for text in ctx.helper.requests)
+    assert ctx.conn.newgame is None
+    assert len(calls) == 3 and all(call["give"] for call in calls), "a save goes on as before"
 
 
 def test_the_goal_is_sent_once(monkeypatch) -> None:

@@ -456,6 +456,7 @@ class TestOHKO(ZexionTestBase):
             {"index": second["index"], "column": second["column"], "row": second["row"]},
         )
         menu = slot["menu"]
+        self.assertEqual(slot["data_build"], data.DATA_BUILD)
         self.assertIsNone(menu["second_target"], "the seed's second start is written instead")
         self.assertEqual(len(menu["start_table"]), 34)
         self.assertEqual(menu["table_build"], data.DATA_BUILD)

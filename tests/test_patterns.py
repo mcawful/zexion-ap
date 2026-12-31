@@ -14,14 +14,24 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from client.patterns import KNOWN_BUILDS, TARGETS, Pattern, at, rip  # noqa: E402
+from client.patterns import (  # noqa: E402
+    KNOWN_BUILDS,
+    RETIRED_BUILDS,
+    TARGETS,
+    Pattern,
+    at,
+    rip,
+)
 
-FROZEN_SHA256 = "461a3d257f793ac64afdaed2c5e42a30942d079ef9bef135bc1ab712c26ccfb6"
+FROZEN_SHA256 = "ae30b166ea1e05382eeb474f373347a9830b02ea5f170b94c86bda87d7a94094"
 
 
 def digest() -> str:
     """The SHA-256 of every build, and every target's name, description, RVAs and patterns."""
-    builds = [[b.name, b.sha256, b.timestamp, b.size_of_image] for b in KNOWN_BUILDS]
+    builds = [[b.name, b.sha256, b.timestamp, b.size_of_image, b.version] for b in KNOWN_BUILDS]
+    builds += [
+        [b.version, b.sha256, b.timestamp, b.size_of_image, b.release] for b in RETIRED_BUILDS
+    ]
     targets = [
         {
             "name": t.name,

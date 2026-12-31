@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fakes import connection, slot_data
 
-from client import discs, game, ids, native, session, state
+from client import discs, game, ids, native, patterns, session, state
 
 
 def test_the_waiting_held_traps_record_is_read_for_traps_only() -> None:
@@ -177,6 +177,33 @@ def test_the_save_loaded_line_names_the_games_slot() -> None:
     )
     assert "(slot" not in state.save_loaded(b"")  # no stamp read: the slot left out
     assert "(slot" not in state.save_loaded((0xFFFFFFFF).to_bytes(4, "little"))
+
+
+def test_a_seed_that_names_no_data_is_120s_and_fits_only_120s_games() -> None:
+    old = slot_data()
+    del old["data_build"]
+    conn = state.Connection.from_slot_data(old, team=0, slot=1)
+    assert conn.data_build == patterns.OLD_DATA_BUILD
+    windows, linux = patterns.KNOWN_BUILDS[0], patterns.KNOWN_LINUX_BUILDS[0]
+    assert state.seed_build_line(conn.data_build, linux) is None
+    line = state.seed_build_line(conn.data_build, windows)
+    assert "made for Zexion 1.20 and this game is Zexion 1.21" in line
+    assert "won't be started as a new game" in line and "goes on as before" in line
+    assert "generate a new seed" in line
+
+
+def test_a_121_seed_on_the_120_linux_build_is_not_for_it() -> None:
+    conn = state.Connection.from_slot_data(slot_data(), team=0, slot=1)
+    assert state.seed_build_line(conn.data_build, patterns.KNOWN_BUILDS[0]) is None
+    line = state.seed_build_line(conn.data_build, patterns.KNOWN_LINUX_BUILDS[0])
+    assert "made for Zexion 1.21 and this game is Zexion 1.20" in line
+    assert "Zexion AP 2.0.0's APWorld" in line
+
+
+def test_a_seed_of_data_the_client_does_not_know_asks_for_a_newer_client() -> None:
+    line = state.seed_build_line("f" * 12, patterns.KNOWN_BUILDS[0])
+    assert "doesn't know" in line and "newer release" in line
+    assert state.seed_build_line("", patterns.KNOWN_BUILDS[0]) is not None  # names nothing
 
 
 def test_a_game_the_client_cannot_use_is_said_plainly() -> None:

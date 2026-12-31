@@ -297,9 +297,11 @@ void test_code_patches() {
 }
 
 void test_build_check() {
-    check(std::string(zap::identify_build(0x6A3F82DE, 0x1204000)) == "B1", "knows B1");
-    check(zap::identify_build(0x6A3F82DE, 0x1205000) == nullptr, "refuses another image size");
-    check(zap::identify_build(0, 0x1204000) == nullptr, "refuses another timestamp");
+    check(std::string(zap::identify_build(0x6B35C4BF, 0x1291000)) == "B4", "knows B4");
+    check(zap::identify_build(0x6B35C4BF, 0x1292000) == nullptr, "refuses another image size");
+    check(zap::identify_build(0, 0x1291000) == nullptr, "refuses another timestamp");
+    check(zap::identify_build(0x6A3F82DE, 0x1204000) == nullptr,
+          "refuses 1.20's B1, whose frames it cannot hook");
     check(zap::identify_build(GetModuleHandleW(nullptr)) == nullptr, "this program is no build");
 }
 

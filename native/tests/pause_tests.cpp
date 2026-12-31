@@ -251,6 +251,11 @@ void test_anything_else_is_left_alone() {
     row.watch(p.addresses(), false);
     check(branch() == 0x74 && !row.patched(), "another instruction left alone");
     set_code_byte(g_branch, 0, 0x75);
+    const int to = code_byte(g_branch, 1);
+    set_code_byte(g_branch, 1, 0x35);  // B4's jne, further than this helper's
+    row.watch(p.addresses(), false);
+    check(branch() == 0x75 && !row.patched(), "another distance left alone");
+    set_code_byte(g_branch, 1, static_cast<uint8_t>(to));
     row.restore(p.addresses());
 }
 

@@ -41,6 +41,7 @@ from .patterns import (
     CLIENT_ONLY_TARGETS,
     CLIENT_TARGETS,
     KNOWN_BUILDS,
+    RETIRED_BUILDS,
     TARGETS,
     Build,
     Pattern,
@@ -120,12 +121,40 @@ class AccessDenied(GameError):
     does not."""
 
 
+def unsupported_line(stamp: int, size: int, known: Iterable[Build] = KNOWN_BUILDS) -> str:
+    """What the client says of a Windows exe it doesn't know, by its header: the release that
+    supports a retired one, else whether it is newer than every known one."""
+    builds = list(known)
+    needs = " or ".join(b.version for b in builds)
+    for old in RETIRED_BUILDS:
+        if old.timestamp == stamp and old.size_of_image == size:
+            return (
+                f"This version of the Zexion client and mod needs Zexion {needs}, and this is "
+                f"Zexion {old.version}: update the game, or use Zexion AP {old.release} for "
+                f"{old.version}."
+            )
+    if builds and stamp > max(b.timestamp for b in builds):
+        return UNSUPPORTED
+    return f"This version of Zexion isn't supported: this client needs Zexion {needs}."
+
+
 class PatternError(GameError):
     """A pattern matched zero or several times, or a target's patterns disagreed."""
 
 
+UNSUPPORTED = (
+    "This version of Zexion isn't supported yet (a game update?): wait for a new release of "
+    "the Zexion client and mod."
+)
+
+
 class UnknownBuild(GameError):
-    """The running Zexion.exe is not a build docs/re/ has been checked on."""
+    """The running Zexion is not a build docs/re/ has been checked on. ``player`` is what the
+    client says of it."""
+
+    def __init__(self, message: str, player: str = UNSUPPORTED) -> None:
+        super().__init__(message)
+        self.player = player
 
 
 class WriteStateUnknown(GameError):
@@ -228,6 +257,7 @@ def parse_player_state(span: bytes) -> PlayerState:
 
 def identify_build(header: bytes, known: Iterable[Build] = KNOWN_BUILDS) -> Build:
     """The known build with the PE image's TimeDateStamp and SizeOfImage."""
+    known = tuple(known)
     try:
         h = pe.parse(header)
     except pe.PEError as exc:
@@ -238,7 +268,8 @@ def identify_build(header: bytes, known: Iterable[Build] = KNOWN_BUILDS) -> Buil
             return build
     raise UnknownBuild(
         f"Zexion.exe build with timestamp {stamp:#x} and image size {size:#x} is not one "
-        "docs/re/ has been checked on; refusing to touch it"
+        "docs/re/ has been checked on; refusing to touch it",
+        unsupported_line(stamp, size, known),
     )
 
 

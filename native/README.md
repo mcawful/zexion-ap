@@ -18,10 +18,13 @@ played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game
 `rando::locations`). A **wrapper** is a helper function the game's menus are pointed at in place of their
 own; it calls the game's and adds the helper's part.
 
-**Status:** the released helpers (up to 2.0.0) support B1 only. For 3.0.0 (Zexion 1.21) the
-Windows helper's frame hook now names `SDL3.dll`, so a `zexion_ap.dll` built from these sources
-hooks nothing on B1, which ships `SDL2.dll`, and nothing on 1.21 yet, which is not a known build;
-the Linux helper is unchanged (B1). "Working in game" below gives the date of the run on B1 and
+**Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
+helper knows B4 (Zexion 1.21) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
+the Linux helper is unchanged (B1). **Nothing has run on B4.** There the helper refuses five code
+patches, whose bytes differ from the ones it was written for: the pause screen's KEYS branch, the
+map's on-screen item square, the two AILMENTS tests and the ending's Feats guard
+([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4", with what each costs);
+where a part below says it patches them, or that it is working in game, that is B1. "Working in game" below gives the date of the run on B1 and
 the `docs/re/memory.md` heading that records it. The native tests ("Building") run most parts
 against a stand-in game.
 
@@ -94,7 +97,8 @@ Working in game: 2026-10-25, helper 0.20.0, B1 ("Loading with the game").
 
 The helper reads the game's PE header and hooks nothing unless the build is one it knows
 (`src/build.cpp`, kept in step with `KNOWN_BUILDS` in `client/patterns.py`;
-`tests/test_cross_checks.py` checks them).
+`tests/test_cross_checks.py` checks them): B4 alone. B1 is not one, since the helper hooks
+`SDL3.dll`, which 1.20 does not ship.
 
 ### Finding its own addresses
 
@@ -173,7 +177,7 @@ know where the game's state and functions are.
   `CONNECT_SECONDS` (`client/native.py`), 5 s since this change (3 s before the helper scanned at
   start): about 24 times the Release scan, 13 the Debug one. Not measured: the scan in the game under load.
 
-Evidence, on build B1 only: the helper's scanner, run in `tests/findaddr_tests.cpp` on a copy of
+Evidence, offline on B4 (2026-12-31) and, with B1's patterns, on B1: the helper's scanner, run in `tests/findaddr_tests.cpp` on a copy of
 the exe's `.text`, and through `find_in_image` on that copy mapped as an image (`SEC_IMAGE`: the
 known-build check, the section walk over the in-memory headers and the fault-safe copy), finds all
 95 addresses, at the RVAs the client's `locate_all` finds
@@ -216,7 +220,7 @@ The requests (`src/requests.cpp` parses them; `src/game_requests.cpp` is their t
 
 | Request | Reply | Part |
 |---|---|---|
-| `hello` | `zexion-ap <version> build=<B1\|unknown> hooked= configured= feats=<off\|on\|on:why> folder= offline=<-\|N[:FILE]> active= title=<0\|1\|why> lang=<-\|NAME\|?> reads=<R/S> scan=<-\|ok\|why> addresses=<-\|scan\|cache\|client>` (flags 0 or 1), then ` read_error=<why>` after a failed read | below |
+| `hello` | `zexion-ap <version> build=<B4\|unknown> hooked= configured= feats=<off\|on\|on:why> folder= offline=<-\|N[:FILE]> active= title=<0\|1\|why> lang=<-\|NAME\|?> reads=<R/S> scan=<-\|ok\|why> addresses=<-\|scan\|cache\|client>` (flags 0 or 1), then ` read_error=<why>` after a failed read | below |
 | `ping` | `pong frames=<calls since load>` | |
 | `config name=rva …` (frame) | `ok`, `ok differs KEY,KEY…` (taken; the helper's own scan found other addresses for those keys), or `error <why>` | below; "Finding its own addresses" |
 | `offline_put config` or `offline_put seed NAME`, a newline, the file | `stored`, `unchanged`, `error <why>` | AP saves without the client |
@@ -361,8 +365,8 @@ It refuses (`error the ending RETURN HOME WITH THE DISKS? started is on its way;
 unloading`), before putting anything back, from RETURN HOME WITH THE DISKS?'s YES until the
 helper has started the ending (and while the screen is still kept black after it, until the
 helper's wrapper has run the ending routine), and while the ending routine or that wrapper is
-the game's transition with the ending's patch in place: an unload would drop the ending, or put
-the patch back before the ending runs ("Feats and achievements in AP saves"). That window is a
+the game's transition with the Feats guard on: an unload would drop the ending, or take the
+guard off (the patch, and Steam's slot) before the ending runs ("Feats and achievements in AP saves"). That window is a
 few frames, longer while a popup of the helper's already up holds the ending after YES.
 Working in game 2026-10-27 (575edbf, 0.30.0): `/reload_mod` sent every half second was refused as
 a menu open while the prompt showed, then as the ending on its way while received items' popups
@@ -1565,7 +1569,8 @@ the helper:
   helper puts it back when the row turns off and before an unload, while its menu is open and still
   holds the wrapper;
 - while that row is on, paints its disc, a 24 x 24 white image of the helper's own, at (128,
-  1008) in the sprite texture (blank there in the game's art, checked as the glyphs are), and
+  1008) in the sprite texture (blank there in B1's art, checked as the glyphs are; not in B4's,
+  where the row so shows the small Data Disc until the place is another), and
   points the row's icon sprite at one frame-list entry the helper owns: a copy of the small Data
   Disc's (frame 829) with the image's place, drawn 24 x 24 at (160, 184) (`kIconY`): 4 above
   the middle of the game's four key icons, (160, 188) (`docs/re/memory.md`, "The pause screen's
@@ -2288,6 +2293,15 @@ closed, gone with it open.
       the patch in place, flag 250 set and flag 251 clear; a refused patch gives no note. It
       ends when a save is loaded, or when the screen has come and gone. It looks every 8th
       frame call while no save is loaded.
+  - **An ending the patch did not jump over** (one refused: `feats_status` says why; on B4 every
+    one, until the patch's bytes are B4's) earns that run's Feats (flag 251 set), so Steam then
+    stays blocked from that ending until a save is loaded again (the Feats of Natu screen after
+    it, with no save loaded, would set the flashing Feats' achievements), the title's own
+    achievements meanwhile with it. Flag 251 does not tell this run's Feats from a saved one:
+    an AP save that reached its ending with no patch (an earlier helper, or none) holds it, so
+    leaving that save for the title holds Steam there too, until a save loads (a code typed at
+    the title meanwhile earns no 13SecretCode). Both helpers (`Game::watch_feats`; stand-in
+    tests).
 - **An AP save** (`Game::ap_save_loaded`): a randomizer save is loaded (a save, and the marker
   set) whose item table and start are a seed's the helper knows. It knows a seed from:
   - a seed file read from `%LOCALAPPDATA%\ZexionAP` or the save folder's copy (at start and each
@@ -3601,13 +3615,8 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
     250's at it, not `0x11` bytes after (`docs/re/linux.md`, the `ending_unlocks` and `ending_join`
     rows). The same 12 bytes, `mov byte [flag 251], 0` and `jmp ending_join`, put back as on
     Windows;
-  - an AP ending the patch did not jump over (one refused: `feats_status` says why) earns that
-    run's Feats (flag 251 set), so Steam then stays blocked from that ending until a save is
-    loaded again (the Feats of Natu screen after it, with no save loaded, would set the flashing
-    Feats' achievements), the title's own achievements meanwhile with it. Flag 251 does not tell
-    this run's Feats from a saved one: an AP save that reached its ending with no patch (an
-    earlier helper, or none) holds it, so leaving that save for the title holds Steam there too,
-    until a save loads (a code typed at the title meanwhile earns no 13SecretCode);
+  - an AP ending the patch did not jump over holds Steam blocked until a save loads, as on
+    Windows ("Feats and achievements in AP saves");
   - the Feats of Natu screen's note runs as on Windows (`feats_screen_note`, with LargeText's count
     configured for a translation's title: `large_count`), the screen as `feats.cpp` checks it on
     Linux too: MISSION COMPLETE's statistics always lead on to it, its panels, rows, title label
@@ -3905,7 +3914,9 @@ code (`/OPT:NOICF`), was disproved by the c5500c7 run. With the reads through vo
   build refused. With `ZEXION_EXE` naming a copy of the game's exe, it also scans that exe's
   `.text`, and `find_in_image` on the copy mapped as an image, and fails unless every target is
   found, at the same addresses by both (`tests/test_native_scan.py` compares the
-  addresses with the client's); it skips that without one, so never in CI. `apply_in_frames`
+  addresses with the client's), and then runs the helper's code patches on that image,
+  expecting B4's sites to be refused or taken as `docs/re/memory.md`, "The helper's patches on
+  B4", records; it skips that without one, so never in CI. `apply_in_frames`
   checks `hello`'s `scan` and `addresses` in a stand-in game, which no scan can read, and that the
   loaded helper's copy thread writes a seed's copy into the test's save folder once the stand-in
   game's slot holds the seed (the frame calls publish the slots).

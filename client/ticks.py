@@ -619,15 +619,9 @@ NO_ARCHIPELAGO = (
 
 def start_table_build(g) -> str:
     """The exe SHA-256 the menu's start table was measured on, for this game (newgame.start_table):
-    its own, or for a Linux build the Windows build of the same name's, whose map data, which the
-    table comes from, it shares (docs/re/builds.md, "B1 on Linux")."""
-    if g is None:
-        return ""
-    build = g.build
-    if isinstance(build, patterns.LinuxBuild):
-        same = [b for b in patterns.KNOWN_BUILDS if b.name == build.name]
-        return same[0].sha256 if same else ""
-    return build.sha256
+    its own, or for a Linux build the Windows exe whose map data, which the table comes from, it
+    shares (patterns.LinuxBuild.data_sha256; docs/re/builds.md, "B1 on Linux")."""
+    return "" if g is None else g.build.data_sha256
 
 
 async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) -> None:
@@ -642,6 +636,9 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
     conn = ctx.conn
     if conn is None or conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
         return
+    g = ctx.game_conn
+    if g is not None and not patterns.same_data(conn.data_build, g.build):
+        return  # another version's map: never a new game (state.seed_build_line, said by poll)
     if conn.newgame is None:
         if time.monotonic() < conn.newgame_retry_at:
             return  # refused a moment ago
