@@ -47,6 +47,8 @@ def test_other_builds_files_are_refused() -> None:
     map_data, text = tables({}, {0: 0}, ["KRESEZOA"])
     with pytest.raises(SystemExit, match="MapData is not build ddf529305701's"):
         gwd.cell_areas(map_data, text, [(0, 0)], "ddf529305701")
+    with pytest.raises(SystemExit, match="RandoCells is not build ddf529305701's"):
+        gwd.check_file("RandoCells", bytes(85), "ddf529305701")
     with pytest.raises(SystemExit, match="no MapData known for build 7ce88aa1cbba"):
         gwd.cell_areas(map_data, text, [(0, 0)], "7ce88aa1cbba")
 

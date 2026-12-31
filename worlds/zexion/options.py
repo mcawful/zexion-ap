@@ -203,9 +203,9 @@ class BoxCompression(Setting):
 class ScavengerMode(Setting):
     """Can only replenish missiles and bombs from scrap items.
     Custom mode only; 'preset': the mode's, off in every preset. The items in the pool are the
-    same; the logic counts at most 1 Missile Container and 1 Mega Bomb (5 Missile Containers
-    with the X-Missile). Only Secret Shuffle's location needs more, so with Secret Shuffle on
-    it is left out."""
+    same, but where a way asks for Missile Containers or Mega Bombs the logic counts at most 1
+    of each (5 Missile Containers with the X-Missile). A location that needs more is left out:
+    Secret Shuffle's, and with some items excluded, others."""
 
     display_name = "Scavenger Mode"
     bits = (custom.SCAVENGER,)

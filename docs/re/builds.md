@@ -164,7 +164,7 @@ helpers know B1 alone, so no release of the mod works with B4 yet. Looked at off
 
 | Field | |
 |---|---|
-| Value | **Optimized again.** All 97 targets of `client/patterns.py` were located offline at their B4 addresses, but only 10 keep all their patterns (50 keep at least one; 37 need new ones), so no release can find them by pattern yet. |
+| Value | **Optimized again.** All 97 targets of `client/patterns.py` were located offline at their B4 addresses, but only 10 keep all their patterns (50 more keep at least one; 37 need new ones), so no release can find them by pattern yet. |
 | | **Against B1, the data the world reads:** `RandoCells` differs in 31 records ([`randocells.md`](randocells.md), "1.21 (B4) against B1"). In `MapData`'s 2,916 cell records, the item bytes, the objects of every cell, and the records of the 34 start candidates are B1's; ten cells' records differ, none a location or a start room. `Text` only gained strings (small labels 448 to 480, among them 459, "SCAVENGER MODE"), so the indexes the mod uses are unchanged. The three mode presets' rows in the exe are byte for byte B1's. |
 | Status | measured offline (fingerprint, data hashes, record comparisons, target locations and pattern counts, preset rows); assumed (that it is 1.21) |
 | Method | `sha256sum` and the PE header of the copies; byte comparison of `RandoCells` and `MapData` record by record; `gen_world_data.py`'s preset rows, read from the exe copies; the targets located by function alignment and reference voting against B1's |

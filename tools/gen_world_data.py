@@ -52,7 +52,7 @@ from client import save_patch as sp  # noqa: E402
 OUT = ROOT / "worlds" / "zexion" / "data.py"
 # The backup in lab/backups/ holding each mode's fresh save (``SLOTS``), made at the start of its
 # seed on build B3 (1.21's earlier build, whose menu presets are B4's: docs/re/builds.md);
-# docs/re/randocells.md names it as the evidence; ``--backup`` takes another with the same slots.
+# docs/re/locations.md names it as the evidence; ``--backup`` takes another with the same slots.
 BACKUP = "20261218-183102"
 SLOTS = {"easy": 7, "standard": 8, "ohko": 9}
 MODES = tuple(SLOTS)
@@ -225,8 +225,16 @@ def shared(values: list, name: str, what: str) -> list:
 # equal B1's (docs/re/builds.md). The files they read are pinned per build (the data folder's
 # name), by the first 16 digits of their SHA-256.
 FILE_SHA256 = {
-    "6d8a94bd4d64": {"MapData": "79a0510f4dbbee0f", "Text": "3bf8cd5e07ede18f"},
-    "ddf529305701": {"MapData": "2aa58faef4f520cb", "Text": "3442d8f6cb10b07e"},
+    "6d8a94bd4d64": {
+        "RandoCells": "c7c841fbd8378ed4",
+        "MapData": "79a0510f4dbbee0f",
+        "Text": "3bf8cd5e07ede18f",
+    },
+    "ddf529305701": {
+        "RandoCells": "0046e6cdbac5fd47",
+        "MapData": "2aa58faef4f520cb",
+        "Text": "3442d8f6cb10b07e",
+    },
 }
 MAP_CELLS, MAP_CELL_SIZE, MAP_AREAS = 0x3E5749, 0x9A, 0x45F94D
 TEXT_HEADER, TEXT_ENTRY = 6, 32
@@ -238,13 +246,13 @@ def area_name(text: str) -> str:
 
 
 def check_file(name: str, data: bytes, build: str) -> None:
-    """Refuse a MapData or Text that is not ``build``'s, as ``FILE_SHA256`` pins it."""
+    """Refuse a data file that is not ``build``'s, as ``FILE_SHA256`` pins it."""
     want = FILE_SHA256.get(build, {}).get(name)
     if want is None:
         raise SystemExit(f"no {name} known for build {build}")
     got = hashlib.sha256(data).hexdigest()[:16]
     if got != want:
-        raise SystemExit(f"{name} is not build {build}'s ({got}): its offsets are unchecked")
+        raise SystemExit(f"{name} is not build {build}'s ({got}): nothing here was checked on it")
 
 
 def cell_areas(map_data: bytes, text: bytes, cells, build: str) -> dict[tuple, str]:
@@ -384,8 +392,13 @@ def build(
     exe_path: Path,
     map_data: bytes,
 ) -> dict:
-    grid = rc.parse(cells_path.read_bytes())
+    cells = cells_path.read_bytes()
+    check_file("RandoCells", cells, cells_path.parent.name)
+    grid = rc.parse(cells)
     exe = exe_path.read_bytes()
+    got = hashlib.sha256(exe).hexdigest()
+    if not got.startswith(cells_path.parent.name):
+        raise SystemExit(f"{exe_path.name} is not build {cells_path.parent.name}'s ({got[:12]})")
     candidates = json.loads(starts_path.read_text(encoding="utf-8"))
     modes, locations = {}, None
     for name, save_path in mode_saves.items():
@@ -528,8 +541,9 @@ def render(d: dict, source: str) -> str:
         *d["starts_note"],
         f"START_ROOMS = {d['start_rooms']!r}",
         "",
-        "# The randomizer menu's start table: each candidate room's cell (x, y) and flag, and",
-        "# the start of the SHA-256 of the exe whose data it came from (the build it holds in).",
+        "# The randomizer menu's start table: each candidate room's cell (x, y) and flag (the",
+        "# rooms of START_ROOMS, above). And the start of the SHA-256 of the exe this file's",
+        "# data came from: the client uses the table on that build alone.",
         f"START_TABLE = {d['start_table']!r}",
         f"DATA_BUILD = {d['build']!r}",
         "",
@@ -595,9 +609,10 @@ def main(argv: list[str] | None = None) -> int:
         f"{name}: {path.name} (SHA-256 {hashlib.sha256(path.read_bytes()).hexdigest()[:12]})"
         for name, path in mode_saves.items()
     )
+    origin = f"from {args.starts.name}" if args.starts else f"of build {starts_build}"
     source = (
         f"RandoCells, MapData, Text and Zexion.exe of build {build_name}; "
-        f"start candidates of build {starts_build}; fresh saves {saves}"
+        f"start candidates {origin}; fresh saves {saves}"
     )
     out = assert_writable(OUT)
     out.write_text(render(d, source), encoding="utf-8", newline="\n")

@@ -118,10 +118,12 @@ Vanilla becomes Unlocked ("What is the goal?").
 Abridged Finale ends the game when you grab Zexion, so it can't go with the OS Install Disks
 goal.
 Scavenger Mode (`scavenger_mode`, new in Zexion 1.21 and off in every preset) means missiles and
-bombs are replenished only from scrap, so the seed's logic counts at most 1 Missile Container and
-1 Mega Bomb (5 Missile Containers once you have the X-Missile) wherever a way needs ammo, as the
-game's logic does. The items in the pool are the same. With Secret Shuffle, its 155th location
-needs ten Missile Containers, so the seed leaves it out.
+bombs are replenished only from scrap. Where a way asks for Missile Containers or Mega Bombs
+themselves, the seed's logic then counts at most 1 of each (5 Missile Containers once you have the
+X-Missile), as the game's logic does; the game's combat requirements still count them all. The
+items in the pool are the same. A location that needs more is left out: Secret Shuffle's 155th,
+whose ways ask for at least ten Missile Containers, and with some items excluded in
+`custom_items`, others (without the Arc Plasma and the Plasma Burst, Guardia 29,9).
 
 With Easy, Standard or OHKO, only Starting Location (`start_room`) and Safety can be changed,
 as in the game (OHKO takes Safety `light` or `off`).

@@ -66,7 +66,7 @@ class TestSeedsWithScavengerAreBeatable(ZexionTestBase):
                         self.assertEqual(options[str(logic.SCAVENGER)], 1)
 
     def test_secret_shuffles_location_is_left_out(self) -> None:
-        # Its way asks ten Missile Containers (test_build_1_21.py).
+        # Its ways ask ten or fifty Missile Containers (test_build_1_21.py).
         for scavenger, there in (("off", True), ("on", False)):
             self.options = {"mode": "custom", "secret_shuffle": "on", "scavenger_mode": scavenger}
             self.world_setup(1)

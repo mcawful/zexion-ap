@@ -114,10 +114,10 @@ class TestScavengerCaps(unittest.TestCase):
         t[logic.SCAVENGER] = 1
         self.assertTrue(logic.Settings.of(20, t).scavenger)
 
-    def test_it_shuts_secret_shuffles_way_for_good(self) -> None:
-        # The way into Secret Shuffle's location asks ten Missile Containers, the only list of
-        # data.py that the caps close with every item held.
-        have = dict.fromkeys(range(logic.FIRST_SPECIAL), 40)
+    def test_it_shuts_secret_shuffles_ways_for_good(self) -> None:
+        # The two ways into Secret Shuffle's location ask ten and fifty Missile Containers, the
+        # only lists of data.py that the caps close with every item held.
+        have = dict.fromkeys(range(logic.FIRST_SPECIAL), 99)
         shut = []
         for link, ways in data.ENTRANCES.items():
             for way in ways:
@@ -132,7 +132,12 @@ class TestScavengerCaps(unittest.TestCase):
                 )
                 if off and not on:
                     shut.append((link, entries))
-        self.assertEqual([entries for _, entries in shut], [((12, 2), (1, 50))])
+        self.assertEqual(
+            sorted(entries for _, entries in shut),
+            [((6, 2), (1, 90), (23, 2)), ((12, 2), (1, 50))],
+        )
+        secret = data.CELL_REGION[data.SECRET_LOCATION]
+        self.assertEqual({link[1] for link, _ in shut}, {secret})
         for i, rule in data.LOCATION_RULES.items():
             cell = reach.ALL_LOCATIONS[i]
             settings = logic.Settings(scavenger=True)
