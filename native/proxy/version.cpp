@@ -1,5 +1,5 @@
 // version.dll proxy, copied by the player beside Zexion.exe so the helper loads with the game
-// (native/README.md, "The proxy"). SDL2.dll imports version.dll, not a KnownDLL, so this one
+// (native/README.md, "The proxy"). SDL3.dll imports version.dll, not a KnownDLL, so this one
 // loads first; every export passes on to the system's.
 #include <windows.h>
 

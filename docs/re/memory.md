@@ -1,8 +1,9 @@
 # Memory
 
 Where the running game keeps the state the client and the helper use. Addresses are
-module-relative (`+0x…` is `Zexion.exe+0x…`) and build B1's only: code finds them by byte
-pattern ("Byte patterns" below), never by these numbers. Map cells are this repo's (x, y), or
+module-relative (`+0x…` is `Zexion.exe+0x…`) and build B1's unless an entry names another
+build: code finds them by byte pattern ("Byte patterns" below) or by import name, never by
+these numbers. Map cells are this repo's (x, y), or
 as the game shows them (X37 Y18, "Pulsava 37,18"); axes and directions per `randocells.md`,
 "Grid order". Format and statuses per [`README.md`](README.md).
 
@@ -482,7 +483,25 @@ have each effect.
 | Build | B1 |
 | Evidence | `lab/data/6d8a94bd4d64/Zexion.exe` (a copy), 2026-10-22; the live run: `tools/helper.py status` output and `lab/helper.jsonl`, 2026-10-22. |
 
-## Loading with the game: SDL2's version.dll import
+B4 (Steam build 27802344, `Zexion.exe` SHA-256 `ddf529305701…`: a later update of Zexion 1.21 on
+Windows, the number assumed as B2's is; [`builds.md`](builds.md) has no entry for it yet), where
+the function is SDL3's. The helper's hook names `SDL3.dll`
+(`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`); it has not run on this build.
+
+| Field | |
+|---|---|
+| Value | **The import.** `Zexion.exe` imports `SDL_GL_SwapWindow` by name from `SDL3.dll` (import 16 of the 80 it takes from SDL3), so the slot the helper finds by name is at RVA `0x268440`. It has no delay-load imports, and imports no thread-creating function (no `CreateThread`, `_beginthreadex`, `SDL_CreateThread` or `_Thrd_*`). |
+| | **The call sites.** Four `call [rip+…]` instructions reach the slot (RVAs `0x28263`, `0x79CCD`, `0x7AB6F`, `0x26062E`), and no other instruction of a function in `.pdata` has an operand at it. A byte scan of all of `.text` for a 32-bit displacement reaching the slot found those four and one match inside another instruction (`0x2653AE`). |
+| | **The main loop's.** `0x7AB6F` is in `0x7AB60`, which calls the swap first, with no branch before it, then `SteamAPI_RunCallbacks` (behind a flag) and the frame pacing. All seven calls to `0x7AB60` are in `0x7B730`, the main loop's function: one (`0x7B852`) before the loop and six inside it (`0x7B8F6` to `0x7BF0A`). Every pass of the loop's ordinary path reaches at least one (some paths several). So it looks like one call per presented frame, as on B1. |
+| | **The other three.** `0x28263` is in the event handling (`0x26D30`), on a window event that finds the window on another display. `0x79CCD` is in the loop's update function (`0x79AA0`), only while the byte at `0xC0CD47` is set, and it returns at once. `0x26062E` is in `0x25D040`, a function with loops of its own (what it is was not identified). |
+| | **A state with few calls.** While the byte at `0xC0CD47` is set, the loop takes another branch, which reaches `0x7AB60` only on some input (what that state is was not identified), so no steady frame call is expected then. |
+| | **The result.** SDL3's `SDL_GL_SwapWindow` returns a `bool` (SDL2's returns nothing). None of the four sites reads it; the helper's frame function and its trampoline pass `rax` through all the same. |
+| Status | measured (the import, the slot, the four sites and the thread imports, offline); assumed (that the main loop's call comes once per presented frame, and on the main thread: read from the code and the imports, no run; the `bool`, SDL3's documented signature) |
+| Method | parsing the exe's import and delay-load directories and `.pdata` with a scratch PE reader, and disassembling every function there (capstone 5.0.7); the byte scan of `.text`; the helper's own `find_import_slot` (`native/src/iat.cpp`) on the copy mapped as data, none of it run |
+| Build | B4 |
+| Evidence | `lab/data/ddf529305701/Zexion.exe` (a copy), 2026-12-31: `find_import_slot` returned RVA `0x268440` for `SDL3.dll` and none for `SDL2.dll`. No run in the game. |
+
+## Loading with the game: SDL's version.dll import
 
 | Field | |
 |---|---|
@@ -491,6 +510,17 @@ have each effect.
 | Method | a scratch PE parser over a copy of `SDL2.dll` (in the session's scratchpad, not the repo) and over `System32\version.dll`; the registry's KnownDLLs read only; the game's loaded modules listed through the client's psapi calls (then in `client/native.py`; now `client/process.py`, `modules`) |
 | Build | B1 (the `SDL2.dll` shipped with it) |
 | Evidence | the module list printed live with the proxy in place, 2026-10-25 (not saved): `...\Zexion\VERSION.dll`, `C:\WINDOWS\system32\version.dll`, `...\Zexion\zexion_ap.dll`; `tools/helper.py status`: `zexion-ap 0.20.0 build=B1 hooked=1 configured=0 skip=0 folder=1` |
+
+B4 (Steam build 27802344; its `SDL3.dll` is the same bytes as the build before it ships, `Zexion.exe`
+`7ce88aa1cbba…`, whose copy was read the same way on 2026-12-18):
+
+| Field | |
+|---|---|
+| Value | The game's `SDL3.dll` (SHA-256 `c9bd23f2…`, TimeDateStamp `0x69039b88`) imports `GetFileVersionInfoSizeA`, `GetFileVersionInfoA` and `VerQueryValueA` from `VERSION.dll` by name, and has no delay-load imports: the same three as B1's `SDL2.dll`, all exports of the proxy, which needs no change. The exe imports `SDL3.dll` statically and does not import `VERSION.dll` itself, and none of the other DLLs shipped beside it (`SDL3_image`, `fmod`, `freetype`, `glew32`, `steam_api64`, `zlib`) imports it. `VERSION` is still not among this machine's KnownDLLs. |
+| Status | measured (the imports and KnownDLLs, read from the copies and the registry); assumed (that Windows loads the game folder's `version.dll` for `SDL3.dll`'s import, as it did for `SDL2.dll`'s on B1: no run on 1.21) |
+| Method | a scratch PE reader over the copies of the DLLs and the exe; `reg query` of KnownDLLs, read only |
+| Build | B4 |
+| Evidence | `lab/data/ddf529305701/dlls/` and `Zexion.exe` (copies), 2026-12-31; the copies of the DLLs equal `lab/data/7ce88aa1cbba/dlls/` byte for byte |
 
 ## Game functions the helper calls
 

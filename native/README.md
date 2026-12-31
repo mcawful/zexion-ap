@@ -18,7 +18,9 @@ played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game
 `rando::locations`). A **wrapper** is a helper function the game's menus are pointed at in place of their
 own; it calls the game's and adds the helper's part.
 
-**Status:** B1 only. "Working in game" below gives the date of the run on B1 and the
+**Status:** B1 only, and the frame hook now names `SDL3.dll` (Zexion 1.21, for 3.0.0): a helper
+built from these sources hooks nothing on B1, which ships `SDL2.dll`, and nothing on 1.21 yet,
+which is not a known build. "Working in game" below gives the date of the run on B1 and the
 `docs/re/memory.md` heading that records it. The native tests ("Building") run most parts
 against a stand-in game.
 
@@ -63,9 +65,10 @@ mutex `Local\zexion-ap-load-<pid>`, which the proxy takes too.
 ### The proxy
 
 `proxy/`, built as `build/proxy/Release/version.dll`. The player copies it into the game's
-folder with the helper (the setup guide has the steps; our tools never write there). B1's
-`SDL2.dll` imports `VERSION.dll`, which is not a KnownDLL, so Windows takes the one in the
-game's folder first (`docs/re/memory.md`, "Loading with the game").
+folder with the helper (the setup guide has the steps; our tools never write there). Zexion
+1.21's `SDL3.dll` imports `VERSION.dll`, as B1's `SDL2.dll` did, and `VERSION` is not a
+KnownDLL, so Windows takes the one in the game's folder first (`docs/re/memory.md`, "Loading
+with the game"; on 1.21 the import is measured offline and the load assumed).
 
 - It exports all 17 of Windows' `version.dll` functions at the same ordinals, each passed on to
   the real one in the system folder (`VerLanguageNameA/W` forwarded to KERNEL32, as Windows'
@@ -84,7 +87,7 @@ game's folder first (`docs/re/memory.md`, "Loading with the game").
   detected it as `Program:Win32/Contebrew.A!ml` and blocked loading it (error 225); an earlier
   build of the same sources was not flagged. Not checked against a release build.
 
-Working in game: 2026-10-25, helper 0.20.0 ("Loading with the game").
+Working in game: 2026-10-25, helper 0.20.0, B1 ("Loading with the game").
 
 ### Which game
 
@@ -184,13 +187,16 @@ checks `hello`'s fields).
 ### The frame call
 
 The game calls `SDL_GL_SwapWindow` only through its import-table slot, once per frame, on its
-main thread (`docs/re/memory.md`, "The per-frame call"). The helper finds that slot by name
-(`src/iat.cpp`) and, only if it still points at SDL, points it at a trampoline that is never
-freed. The trampoline counts the call, runs the helper's frame function, calls SDL and
-uncounts. It is registered with unwind information, so an exception or a stack walk passes
-through it as through any compiled function.
+main thread (`docs/re/memory.md`, "The per-frame call"; on 1.21 once per frame and the thread
+are assumed, from the code). The helper finds that slot by the DLL's and the function's names
+(`src/iat.cpp`; the DLL is `SDL3.dll`, Zexion 1.21's: `ZAP_TARGET_DLL`, `src/dllmain.cpp`)
+and, only if it still points at SDL, points it at a trampoline that is never freed. The
+trampoline counts the call, runs the helper's frame function, calls SDL and uncounts; SDL3's
+`bool` comes back to the game through both. It is registered with unwind information, so an
+exception or a stack walk passes through it as through any compiled function.
 
-Working in game: 2026-10-22 ("The per-frame call").
+Working in game: 2026-10-22, B1, on `SDL2.dll`'s slot, which helpers up to 2.0.0 hook ("The
+per-frame call"). Not run on 1.21.
 
 ### The pipe
 
