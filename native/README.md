@@ -18,10 +18,11 @@ played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game
 `rando::locations`). A **wrapper** is a helper function the game's menus are pointed at in place of their
 own; it calls the game's and adds the helper's part.
 
-**Status:** B1 only, and the frame hook now names `SDL3.dll` (Zexion 1.21, for 3.0.0): a helper
-built from these sources hooks nothing on B1, which ships `SDL2.dll`, and nothing on 1.21 yet,
-which is not a known build. "Working in game" below gives the date of the run on B1 and the
-`docs/re/memory.md` heading that records it. The native tests ("Building") run most parts
+**Status:** the released helpers (up to 2.0.0) support B1 only. For 3.0.0 (Zexion 1.21) the
+Windows helper's frame hook now names `SDL3.dll`, so a `zexion_ap.dll` built from these sources
+hooks nothing on B1, which ships `SDL2.dll`, and nothing on 1.21 yet, which is not a known build;
+the Linux helper is unchanged (B1). "Working in game" below gives the date of the run on B1 and
+the `docs/re/memory.md` heading that records it. The native tests ("Building") run most parts
 against a stand-in game.
 
 ## Lifecycle
