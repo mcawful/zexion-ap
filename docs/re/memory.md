@@ -1,8 +1,9 @@
 # Memory
 
 Where the running game keeps the state the client and the helper use. Addresses are
-module-relative (`+0x…` is `Zexion.exe+0x…`) and build B1's only: code finds them by byte
-pattern ("Byte patterns" below), never by these numbers. Map cells are this repo's (x, y), or
+module-relative (`+0x…` is `Zexion.exe+0x…`) and build B1's unless an entry names another
+build: code finds them by byte pattern ("Byte patterns" below) or by import name, never by
+these numbers. Map cells are this repo's (x, y), or
 as the game shows them (X37 Y18, "Pulsava 37,18"); axes and directions per `randocells.md`,
 "Grid order". Format and statuses per [`README.md`](README.md).
 
@@ -482,7 +483,24 @@ have each effect.
 | Build | B1 |
 | Evidence | `lab/data/6d8a94bd4d64/Zexion.exe` (a copy), 2026-10-22; the live run: `tools/helper.py status` output and `lab/helper.jsonl`, 2026-10-22. |
 
-## Loading with the game: SDL2's version.dll import
+B4 (Steam build 27802344, `Zexion.exe` SHA-256 `ddf529305701…`: Zexion 1.21 after another hotfix,
+the number assumed, [`builds.md`](builds.md), "B4"), where the function is SDL3's. The helper's
+hook names `SDL3.dll` (`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`); it has not run on this build.
+
+| Field | |
+|---|---|
+| Value | **The import.** `Zexion.exe` imports `SDL_GL_SwapWindow` by name from `SDL3.dll` (import 16 of the 80 it takes from SDL3), so the slot the helper finds by name is at RVA `0x268440`. It has no delay-load imports, and imports no thread-creating function (no `CreateThread`, `_beginthreadex`, `SDL_CreateThread` or `_Thrd_*`). |
+| | **The call sites.** Four `call [rip+…]` instructions reach the slot (RVAs `0x28263`, `0x79CCD`, `0x7AB6F`, `0x26062E`), and no other instruction of a function in `.pdata` has an operand at it. A byte scan of all of `.text` for a 32-bit displacement reaching the slot found those four and one match inside another instruction (`0x2653AE`). |
+| | **The main loop's.** `0x7AB6F` is in `0x7AB60`, which calls the swap first, with no branch before it, then `SteamAPI_RunCallbacks` (behind a flag) and the frame pacing. All seven calls to `0x7AB60` are in `0x7B730`, the main loop's function: one (`0x7B852`) before the loop and six inside it (`0x7B8F6` to `0x7BF0A`). Every pass of the loop's ordinary path reaches at least one (some paths several). So it looks like one call per presented frame, as on B1. |
+| | **The other three.** `0x28263` is in the event handling (`0x26D30`), on a window event that finds the window on another display. `0x79CCD` is in the loop's update function (`0x79AA0`), only while the byte at `0xC0CD47` is set, and it returns at once. `0x26062E` is in `0x25D040`, a function with loops of its own (what it is was not identified). |
+| | **A state with few calls.** While the byte at `0xC0CD47` is set, the loop takes another branch, which reaches `0x7AB60` only on some input (what that state is was not identified), so no steady frame call is expected then. |
+| | **The result.** SDL3's `SDL_GL_SwapWindow` returns a `bool` (SDL2's returns nothing). None of the four sites reads it; the helper's frame function and its trampoline pass `rax` through all the same. |
+| Status | measured (the import, the slot, the four sites and the thread imports, offline); assumed (that the main loop's call comes once per presented frame, and on the main thread: read from the code and the imports, no run; that no steady frame call comes while the byte at `0xC0CD47` is set, read from the code; the `bool`, SDL3's documented signature) |
+| Method | parsing the exe's import and delay-load directories and `.pdata` with a scratch PE reader, and disassembling every function there (capstone 5.0.7); the byte scan of `.text`; the helper's own `find_import_slot` (`native/src/iat.cpp`) on the copy mapped as data, none of it run |
+| Build | B4 |
+| Evidence | `lab/data/ddf529305701/Zexion.exe` (a copy), 2026-12-31: `find_import_slot` returned RVA `0x268440` for `SDL3.dll` and none for `SDL2.dll`. No run in the game. |
+
+## Loading with the game: SDL's version.dll import
 
 | Field | |
 |---|---|
@@ -491,6 +509,17 @@ have each effect.
 | Method | a scratch PE parser over a copy of `SDL2.dll` (in the session's scratchpad, not the repo) and over `System32\version.dll`; the registry's KnownDLLs read only; the game's loaded modules listed through the client's psapi calls (then in `client/native.py`; now `client/process.py`, `modules`) |
 | Build | B1 (the `SDL2.dll` shipped with it) |
 | Evidence | the module list printed live with the proxy in place, 2026-10-25 (not saved): `...\Zexion\VERSION.dll`, `C:\WINDOWS\system32\version.dll`, `...\Zexion\zexion_ap.dll`; `tools/helper.py status`: `zexion-ap 0.20.0 build=B1 hooked=1 configured=0 skip=0 folder=1` |
+
+B4 ([`builds.md`](builds.md), "B4"; its `SDL3.dll` is the same bytes as B3's, whose copy was read
+the same way on 2026-12-18):
+
+| Field | |
+|---|---|
+| Value | The game's `SDL3.dll` (SHA-256 `c9bd23f2…`, TimeDateStamp `0x69039b88`) imports `GetFileVersionInfoSizeA`, `GetFileVersionInfoA` and `VerQueryValueA` from `VERSION.dll` by name, and has no delay-load imports: the same three as B1's `SDL2.dll`, all exports of the proxy, which needs no change. The exe imports `SDL3.dll` statically and does not import `VERSION.dll` itself, and none of the other DLLs shipped beside it (`SDL3_image`, `fmod`, `freetype`, `glew32`, `steam_api64`, `zlib`) imports it. `VERSION` is still not among this machine's KnownDLLs. |
+| Status | measured (the imports and KnownDLLs, read from the copies and the registry); assumed (that Windows loads the game folder's `version.dll` for `SDL3.dll`'s import, as it did for `SDL2.dll`'s on B1: no run on 1.21) |
+| Method | a scratch PE reader over the copies of the DLLs and the exe; `reg query` of KnownDLLs, read only |
+| Build | B4 |
+| Evidence | `lab/data/ddf529305701/dlls/` and `Zexion.exe` (copies), 2026-12-31; the copies of the DLLs equal `lab/data/7ce88aa1cbba/dlls/` byte for byte |
 
 ## Game functions the helper calls
 
@@ -535,6 +564,22 @@ have each effect.
 | Method | capstone over the B1 exe copy: the panel's construction (`0x1801FA`), the widget handler `0xD0240`, the text routine, the readers of `+0xDF82F8` and `+0xDF7340`, the preferences loader and save, the mode buttons `0x1458C0`, `0xF2F30`, `0xF11A0` and `0xF5160`, the menu close `0xAC570` and widget release `0x745C0`, the panel's handler `0xAE4D0` (the hover border's width, `0xAE531` to `0xAE545`) and the border layout `0xAB4D0`; the presets read from `.rdata` against the fresh saves' section arrays, amounts and settings; module snapshots while the owner switched modes in the open menu; the hover border's pieces and the panel's width read with the client's `game.py` while the mouse was on ARCHIPELAGO, test builds of the helper and the owner's photos |
 | Build | B1 |
 | Evidence | `lab/data/6d8a94bd4d64/Zexion.exe` (a copy), 2026-10-22; `lab/backups/20261020-212018/Save Game 28.sav` and `Save Game 29.sav`, `lab/work/slot5-ohko-fresh.sav`; the start table: `lab/mem/modes-*`, 2026-10-21. Standard and Easy, 2026-10-22: `lab/ap/live3/` (`out/`, `client.log`, `server.log`), slot 8 (NORMAL / ARCHIPELAGO shown; started in the seed's start room (13, 16) with its 3 Energy Tanks, 3 missiles and Force Blaster, "applied slot 8"; its first save, `lab/work/slot8-archipelago-live3.sav`, holds the seed's item table, start, settings, inventory, the world's seed text and the second target (0, 20, 509)); ARCHIPELAGO again in two empty slots the owner backed out of; RANDOMIZER again after the client disconnected; later an Easy seed in slot 9 (5 Energy Tanks, 3 missiles, Machine Gun, Power Cartridge and Navcore), played to its goal. OHKO, 2026-10-23: `lab/ap/live8/`, slot 16 (the count read 0 with the menu never opened; after ARCHIPELAGO the table held 34 rooms, room 13 at Pulsava 29,17 with flag 0; the seed's room (13, 16), its Machine Gun and 3 missiles; the pause menu's second teleport target at Pulsava 29,17; `lab/work/slot16-live8.sav` holds the second target (13, 250, 586) with flag 0). The label through the fade: the owner reported RANDOMIZER during the fade (2026-10-23); with only the callback and handler put back once the game is queued it read ARCHIPELAGO through it (slot 15, `lab/ap/live7/client2.log`, "applied slot 15"). The hover border and a second save, 2026-10-24: `lab/ap/live21/` (`client8.log` to `client13.log`: slots 4 and 6 started from one connection), the owner's photos (`lab/photo_0847.png`, `lab/photo_0848.png`: ARCHIPELAGO's edge drawn over the O before; with the frame call alone "looks good now", its first frame still the game's size; with the handler "perfect"). |
+
+## The mode presets' rows in the exe
+
+Read only from an exe copy, offline: `tools/gen_world_data.py` (`PRESETS`) takes each mode's preset
+from these rows. They are RVAs, one build's each, and nothing live uses them.
+
+| Field | |
+|---|---|
+| Value | Per mode, three rows: the start-with array (27 bytes, 0 or 1), the pool array (27 bytes, 0 or 1) and settings t10 to t73 (64 bytes, 0 or 1; t12, the color, is the player's). Start and pool read together as in the menu ("The game-mode panel: NORMAL / RANDOMIZER"). |
+| | **B1** (start, pool, settings): Easy `0x20D3E8`, `0x20D1E0`, `0x20D190`; Standard `0x20E3D0`, `0x20E3B0`, `0x20D220`; OHKO `0x20D260`, `0x20D200`, `0x20D420`. |
+| | **B4** (start, pool, settings): Easy `0x26D670`, `0x26D720`, `0x26D750`; Standard `0x26D540`, `0x26D560`, `0x26D6C0`; OHKO `0x26D6A0`, `0x26D700`, `0x26D610`. All nine rows are byte for byte B1's. |
+| | **What loads them.** The start and pool rows are loaded by address, by the preset's code (`movups` in the function at `0x145BC5` on B1 and `0x19E5A8` on B4). No instruction there or in any other function of `.pdata` has a RIP-relative operand in a settings row, on either build, so each settings row is assigned to its mode by content: it equals that mode's fresh save's t10 to t73 but t12, and the three rows differ from one another. |
+| Status | measured offline (the rows' bytes, their loads, the comparison with the fresh saves, B1's and B4's rows with each other); assumed (that B4's fresh-save match holds for a seed started on B4: its saves were made on B3, whose rows are the same bytes) |
+| Method | `tools/gen_world_data.py`'s `menu_preset` over each build's exe copy and fresh saves; capstone over every function of `.pdata` for RIP-relative operands in the rows |
+| Build | B1, B4 ([`builds.md`](builds.md)) |
+| Evidence | `lab/data/6d8a94bd4d64/Zexion.exe` with `lab/backups/20261020-212018/Save Game 28.sav` and `Save Game 29.sav` and `lab/work/slot5-ohko-fresh.sav`; `lab/data/ddf529305701/Zexion.exe` with `lab/backups/20261218-183102/` (slots 7 to 9); 2026-12-31. No run in the game. |
 
 ## The Data Disc
 

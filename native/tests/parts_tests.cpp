@@ -66,7 +66,7 @@ void test_import_slot_hook() {
     check(*slot == real, "the real function is back in the slot");
     check(zap::find_import_slot(self, "kernel32.dll", "NoSuchFunction") == nullptr,
           "a function that is not imported has no slot");
-    check(zap::find_import_slot(self, "SDL2.dll", "SDL_GL_SwapWindow") == nullptr,
+    check(zap::find_import_slot(self, "SDL3.dll", "SDL_GL_SwapWindow") == nullptr,
           "a DLL that is not imported has no slot");
 }
 

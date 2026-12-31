@@ -8,8 +8,11 @@ and translations only, and build B1 does not read the sprite ones
 Everything here comes from reverse engineering, hence the evidence rules below.
 
 **Status:** played in game on build B1 only; the Windows game is now 1.21 (the Linux build is not
-checked), and the released mod supports 1.20 (B1) only (on `develop`, the world's data and logic
-are 1.21's, the patterns not yet). Releases (the version: "Releases and versions") are
+checked), and the released mod supports 1.20 (B1) only. 3.0.0, for 1.21 only, is in progress: on
+`develop` the world's data and logic are 1.21's (B4), with Scavenger Mode as a Custom option, and
+the Windows helper hooks `SDL3.dll`, but the client, the known builds and the byte patterns are
+still B1's. So what `develop` builds is not ready to release (its Windows helper hooks nothing on
+1.20 or 1.21), and nothing has run on 1.21. Releases (the version: "Releases and versions") are
 published from `main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
 `world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only

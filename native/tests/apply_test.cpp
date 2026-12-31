@@ -90,6 +90,13 @@ int wmain(int argc, wchar_t** argv) {
     check(pipe != INVALID_HANDLE_VALUE, "connects");
     std::string hello = zap_test::ask(pipe, "hello");
     check(hello.find("hooked=1 configured=0") != std::string::npos, "hello before config", hello);
+    // The frame function hands the original's result back to the caller (SDL3's
+    // SDL_GL_SwapWindow returns a bool): between two calls past the hook, its own time.
+    auto real = reinterpret_cast<DWORD(WINAPI*)()>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetTickCount"));
+    const DWORD real_before = real(), hooked = GetTickCount(), real_after = real();
+    check(hooked - real_before <= real_after - real_before,
+          "the hooked call returns the original's result");
     // The hook-test build hooks a host that is no known game build: its own scan says so, and
     // nothing configured the helper from it (native/README.md, "Finding its own addresses").
     check(hello.find(" scan=not_a_build_the_helper_knows addresses=-") != std::string::npos,

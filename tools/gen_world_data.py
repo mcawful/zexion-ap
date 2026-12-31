@@ -128,8 +128,8 @@ ARRAY = len(newgame.START_WITH_ORDER)
 # The section's 27-entry arrays, the start-with array then the pool (docs/re/save-format.md).
 START_WITH, POOL = newgame.START_WITH, newgame.START_WITH + ARRAY
 # Each mode's menu preset in the exe's .rdata, per build: the start-with array, the pool
-# array, and settings 10 to 73, as the mode buttons (0x1458C0) copy them (docs/re/memory.md,
-# "The game-mode panel"). Checked against the fresh saves below, so a wrong address fails.
+# array, and settings 10 to 73 (docs/re/memory.md, "The mode presets' rows in the exe").
+# Checked against the fresh saves below, so a wrong address fails.
 PRESETS = {
     "6d8a94bd4d64": {
         "easy": (0x20D3E8, 0x20D1E0, 0x20D190),

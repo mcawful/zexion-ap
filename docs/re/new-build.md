@@ -85,11 +85,14 @@ the same heading with the new build, beside the old one, never in its place.
    marks assumed unchanged; `client/newgame.py` uses the table only on `DATA_BUILD`. If
    `RandoCells` changed, compare the logic (`randocells.md`, `locations.md`) and have the
    `logic-reviewer` subagent check the world.
-9. **The proxy and the frame hook.** If `SDL2.dll` changed, check that it still imports from
-   `VERSION.dll` by name with no delay-load (`memory.md`, "Loading with the game"). 1.21 ships
-   `SDL3.dll` instead: there the proxy needs that check on the new DLL, and the frame hook,
-   which names `SDL2.dll` (`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`), its call in the new
-   exe.
+9. **The proxy and the frame hook.** The Windows helper hooks the exe's import of
+   `SDL_GL_SwapWindow` from the DLL `ZAP_TARGET_DLL` names (`native/src/dllmain.cpp`):
+   `SDL3.dll`, Zexion 1.21's (B1 ships `SDL2.dll`, which the helper no longer hooks). On a copy
+   of the new exe, check that it still imports that function by name from that DLL, and where it
+   calls it (`memory.md`, "The per-frame call"). If the DLL changed, check that it still imports
+   from `VERSION.dll` by name, with no delay-load, only functions the proxy exports
+   (`memory.md`, "Loading with the game"). The first live run on a build must see both: the
+   proxy loaded for that import, and the hooked call coming once a frame.
 10. **Run every check:** ruff, pytest and AP's world tests (`/preflight`), and the native
     build and its tests (`CLAUDE.md`, "Checks").
 11. **Live-test in the game** on the new build before calling anything working: the client
