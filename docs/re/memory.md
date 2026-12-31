@@ -7,110 +7,117 @@ these numbers. Map cells are this repo's (x, y), or
 as the game shows them (X37 Y18, "Pulsava 37,18"); axes and directions per `randocells.md`,
 "Grid order". Format and statuses per [`README.md`](README.md).
 
+**B4 (Zexion 1.21)** is the build the client and the Windows helper support. Each target's
+address on it is in "Lookup: targets", its patterns' sources in "Pattern sources on B4", and
+the code the helper writes over in "The helper's patches on B4". All of it was read offline
+from a copy of the exe (2026-12-31); **nothing has run in the game on B4**. The entries below
+that name B1 are B1's: every struct offset, field layout, stride and value in them is
+**assumed** to hold on B4 until measured there, but for the few that entry names B4 for.
+
 ## Lookup: targets
 
-Each target in `client/patterns.py`, the address it resolved to on B1 (`Target.rvas`), and
-the heading its facts are under.
+Each target in `client/patterns.py`, the address it resolved to on B4 (`Target.rvas`; offline,
+2026-12-31) and on B1, and the heading its facts are under.
 
-| Target | B1 | Heading |
-|---|---|---|
-| `ailments` | `+0x3E2DC4` | Ailments: the script step that sets them |
-| `ailments_hit_code` | `+0x1CC5C4` | Ailments: the script step that sets them |
-| `ailments_wave_code` | `+0x1CC62C` | Ailments: the script step that sets them |
-| `assist_menu_fn` | `+0x153D20` | The assist menu |
-| `cell_state` | `+0x3E5201` | What decides whether an item appears |
-| `context_init_slot` | `+0x209C98` | Feats and achievements |
-| `copy_entry_fn` | `+0xF7550` | The file select |
-| `current_menu` | `+0xDF82F8` | The game-mode panel: NORMAL / RANDOMIZER |
-| `current_slot` | `+0xCDD080` | Starting a new game; Feats and achievements |
-| `death_fn` | `+0x1D9FA0` | DeathLink |
-| `delete_entry_fn` | `+0xF67F0` | The file select |
-| `draw_layer` | `+0xCE0F78` | The title screen |
-| `ending_join` | `+0x94DED` | Feats and achievements |
-| `ending_unlocks` | `+0x94A7E` | Feats and achievements |
-| `energy_hud_fn` | `+0x1D70C0` | Game functions the helper calls |
-| `equip_panel_fn` | `+0xB2160` | The equipment screen |
-| `equipment_fn` | `+0x12BA90` | The equipment screen |
-| `event_count` | `+0xEAE9A8` | The escape skip; The mission prompt; Received scrap |
-| `event_handlers` | `+0xCDD090` | Received Energy Shields; Received scrap; Keys, the gates and the key markers; The mission prompt |
-| `event_table` | `+0xDF6880` | The escape skip; The mission prompt; Received scrap |
-| `fade` | `+0x3E2AE8` | The mission prompt |
-| `fade_level` | `+0x3E2F43` | The mission prompt |
-| `file_entry_fn` | `+0xE1ED0` | The file select |
-| `file_panel_fn` | `+0xB6920` | The file select |
-| `flags` | `+0x3CF78D` | The flags |
-| `frame_clock` | `+0x3CF750` | Live item objects |
-| `free_slot` | `+0x209798` | Byte patterns |
-| `halt_flag` | `+0x345EF4` | DeathLink |
-| `hd_build_fn` | `+0x88480` | Translated menus and the prompt |
-| `hd_messages` | `+0xEAEE40` | Translated messages |
-| `hd_text_fn` | `+0x1870A0` | Translated messages |
-| `hud_layout_fn` | `+0x1D5470` | Game functions the helper calls |
-| `hud_number_fn` | `+0x1F5B10` | Game functions the helper calls |
-| `inventory` | `+0x3ED47E` | Live inventory: writing an item's byte grants it |
-| `item_name_count` | `+0x346098` | Translation tables |
-| `item_name_offsets` | `+0xC9CF88` | Translation tables |
-| `item_names` | `+0xC9CF58` | Translation tables |
-| `item_pool` | `+0xB6E030` | Live item objects |
-| `item_records` | `+0xCDD068` | Other players' items ("Item records") |
-| `keys_branch` | `+0x168C7D` | The pause screen's KEYS row |
-| `large_count` | `+0xEAEE24` | Translation tables |
-| `last_message` | `+0x3E29F0` | Game functions the helper calls; The mission prompt |
-| `malloc_slot` | `+0x2097A0` | Byte patterns |
-| `map_grid` | `+0x3E469D` | The live map grid flips at the moment of pickup; Map markers |
-| `map_handler` | `+0xCDD5E0` | Map markers |
-| `menu_state` | `+0x345F03` | Telling play from menus, the title screen and death |
-| `message_fn` | `+0x182670` | Game functions the helper calls |
-| `message_slots` | `+0xC961E8` | Translated messages |
-| `newgame_fn` | `+0xA0570` | Starting a new game |
-| `object_pool` | `+0x758440` | Live item objects |
-| `options_back_fn` | `+0x168910` | The pause screen's KEYS row |
-| `palette_table` | `+0xCDF5C0` | Live item objects |
-| `panel_handler_fn` | `+0xAE4D0` | The game-mode panel: NORMAL / RANDOMIZER |
-| `panel_link_fn` | `+0xABB30` | The equipment screen |
-| `pickup_counter` | `+0x3D0168` | A pickup counter updates the instant an item is collected |
-| `pickup_list` | `+0x3D0180` | The pickup record holds the major-item list |
-| `placement_fn` | `+0xF11A0` | Starting a new game |
-| `popup_width_code` | `+0x1F8F6` | Other players' items ("The pickup popup") |
-| `rando_blob` | `+0xCDD6D0` | The loaded save's randomizer section is at +0xCDD6D0 |
-| `rando_marker` | `+0x3E2DD8` | The loaded save's randomizer section is at +0xCDD6D0; Feats and achievements |
-| `rando_menu_fn` | `+0x14B910` | The game-mode panel: NORMAL / RANDOMIZER |
-| `rando_newgame_fn` | `+0xF5160` | Starting a new game |
-| `rando_slots` | `+0x347830` | The loaded save's randomizer section is at +0xCDD6D0 |
-| `randomizer_menu` | `+0xDF7340` | The game-mode panel: NORMAL / RANDOMIZER |
-| `routine_table` | `+0x3CF5F0` | The mission prompt |
-| `save_loaded` | `+0x3D016A` | Telling play from menus, the title screen and death |
-| `seen_marker_code` | `+0x19E5A5` | Map markers |
-| `slot_array` | `+0x230600` | Save data lives in Zexion.exe's static data |
-| `small_count` | `+0x347538` | Translation tables |
-| `small_offsets` | `+0xC9CF68` | Translation tables |
-| `small_text` | `+0xC9CF40` | Translation tables |
-| `sound_fn` | `+0x75E00` | Game functions the helper calls |
-| `sound_system` | `+0x22F370` | Game functions the helper calls |
-| `sprite_sheet_fn` | `+0x74780` | The equipment screen |
-| `sprite_templates` | `+0xDF7110` | Live item objects |
-| `sprite_texture` | `+0xCDD060` | Other players' items ("The `Palettes` file") |
-| `start_cells` | `+0xEB2070` | The game-mode panel: NORMAL / RANDOMIZER ("The start table") |
-| `start_count` | `+0xEAF7CC` | The game-mode panel: NORMAL / RANDOMIZER ("The start table") |
-| `start_flags` | `+0xEAFC20` | The game-mode panel: NORMAL / RANDOMIZER ("The start table") |
-| `stats_context` | `+0x22FC48` | Feats and achievements |
-| `suit_color_fn` | `+0x1EDC00` | Game functions the helper calls |
-| `text_cut_code` | `+0xA85E3` | Game functions the helper calls |
-| `text_link_fn` | `+0xA8620` | The title screen |
-| `text_new_fn` | `+0x92300` | The title screen |
-| `text_place_fn` | `+0xA79E0` | The equipment screen |
-| `text_set_fn` | `+0xA61C0` | The equipment screen |
-| `text_table` | `+0x3CF688` | The scanner |
-| `tr_flag` | `+0xC9CFA1` | Translations; Translation tables |
-| `transition_fn` | `+0xCE0F50` | Starting a new game; The mission prompt; Telling play from menus, the title screen and death |
-| `transition_timer` | `+0xDF6870` | Starting a new game; The mission prompt; Telling play from menus, the title screen and death |
-| `translation` | `+0xC9CF10` | Translation tables |
-| `weapon_strip_fn` | `+0x1BC7A0` | Game functions the helper calls |
-| `weapon_strip_gate` | `+0xCE02BD` | Game functions the helper calls |
-| `widget_handler_fn` | `+0xD0240` | The game-mode panel: NORMAL / RANDOMIZER |
-| `widget_move_fn` | `+0xAA8C0` | The equipment screen |
-| `widget_new_fn` | `+0xAA610` | The equipment screen |
-| `wstring_new_fn` | `+0x17BD0` | Translated menus and the prompt |
+| Target | B4 | B1 | Heading |
+|---|---|---|---|
+| `ailments` | `+0x312A94` | `+0x3E2DC4` | Ailments: the script step that sets them |
+| `ailments_hit_code` | `+0x229ADA` | `+0x1CC5C4` | Ailments: the script step that sets them |
+| `ailments_wave_code` | `+0x229B4E` | `+0x1CC62C` | Ailments: the script step that sets them |
+| `assist_menu_fn` | `+0x1B1400` | `+0x153D20` | The assist menu |
+| `cell_state` | `+0x314ED1` | `+0x3E5201` | What decides whether an item appears |
+| `context_init_slot` | `+0x268C40` | `+0x209C98` | Feats and achievements |
+| `copy_entry_fn` | `+0x11A320` | `+0xF7550` | The file select |
+| `current_menu` | `+0xD28048` | `+0xDF82F8` | The game-mode panel: NORMAL / RANDOMIZER |
+| `current_slot` | `+0xC0CD50` | `+0xCDD080` | Starting a new game; Feats and achievements |
+| `death_fn` | `+0x237AB0` | `+0x1D9FA0` | DeathLink |
+| `delete_entry_fn` | `+0x1195C0` | `+0xF67F0` | The file select |
+| `draw_layer` | `+0xC10C58` | `+0xCE0F78` | The title screen |
+| `ending_join` | `+0x9EF63` | `+0x94DED` | Feats and achievements |
+| `ending_unlocks` | `+0x9EB2E` | `+0x94A7E` | Feats and achievements |
+| `energy_hud_fn` | `+0x234AE0` | `+0x1D70C0` | Game functions the helper calls |
+| `equip_panel_fn` | `+0xBACB0` | `+0xB2160` | The equipment screen |
+| `equipment_fn` | `+0x15A4C0` | `+0x12BA90` | The equipment screen |
+| `event_count` | `+0xE000B8` | `+0xEAE9A8` | The escape skip; The mission prompt; Received scrap |
+| `event_handlers` | `+0xC0CD60` | `+0xCDD090` | Received Energy Shields; Received scrap; Keys, the gates and the key markers; The mission prompt |
+| `event_table` | `+0xD26560` | `+0xDF6880` | The escape skip; The mission prompt; Received scrap |
+| `fade` | `+0x3127B8` | `+0x3E2AE8` | The mission prompt |
+| `fade_level` | `+0x312C13` | `+0x3E2F43` | The mission prompt |
+| `file_entry_fn` | `+0x105200` | `+0xE1ED0` | The file select |
+| `file_panel_fn` | `+0xBF440` | `+0xB6920` | The file select |
+| `flags` | `+0x2FF45D` | `+0x3CF78D` | The flags |
+| `frame_clock` | `+0x2FF420` | `+0x3CF750` | Live item objects |
+| `free_slot` | `+0x268748` | `+0x209798` | Byte patterns |
+| `halt_flag` | `+0x2FF2BD` | `+0x345EF4` | DeathLink |
+| `hd_build_fn` | `+0x8AE30` | `+0x88480` | Translated menus and the prompt |
+| `hd_messages` | `+0xE00550` | `+0xEAEE40` | Translated messages |
+| `hd_text_fn` | `+0x1F7970` | `+0x1870A0` | Translated messages |
+| `hud_layout_fn` | `+0x232F60` | `+0x1D5470` | Game functions the helper calls |
+| `hud_number_fn` | `+0x2526D0` | `+0x1F5B10` | Game functions the helper calls |
+| `inventory` | `+0x31D14E` | `+0x3ED47E` | Live inventory: writing an item's byte grants it |
+| `item_name_count` | `+0xF16B70` | `+0x346098` | Translation tables |
+| `item_name_offsets` | `+0xBCCC58` | `+0xC9CF88` | Translation tables |
+| `item_names` | `+0xBCCC28` | `+0xC9CF58` | Translation tables |
+| `item_pool` | `+0xA9DD00` | `+0xB6E030` | Live item objects |
+| `item_records` | `+0xC0CD38` | `+0xCDD068` | Other players' items ("Item records") |
+| `keys_branch` | `+0x1D0DF7` | `+0x168C7D` | The pause screen's KEYS row |
+| `large_count` | `+0xE00540` | `+0xEAEE24` | Translation tables |
+| `last_message` | `+0x3126C0` | `+0x3E29F0` | Game functions the helper calls; The mission prompt |
+| `malloc_slot` | `+0x268730` | `+0x2097A0` | Byte patterns |
+| `map_grid` | `+0x31436D` | `+0x3E469D` | The live map grid flips at the moment of pickup; Map markers |
+| `map_handler` | `+0xC0D2B0` | `+0xCDD5E0` | Map markers |
+| `menu_state` | `+0xBCCBD6` | `+0x345F03` | Telling play from menus, the title screen and death |
+| `message_fn` | `+0x1F31C0` | `+0x182670` | Game functions the helper calls |
+| `message_slots` | `+0xBC5EB8` | `+0xC961E8` | Translated messages |
+| `newgame_fn` | `+0xA89F0` | `+0xA0570` | Starting a new game |
+| `object_pool` | `+0x688110` | `+0x758440` | Live item objects |
+| `options_back_fn` | `+0x1D0A90` | `+0x168910` | The pause screen's KEYS row |
+| `palette_table` | `+0xC0F290` | `+0xCDF5C0` | Live item objects |
+| `panel_handler_fn` | `+0xB6EC0` | `+0xAE4D0` | The game-mode panel: NORMAL / RANDOMIZER |
+| `panel_link_fn` | `+0xB4150` | `+0xABB30` | The equipment screen |
+| `pickup_counter` | `+0x2FFE38` | `+0x3D0168` | A pickup counter updates the instant an item is collected |
+| `pickup_list` | `+0x2FFE50` | `+0x3D0180` | The pickup record holds the major-item list |
+| `placement_fn` | `+0x112DE0` | `+0xF11A0` | Starting a new game |
+| `popup_width_code` | `+0x1FA5B` | `+0x1F8F6` | Other players' items ("The pickup popup") |
+| `rando_blob` | `+0xC0D3A0` | `+0xCDD6D0` | The loaded save's randomizer section is at +0xCDD6D0 |
+| `rando_marker` | `+0x312AA8` | `+0x3E2DD8` | The loaded save's randomizer section is at +0xCDD6D0; Feats and achievements |
+| `rando_menu_fn` | `+0x1A7250` | `+0x14B910` | The game-mode panel: NORMAL / RANDOMIZER |
+| `rando_newgame_fn` | `+0x117850` | `+0xF5160` | Starting a new game |
+| `rando_slots` | `+0xF18380` | `+0x347830` | The loaded save's randomizer section is at +0xCDD6D0 |
+| `randomizer_menu` | `+0xD270A0` | `+0xDF7340` | The game-mode panel: NORMAL / RANDOMIZER |
+| `routine_table` | `+0x2FF2C0` | `+0x3CF5F0` | The mission prompt |
+| `save_loaded` | `+0x2FFE3A` | `+0x3D016A` | Telling play from menus, the title screen and death |
+| `seen_marker_code` | `+0x20D01F` | `+0x19E5A5` | Map markers |
+| `slot_array` | `+0xE00ED0` | `+0x230600` | Save data lives in Zexion.exe's static data |
+| `small_count` | `+0xF18068` | `+0x347538` | Translation tables |
+| `small_offsets` | `+0xBCCC38` | `+0xC9CF68` | Translation tables |
+| `small_text` | `+0xBCCC10` | `+0xC9CF40` | Translation tables |
+| `sound_fn` | `+0x246E70` | `+0x75E00` | Game functions the helper calls |
+| `sound_system` | `+0x2900C0` | `+0x22F370` | Game functions the helper calls |
+| `sprite_sheet_fn` | `+0x77370` | `+0x74780` | The equipment screen |
+| `sprite_templates` | `+0xD26DF0` | `+0xDF7110` | Live item objects |
+| `sprite_texture` | `+0xC0CD30` | `+0xCDD060` | Other players' items ("The `Palettes` file") |
+| `start_cells` | `+0xF35BD0` | `+0xEB2070` | The game-mode panel: NORMAL / RANDOMIZER ("The start table") |
+| `start_count` | `+0xF3330C` | `+0xEAF7CC` | The game-mode panel: NORMAL / RANDOMIZER ("The start table") |
+| `start_flags` | `+0xF33780` | `+0xEAFC20` | The game-mode panel: NORMAL / RANDOMIZER ("The start table") |
+| `stats_context` | `+0x290D10` | `+0x22FC48` | Feats and achievements |
+| `suit_color_fn` | `+0x24A910` | `+0x1EDC00` | Game functions the helper calls |
+| `text_cut_code` | `+0xB09B2` | `+0xA85E3` | Game functions the helper calls |
+| `text_link_fn` | `+0xB09F0` | `+0xA8620` | The title screen |
+| `text_new_fn` | `+0x9A040` | `+0x92300` | The title screen |
+| `text_place_fn` | `+0xAFD70` | `+0xA79E0` | The equipment screen |
+| `text_set_fn` | `+0x98990` | `+0xA61C0` | The equipment screen |
+| `text_table` | `+0x2FF358` | `+0x3CF688` | The scanner |
+| `tr_flag` | `+0xBCCC71` | `+0xC9CFA1` | Translations; Translation tables |
+| `transition_fn` | `+0xC10C30` | `+0xCE0F50` | Starting a new game; The mission prompt; Telling play from menus, the title screen and death |
+| `transition_timer` | `+0xD26550` | `+0xDF6870` | Starting a new game; The mission prompt; Telling play from menus, the title screen and death |
+| `translation` | `+0xBCCBE0` | `+0xC9CF10` | Translation tables |
+| `weapon_strip_fn` | `+0x219AD0` | `+0x1BC7A0` | Game functions the helper calls |
+| `weapon_strip_gate` | `+0xC0FF9D` | `+0xCE02BD` | Game functions the helper calls |
+| `widget_handler_fn` | `+0xE7A10` | `+0xD0240` | The game-mode panel: NORMAL / RANDOMIZER |
+| `widget_move_fn` | `+0xB2CF0` | `+0xAA8C0` | The equipment screen |
+| `widget_new_fn` | `+0xB2B00` | `+0xAA610` | The equipment screen |
+| `wstring_new_fn` | `+0x17E30` | `+0x17BD0` | Translated menus and the prompt |
 
 ## Save data lives in Zexion.exe's static data
 
@@ -409,7 +416,7 @@ have each effect.
 | Value | **One state handler sets both.** Object scripts (the `Enemies` file's states: "Keys, the gates and the key markers") run a handler by the state's type from the table at `+0xDF68B0` (filled from `0x6F8D3`; "Received scrap"). Type 74's is `0x46BE0`, which acts on the current player (`[+0xCDF5B8]`, the player state at `+0x3EC3F0`: "DeathLink") by the op at the state's `+0x2E`. Ops 4 and 5 are the two ailments. Their duration in frames is (a random number modulo (int `[+0x48]` + 1) + `[+0x44]`) × `[+0x4C]` (floats from the state's `+0x44`), and `[+0x50]` not 0 makes the op set the timer even when it is already higher (`0x47910` to `0x47AE6`). Before the op the handler runs `0x461D0` (a per-frame count of state steps, the game's runaway check) and `0x43B50`, the state's entry step: it plays the state's sound (`+0x34`) at the object's position (`+0x558`, `+0x560`) and sets the object's animation from `+0x30` and `+0x32` through its sprite data (`+0x1E8`, `+0x1A8`); it also scales the object's `+0x218` to `+0x22C` by the state's `+0xC` to `+0x18`. So calling the handler needs a live object of the game's own. |
 | | **Only two states run them**, of the 14,300: 2857 (op 4, 240 frames, sound 26) and 2902 (op 5, 251 frames, no sound of its own, but it chains to 2904, which plays sound 82: "The Balorb's disorienting wave"). Each is an object type's contact state, the type record's `+0x156`, which the spawner `0x44B60` copies to the object's `+0x340` (`0x452A5`): 2857 is type 381's, 2902 type 387's. **The `Enemies` types behind the Database entries:** a type record's `+0x168` is its Database entry, the index of the `Text` file's 176-byte records ("The scanner"), which the game marks unlocked at `+0xCDFC80` + entry when the object is set up (`0x45E2B` to `0x45E4A`). Type 381 is entry 156, PHAZO; type 386 entry 159, BALORB; type 1251 entry 200, SPHERALOS; each is the only type naming its entry. |
 | | **The contact path.** The touch routine (`0x1E620`), for touch kind 1 (the hitbox's `+0x134`), runs the touching object's contact state as `handler[state type](object, state)`, the states being `[+0xDF68A8]` + state × `0x6C`. With the object's contact damage (`+0x2A6`, set from the type's `+0x20` at `0x450E0`) at −1 it runs it at once, also while the player is invulnerable (`+0xD22` above 0) (`0x1E701` to `0x1E754`); otherwise it deals the damage and then runs it (`0x1EB3F` to `0x1EB67`). Types 381 and 387 have −1, so neither touch hurts. |
-| | **AILMENTS.** The assist settings DAMAGE, MISSILES, BOMBS, IFRAMES and AILMENTS ("The assist menu") are 16-bit words at `+0x3E2DBC` to `+0x3E2DC4`, each with the highest value used `0xC` bytes on (`+0x3E2DC8` to `+0x3E2DD0`, kept at `0xA0425` to `0xA044C`). That `+0x3E2DC4` is AILMENTS is inferred from the order of the labels, with DAMAGE's place confirmed by its use: the contact damage tests `+0x3E2DBC` and scales by the float at `+0x3E2DB4` (`0x1E78D` to `0x1E7C8`). The load routine writes `+0x3E2DC4` (`0x9DB72`; that it comes from the save is assumed). The client locates it by byte pattern (target `ailments`: "Pattern sources"); the helper's traps do not read it, but check that the per-frame tests they patch load it (`trap::ailments_reads`; `native/README.md`, "Traps"). At 0 both effects run in full. At 1 the disruption counts down 3 a frame instead of 1, and the disorientation is cut to 60 frames. At 2 the disruption ends the frame after it starts, and op 5 does nothing (`0x47A3A`). The per-frame part is `0x1CC5C4` to `0x1CC658`. It read 0 in the owner's slot 1. **The per-frame tests** (`0x1CC5C4` to `0x1CC661`): for the disruption, `movzx ecx, [AILMENTS]`, `cmp cx, r12w` (1), `jne +0x16` past the countdown of 3 (`0x1CC5CF`), then (after a second load, `0x1CC5DE`) `cmp cx, 2`, `jne +9` past the store of 0 (`0x1CC5ED`); for the disorientation, the same load, `cmp cx, r12w`, `jne +0x19` past the cut to 60 (`r15`, `0x1CC637`), then a second load (`0x1CC64B`), `cmp cx, 2`, `jne +9` past the store of 0 (`0x1CC656`). Making each `jne` (75) a `jmp` (EB) skips what AILMENTS does to that timer and leaves the rest of the countdown, the end's sound and invulnerability included, as at NORMAL (by disassembly, 2026-11-11; the helper's trap patch, `native/README.md`, "Traps"; working in game 2026-11-11 (`lab/ap/live60`, B1): with REDUCED set, read-only reads of `+0x1CC5C4` 2 s after a Disruption Trap showed both `jne`s as `EB` and the disorientation's site untouched, and 18 s after, both `75` again; the trap ran its full length, as a Disorient Trap did with IMMUNE (the owner)). **Measured since** (2026-11-11, the traps' in-game run, `lab/ap/live59` slot 7): the menu's three settings are NORMAL, REDUCED and IMMUNE (the owner), and the word at `+0x3E2DC4`, found by the client's `ailments` pattern in the running game (`check_patterns.py --live`: `Zexion.exe+0x3e2dc4`), read `01 00` with REDUCED set and `02 00` with IMMUNE (`memscan.py read`, read-only); a Disorient Trap then reversed the controls for about a second, and with IMMUNE did nothing but its sound (the owner). |
+| | **AILMENTS.** The assist settings DAMAGE, MISSILES, BOMBS, IFRAMES and AILMENTS ("The assist menu") are 16-bit words at `+0x3E2DBC` to `+0x3E2DC4`, each with the highest value used `0xC` bytes on (`+0x3E2DC8` to `+0x3E2DD0`, kept at `0xA0425` to `0xA044C`). That `+0x3E2DC4` is AILMENTS is inferred from the order of the labels, with DAMAGE's place confirmed by its use: the contact damage tests `+0x3E2DBC` and scales by the float at `+0x3E2DB4` (`0x1E78D` to `0x1E7C8`). The load routine writes `+0x3E2DC4` (`0x9DB72`; that it comes from the save is assumed). The client locates it by byte pattern (target `ailments`: "Pattern sources on B4"; on B1, "Pattern sources on B1"); the helper's traps do not read it, but check that the per-frame tests they patch load it (`trap::ailments_reads`; `native/README.md`, "Traps"). At 0 both effects run in full. At 1 the disruption counts down 3 a frame instead of 1, and the disorientation is cut to 60 frames. At 2 the disruption ends the frame after it starts, and op 5 does nothing (`0x47A3A`). The per-frame part is `0x1CC5C4` to `0x1CC658`. It read 0 in the owner's slot 1. **The per-frame tests** (`0x1CC5C4` to `0x1CC661`): for the disruption, `movzx ecx, [AILMENTS]`, `cmp cx, r12w` (1), `jne +0x16` past the countdown of 3 (`0x1CC5CF`), then (after a second load, `0x1CC5DE`) `cmp cx, 2`, `jne +9` past the store of 0 (`0x1CC5ED`); for the disorientation, the same load, `cmp cx, r12w`, `jne +0x19` past the cut to 60 (`r15`, `0x1CC637`), then a second load (`0x1CC64B`), `cmp cx, 2`, `jne +9` past the store of 0 (`0x1CC656`). Making each `jne` (75) a `jmp` (EB) skips what AILMENTS does to that timer and leaves the rest of the countdown, the end's sound and invulnerability included, as at NORMAL (by disassembly, 2026-11-11; the helper's trap patch, `native/README.md`, "Traps"; working in game 2026-11-11 (`lab/ap/live60`, B1): with REDUCED set, read-only reads of `+0x1CC5C4` 2 s after a Disruption Trap showed both `jne`s as `EB` and the disorientation's site untouched, and 18 s after, both `75` again; the trap ran its full length, as a Disorient Trap did with IMMUNE (the owner)). **Measured since** (2026-11-11, the traps' in-game run, `lab/ap/live59` slot 7): the menu's three settings are NORMAL, REDUCED and IMMUNE (the owner), and the word at `+0x3E2DC4`, found by the client's `ailments` pattern in the running game (`check_patterns.py --live`: `Zexion.exe+0x3e2dc4`), read `01 00` with REDUCED set and `02 00` with IMMUNE (`memscan.py read`, read-only); a Disorient Trap then reversed the controls for about a second, and with IMMUNE did nothing but its sound (the owner). |
 | | **What clears them.** No other code names either timer: a linear sweep of `.text` finds 18 references to `+0xDC2` and 13 to `+0xDC4`, all accounted for here and under the next two headings. One more store covers both without naming them: the start-up init `0x1E1030` (its one caller `0x78581`) zeroes player `+0xDC0` to `+0xDC7` with one 64-bit store, `mov [+0x3ED1B0], r12` with `r12` 0 (`0x1E3872`; found by the planning session's check of this heading, 2026-11-11, and read again by the traps' session; harmless to a trap, as it runs at start-up). The player reset `0x1F9970` zeroes both (one 32-bit store, `0x1F9B89`) with the shield's strength `+0x103C`. It is reached through `0x1F9CE0` from the load routine `0x9C630` (`0x9C944`), the randomizer's new-game routine `0xF5160` (`0xF51CA`), and 19 other call sites not traced. `0x1F9CE0` calls the reset first, on every path (`0x1F9CF4`), so its other callers reset the timers too: RELOAD FROM CHECKPOINT's callback, with the menu up (`0xA311A`), and the save at a save point (`0x1FC86C`, in `0x1FC840`, with 0: "The mission prompt"), so a save ends a running effect (by disassembly, 2026-11-13; not seen in game). In game (2026-11-11), a load reset a trap's timer about a second after its menu closed, after a teleport that read as play; its record named RELOAD FROM CHECKPOINT, but it was TELEPORT TO START (the owner, 2026-11-14), whose load comes after a 60-frame countdown ("Telling play from menus, the title screen and death"). Touch kind 6 (`0x201BC`) sets energy to its maximum (`+0xCEA` = `+0xCEC`) and each timer that is above 0 to 1 (`0x2022F` to `0x20258`), so both end on the next frame. It also copies the object's `+0x1EA` and `+0x1EC` to `+0x3D019C` and `+0x3D019E`; from what it does it is assumed to be a save station or a recharge point, not seen. The per-frame player update `0x1CBE60` counts the timers down; it is not called while paused (live: both held through the pause menu). |
 | | **Checked again** (2026-11-11, the session that added the traps, over the same exe copy): op 4's and op 5's writes as above, with the handler's registers from its setup (`0x46CFF` to `0x46D4C`: `r15d` 0, `r9d` 5, `r14d` 10, `r12d` 2, `xmm9` 0) and the two sounds' arguments: op 4's sound 50 at the player's position with volume 0.7 (the float at `0x21739C`), pitch −1.0 (`0x217D98`), then 0 and 8 (`0x4797F` to `0x479E4`); the entry step's state sound (`0x43B69` to `0x43BBC`) at the object's position with the state's volume (`+0x38`), pitch −1.0, then 8 and 16. States 2857 and 2902 in the `Enemies` copy: `+0x44` 240 and 251, `+0x48` 0 (so the random part is always 0), `+0x4C` 1.0, `+0x50` 0, `+0x38` 1.0. The strength drop is the duration / 60 by the game's multiply (`0x88888889`, shift 5), 4 for 240, in op 4's order: `+0xD1E` = 5, then the 32-bit strength less 4 with no floor (it can go below 0), then sound 50, then `0x204510(+0x3E2D88, 5000, 5000, 2, 10)`. Op 5's `+0xDDB` step is C's signed `%`: (`+0xDDB` + 4) % 8 of the byte as signed (`0x47AAF` to `0x47AC7`). Op 4 reads no AILMENTS. |
 | Status | measured (by disassembly and the `Enemies`, `Text` and `AreaEvents` copies: the handler, its ops, the only two states, the contact path, the Database links, the clears; live: the player pointer, both timers' values and durations, held while paused, cleared by a reload, AILMENTS read 0, 2026-11-11; checked again by disassembly, with the ops' registers and sound arguments and the states' fields, 2026-11-11); measured (that `+0x3E2DC4` is AILMENTS: 1 at REDUCED and 2 at IMMUNE, live, 2026-11-11; until then inferred from the labels' order); working in game (the AILMENTS tests' per-frame patch: with REDUCED set, both `jne`s read as `EB` 2 s after a Disruption Trap and as `75` again 18 s after, the trap ran its full length, and a Disorient Trap did with IMMUNE: 2026-11-11, B1, `lab/ap/live60`, the owner's reports; `native/README.md`, "Traps"); assumed ( touch kind 6 is a save station or recharge point, not seen; that the load takes AILMENTS from the save) |
@@ -831,7 +838,7 @@ from these rows. They are RVAs, one build's each, and nothing live uses them.
 
 | Field | |
 |---|---|
-| Value | Byte patterns for the targets the translations need, in `client/patterns.py` since 2026-11-02 (the helper's config keys among them: `translation`, `tr_flag`, `small_text`, `small_offsets`, `item_names`, `item_name_offsets`, `small_count`, `item_name_count`, `hd_messages`, `message_slots`, `hd_text_fn`, `hd_build_fn`, `wstring_new_fn`, and `large_count` since the Feats title in a translation, which an older cache may lack; the other six, which nothing reads, are recorded here only: they were in `client/patterns.py` too, as `TOOL_TARGETS`, until 2026-11-04). Each is `rip` (the field's offset in the match, then where its instruction ends; addend 0 unless given) or `at`, in the form `tools/make_pattern.py` prints. Struct offsets from these: "Translation tables", "Translated messages", "Translated menus and the prompt". Every target has two or more patterns from different code, as `client/patterns.py` wants; the counts' second patterns come from the `Objects` and `Text` loader `0x1DDA00`, which reads ItemNames' and Database's counts from those files (`0x1DE03C`, `0x1DE2F8`: 2 bytes each), and sizes LargeText's from its count (`0x1DE35A`), and from two readers (`0x16EFA7`, `0x1F122`). |
+| Value | B1's byte patterns for the targets the translations need, in `client/patterns.py` from 2026-11-02 to commit `fa5e843` (it now holds B4's: "Pattern sources on B4") (the helper's config keys among them: `translation`, `tr_flag`, `small_text`, `small_offsets`, `item_names`, `item_name_offsets`, `small_count`, `item_name_count`, `hd_messages`, `message_slots`, `hd_text_fn`, `hd_build_fn`, `wstring_new_fn`, and `large_count` since the Feats title in a translation, which an older cache may lack; the other six, which nothing reads, are recorded here only: they were in `client/patterns.py` too, as `TOOL_TARGETS`, until 2026-11-04). Each is `rip` (the field's offset in the match, then where its instruction ends; addend 0 unless given) or `at`, in the form `tools/make_pattern.py` prints. Struct offsets from these: "Translation tables", "Translated messages", "Translated menus and the prompt". Every target has two or more patterns from different code, as `client/patterns.py` wants; the counts' second patterns come from the `Objects` and `Text` loader `0x1DDA00`, which reads ItemNames' and Database's counts from those files (`0x1DE03C`, `0x1DE2F8`: 2 bytes each), and sizes LargeText's from its count (`0x1DE35A`), and from two readers (`0x16EFA7`, `0x1F122`). |
 | | **`translation`** (`+0xC9CF10`, the translation object (buffers, offset tables, flags)): from `0x785C2`, `rip` 3, 7: `48 8D 15 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 66 0F 6F 05 ?? ?? ?? ?? 4C 8D 45 AF`; from `0xCB9AC`, `rip` 3, 7: `48 8D 15 ?? ?? ?? ?? 48 8D 8D 58 01 00 00 E8 ?? ?? ?? ?? 44 0F B6 F0` |
 | | **`tr_flag`** (`+0xC9CFA1`, 1 while a translation is on): from `0x1F857`, `rip` 3, 7: `44 38 3D ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 48 0F BF 96 E8 01 00 00`; from `0x1820AE`, `rip` 3, 7: `40 38 3D ?? ?? ?? ?? 74 49 48 63 83 E0 01 00 00`; from `0x1870E3`, `rip` 2, 7: `80 3D ?? ?? ?? ?? 00 4E 8D 34 3E 74 1A F2 0F 10 05 ?? ?? ?? ??` |
 | | **`small_text`** (`+0xC9CF40`, SmallText.txt's wide buffer): from `0x8AC5B`, `rip` 3, 7: `48 8B 05 ?? ?? ?? ?? 0F 57 C0 49 89 5B 08 0F 11 44 24 38`; from `0x187C0B`, `rip` 3, 7: `48 8B 05 ?? ?? ?? ?? 48 8D 4C 24 60 41 B8 00 03 00 00 48 8D 14 50 E8 ?? ?? ?? ?? 8B 86 10 02 00 00`; from `0x1FC403`, `rip` 3, 7: `48 8B 0D ?? ?? ?? ?? 48 8D 0C 41 EB 07 48 8D 0D ?? ?? ?? ??` |
@@ -873,20 +880,20 @@ from these rows. They are RVAs, one build's each, and nothing live uses them.
 
 | Field | |
 |---|---|
-| Value | Ninety-seven targets, each a `Target` in `client/patterns.py`: its patterns (where each comes from on B1: "Pattern sources" below) and, in `Target.rvas`, the address it resolved to on each build (for checks only; `tests/test_patterns.py` holds a digest of them all to compare with). "Lookup: targets" at the top of this page gives each target's heading. The client attaches with `patterns.CLIENT_TARGETS`, which is every target (`TARGETS`: the client reads `pickup_counter` too), and gives the helper all of those but the two it alone uses (`CLIENT_ONLY_TARGETS`: `cell_state` and `pickup_counter`). |
-| | **Checks.** Each is found by two to four patterns from different code; `client/game.py` requires every pattern to match exactly once in `.text` (overlapping matches counted) and all to lead to the same address, or it refuses to run; but for the client's two optional targets (`CLIENT_ONLY_TARGETS`: `cell_state` and `pickup_counter`), without either of which the client still attaches and only the marking of other players' items stops (`Game.attach`'s `optional`; a read of a missing one raises `PatternError`). The RE tools attach with every target required. Except the patterns of kind `at` (the match is the target's own bytes: a function's start, or an instruction, with an addend when the match starts before or after it: `keys_branch` `+0x7`, `popup_width_code` `+0x19`, `ending_unlocks` `+0x4E` and `-0xD`, `ending_join` `+0x7`, `seen_marker_code` `+0x19` and `-0x32`, `text_cut_code` `+0xE` and `+0xEA`), only instruction-pointer-relative references are used. Before scanning, it identifies the build from the PE header (TimeDateStamp `0x6A3F82DE`, SizeOfImage `0x1204000` on B1) and refuses builds not listed in `client/patterns.py`, since a patch could keep the code and change what the bytes mean. The randomizer section is validated before use (154 distinct cells on the map, 155 with Secret Shuffle, sorted by y then x; a zero gap; item IDs 0 to 50: `client/game.py`, `parse_seed`). |
-| | **How they are chosen.** A call site resolves like any instruction-pointer-relative reference (`call rel32`), and most functions also get a pattern over their own start. Where a pattern refers to a field inside the target rather than its start, another refers to the start, so a layout change makes them disagree (`rando_blob`'s third pattern reads a settings field `0x6C4` into it; `start_cells` and `start_flags`, with one reference of their own each, take the count's pattern plus their distance from it on B1; `item_pool` and `object_pool` come from the next-free-slot number right after each pool, with a negative addend). Wildcards cover every relative or image-base address, and in a few patterns a short jump's distance. `malloc_slot` (`+0x2097A0`) and `free_slot` (`+0x209798`), with no fact row of their own, are the import slots of the C runtime's `malloc` and `free` (from calls at `0x89FD2` and `0x1B4E8C`; disassembly, B1), only read. |
-| | **The helper's own scan.** Since the helper finds its own addresses (`native/src/findaddr.cpp`), the same patterns are scanned there: `tools/gen_native_patterns.py` writes the 95 targets the helper takes (all but `CLIENT_ONLY_TARGETS`) into `native/src/findaddr_patterns.h`, 248 patterns, each as the client reads it (text, field offset, kind, end of the instruction, addend), and none of `Target.rvas`. The rules are `locate_all`'s: every pattern once in `.text` (overlapping matches counted), all to one address, the `rip` field read as a signed 32-bit offset from the instruction's end. Measured on B1, 2026-11-20 (a copy of the exe, `lab/data/6d8a94bd4d64/Zexion.exe`, the helper's scanner built from this repo's `native/` in Release): all 95 targets found, at the RVAs the client's `locate_all` finds (`tests/test_native_scan.py`), in about 200 ms (205 ms `find_all`, 197 ms `find_in_image`, Release). Not measured: the same scan on the loaded game's memory (`.text` read fault-safe from the process), or a Linux counterpart (the Linux helper uses the game's symbols: `docs/re/linux.md`). |
-| Status | measured on B1: every target matches once offline (`tools/check_patterns.py` on the exe copy) and live, `cell_state` (added 2026-11-14: "What decides whether an item appears") the same day (`check_patterns.py --live`: the client does not give it to the helper), `pickup_counter` live since 2026-10-21 through the tools and read by the client since 2026-11-15 (its patterns unchanged; offline again that day, "matches B1"; the client's read not run in game), the others by `--live`, or the client resolving them in the running game to configure the helper, the traps' three, `ailments` live 2026-11-11 (`lab/ap/live59`) and `ailments_hit_code` and `ailments_wave_code` the same day (`check_patterns.py --live`, `lab/ap/live60`), each once. First live use by group: the first seven (the five data targets equal to the loaded save byte for byte, then `menu_state` and `save_loaded`), 2026-10-21; `rando_marker`, the grant and new-game targets, the ARCHIPELAGO choice's and `flags`, 2026-10-22; the escape skip's, the start table's, live item objects', the sprite texture, the popup width, the area-event handlers, DeathLink's, ASSIST's and the object pool, 2026-10-23; the OS Install Disks goal's thirteen (the scanner's Text table, the equipment screen's ten, the mission prompt's routine table, the KEYS branch) and the file select's five, 2026-10-24; the title screen's three and `map_handler`, 2026-10-25; Feats and achievements' four (`ending_unlocks`, `ending_join`, `stats_context`, `context_init_slot`), 2026-10-26; `fade` and `fade_level`, 2026-10-27; `seen_marker_code`, 2026-10-28 (`check_patterns.py --live`, and `lab/mapmarks-flash/seen_probe.py` reading the game's 50 bytes there, the helper 0.30.0 from develop loaded at the title); the translations' 20, 2026-11-02 (resolved live by `Game.attach`: "Translation patterns"); `options_back_fn`, 2026-11-03 (`check_patterns.py` on the exe copy: "matches B1"; live the same day, `check_patterns.py --live` with the 1.0.0 RC running: once, at `Zexion.exe+0x168910`); `pickup_list`, 2026-11-03, offline (the same); live inferred, 2026-11-04 (an AP save's ITEMS row filled on develop 1acaaaf's build, which only a `pickup_list` a client resolved does: "The pickup record holds the major-item list"); `text_cut_code`, 2026-11-08, offline (`check_patterns.py` on the exe copy: "matches B1") and live the same day (resolved by the client to configure the helper, whose patch then read back at `Zexion.exe+0xA85E3`). The helper's own scan (the row above): measured offline on B1 (2026-11-20), 95 of 95 found at the client's RVAs; not measured live (the scan on the loaded game's memory, in the game); `tests/test_native_scan.py` skips without `ZEXION_EXE`, so CI never runs the real-exe check. |
-| Method | `tools/make_pattern.py` on a copy of the exe (references found by disassembling each function from the unwind table; windows grown instruction by instruction until unique, at least 12 fixed bytes; for a function, its call sites and its own start, kind `at`); `tools/check_patterns.py lab/data/6d8a94bd4d64/Zexion.exe`. The helper's scan: `native/build/Release/zap_findaddr_tests.exe` (and `Debug`) with `ZEXION_EXE` naming the exe copy and `ZEXION_SCAN_OUT` a file for the `key=rva` lines, then `.venv/Scripts/python -m pytest tests/test_native_scan.py` with `ZEXION_EXE` set, which compares those lines with `game.locate_all` on the same file; the test also runs `find_in_image` on the copy mapped as an image (`SEC_IMAGE`). |
-| Build | B1 |
-| Evidence | **2026-10-21:** `check_patterns.py` printed "matches B1" for the morning's five targets offline; `--live` with slot 28 loaded resolved the same addresses, and the inventory (51 bytes), map grid (2,916), randomizer section (2,312) and slot 28's block in the slot array (37,896) were identical to `Save Game 28.sav` (copy `lab/work/slot28-live-check.sav`); the pickup counter read 1, as saved at `0x935A`. A second live run after the review fixes identified the build as B1, resolved all patterns including the three for the randomizer section, and the validated seed (154 locations and their items), inventory, map and counter again equaled the save (`lab/work/slot28-live-check2.sav`). The two state targets were added later that day: both matched B1 offline, and live they resolved to `+0x345F03` and `+0x3D016A` with the rest unchanged and the seed again valid. **2026-10-22:** the new-game watch's four targets offline (all twenty-three agreeing), then the ARCHIPELAGO choice's seven (all thirty), which the client resolved live to configure the helper for the ARCHIPELAGO run (`lab/ap/live3/client.log`), the watch's four for the run before it; `flags` offline and in the goal run (`lab/ap/live6/client.log`); `event_table` and `event_count` offline (thirty-three agreeing); the eleven grant targets offline (nineteen agreeing); `rando_marker` offline, and live (first with patterns at `0x9C923` and `0xF26DF`, since replaced by sturdier ones, which matched offline) resolving to `+0x3E2DD8` and reading 1 with slot 7 loaded. **2026-10-23:** `event_table` and `event_count` live for the escape skip (`lab/ap/live7/`); `death_fn`, `halt_flag`, `assist_menu_fn` and `object_pool` with `check_patterns.py --live`. **2026-10-24:** the OS Install Disks goal's (`lab/ap/live22/client2.log`, `lab/ap/live23/client.log` to `client7.log`, the helper configured and working) and the file select's (`lab/ap/live23/client10.log` to `client14.log`). **2026-10-25:** the title screen's three (helper 0.22.0) and `map_handler` (helper 0.25.1). **2026-10-26:** Feats and achievements' four, offline: "matches B1" for each, every pattern once (`ending_unlocks` from the routine's start, from its one call at `0xCDCB4`, and from the code after the bytes the helper writes, so none depends on them); live, resolved by the client to configure the helper, which patched the ending and hooked the slot at them (`lab/ap/live33/`, "Feats and achievements"). **2026-10-27:** `fade` and `fade_level`, offline: "matches B1" for each, every pattern once (`fade` from the main loop's call of the stepper, a menu's close and the prompt builder's store of the target; `fade_level` from `0x1ECC20`, which sets it, and the stepper, which reads it against the target); live, resolved by the client run from source to configure the helper, which then turned its fade back after a save (`lab/ap/fade2/client.log`, "The mission prompt"). The targets' first commits: `git log -S` on `client/patterns.py` (`0b8e860` and `7523916`, 2026-10-21; `af5278d`, `rando_marker`, 2026-10-22). **2026-11-03:** `check_patterns.py` on the exe copy printed `pickup_list RVA 0x3d0180 matches B1` (each of its three patterns matching once). **2026-11-14:** `cell_state` offline, "matches B1", and `check_patterns.py --live` with the lab seed's save in play: every target resolved, `cell_state` at `Zexion.exe+0x3e5201` (`lab/ingame-collected-checks.md`). **2026-11-15:** `check_patterns.py` on the exe copy again, every target "matches B1", `pickup_counter` and `transition_timer` among them (both now read by the client's marking). **2026-11-20 (the helper's scan):** the helper's scanner (this repo's `native/`: the scan at 8510227, the mapped-image figures at 35ba131; MSVC, Release and Debug) on `lab/data/6d8a94bd4d64/Zexion.exe` (the exe copy, SHA-256 `6d8a94bd4d64…`, B1): all 95 targets found, none missing, the same RVAs as the client's `locate_all`; `find_all` on the file's `.text` 205 ms Release, 382 ms Debug; `find_in_image` on the mapped image 197 ms Release, 407 ms Debug; the development PC. |
+| Value | Ninety-seven targets, each a `Target` in `client/patterns.py`: its patterns (where each comes from: "Pattern sources on B4" below) and, in `Target.rvas`, the address it resolved to on each known build, now B4 alone (for checks only; `tests/test_patterns.py` holds a digest of them all to compare with). "Lookup: targets" at the top of this page gives each target's heading. The client attaches with `patterns.CLIENT_TARGETS`, which is every target (`TARGETS`: the client reads `pickup_counter` too), and gives the helper all of those but the two it alone uses (`CLIENT_ONLY_TARGETS`: `cell_state` and `pickup_counter`). |
+| | **Checks.** Each is found by two to four patterns from different code; `client/game.py` requires every pattern to match exactly once in `.text` (overlapping matches counted) and all to lead to the same address, or it refuses to run; but for the client's two optional targets (`CLIENT_ONLY_TARGETS`: `cell_state` and `pickup_counter`), without either of which the client still attaches and only the marking of other players' items stops (`Game.attach`'s `optional`; a read of a missing one raises `PatternError`). The RE tools attach with every target required. Except the patterns of kind `at` (the match is the target's own bytes: a function's start, or an instruction, with an addend when the match starts before or after it: `keys_branch` `+0x7`, `popup_width_code` `+0x19`, `ailments_hit_code` `+0x11`, `ailments_wave_code` `-0x32`, `ending_unlocks` `+0x4E` and `-0xD`, `ending_join` `+0x7`, `seen_marker_code` `+0x19` and `-0x2E`, `text_cut_code` `+0xE` and `+0xFE`), only instruction-pointer-relative references are used. Before scanning, it identifies the build from the PE header (TimeDateStamp `0x6B35C4BF`, SizeOfImage `0x1291000` on B4) and refuses builds not listed in `client/patterns.py`, since a patch could keep the code and change what the bytes mean; 1.20's B1 (`0x6A3F82DE`, `0x1204000`) is refused with a message of its own. The randomizer section is validated before use (154 distinct cells on the map, 155 with Secret Shuffle, sorted by y then x; a zero gap; item IDs 0 to 50: `client/game.py`, `parse_seed`). |
+| | **How they are chosen.** A call site resolves like any instruction-pointer-relative reference (`call rel32`), and most functions also get a pattern over their own start. Where a pattern refers to a field inside the target rather than its start, another refers to the start, so a layout change makes them disagree (`rando_blob`'s first pattern reads a settings field `0x6C4` into it; `start_cells` and `start_flags`, with one reference of their own each, take the count's pattern plus their distance from it; `item_pool` and `object_pool` come from the next-free-slot number right after each pool, with a negative addend). Wildcards cover every relative or image-base address, and in a few patterns a short jump's distance. `malloc_slot` (`+0x268730` on B4) and `free_slot` (`+0x268748`), with no fact row of their own, are the import slots of the C runtime's `malloc` and `free` (from calls at `0x8C9B3` and `0x1188C3`, and at `0x55B4` and `0x6318`; disassembly, B4), only read. |
+| | **The helper's own scan.** Since the helper finds its own addresses (`native/src/findaddr.cpp`), the same patterns are scanned there: `tools/gen_native_patterns.py` writes the 95 targets the helper takes (all but `CLIENT_ONLY_TARGETS`) into `native/src/findaddr_patterns.h`, 230 patterns, each as the client reads it (text, field offset, kind, end of the instruction, addend), and none of `Target.rvas`. The rules are `locate_all`'s: every pattern once in `.text` (overlapping matches counted), all to one address, the `rip` field read as a signed 32-bit offset from the instruction's end. Measured on B4, 2026-12-31 (a copy of the exe, `lab/data/ddf529305701/Zexion.exe`, Release): all 95 found, at the RVAs the client's `locate_all` finds, in 254 ms (`find_all`; 253 ms `find_in_image`). Measured on B1 with B1's patterns, 2026-11-20 (a copy of the exe, `lab/data/6d8a94bd4d64/Zexion.exe`, the helper's scanner built from this repo's `native/` in Release): all 95 targets found, at the RVAs the client's `locate_all` finds (`tests/test_native_scan.py`), in about 200 ms (205 ms `find_all`, 197 ms `find_in_image`, Release). Not measured: the same scan on the loaded game's memory (`.text` read fault-safe from the process), or a Linux counterpart (the Linux helper uses the game's symbols: `docs/re/linux.md`). |
+| Status | **B4:** measured offline (2026-12-31): every pattern of the 97 targets (234) matches once and each target's agree; **not run in the game** (no live read, no `check_patterns.py --live`, no helper loaded). **B1**, with the patterns it had: every target matches once offline (`tools/check_patterns.py` on the exe copy) and live, `cell_state` (added 2026-11-14: "What decides whether an item appears") the same day (`check_patterns.py --live`: the client does not give it to the helper), `pickup_counter` live since 2026-10-21 through the tools and read by the client since 2026-11-15 (its patterns unchanged; offline again that day, "matches B1"; the client's read not run in game), the others by `--live`, or the client resolving them in the running game to configure the helper, the traps' three, `ailments` live 2026-11-11 (`lab/ap/live59`) and `ailments_hit_code` and `ailments_wave_code` the same day (`check_patterns.py --live`, `lab/ap/live60`), each once. First live use by group: the first seven (the five data targets equal to the loaded save byte for byte, then `menu_state` and `save_loaded`), 2026-10-21; `rando_marker`, the grant and new-game targets, the ARCHIPELAGO choice's and `flags`, 2026-10-22; the escape skip's, the start table's, live item objects', the sprite texture, the popup width, the area-event handlers, DeathLink's, ASSIST's and the object pool, 2026-10-23; the OS Install Disks goal's thirteen (the scanner's Text table, the equipment screen's ten, the mission prompt's routine table, the KEYS branch) and the file select's five, 2026-10-24; the title screen's three and `map_handler`, 2026-10-25; Feats and achievements' four (`ending_unlocks`, `ending_join`, `stats_context`, `context_init_slot`), 2026-10-26; `fade` and `fade_level`, 2026-10-27; `seen_marker_code`, 2026-10-28 (`check_patterns.py --live`, and `lab/mapmarks-flash/seen_probe.py` reading the game's 50 bytes there, the helper 0.30.0 from develop loaded at the title); the translations' 20, 2026-11-02 (resolved live by `Game.attach`: "Translation patterns"); `options_back_fn`, 2026-11-03 (`check_patterns.py` on the exe copy: "matches B1"; live the same day, `check_patterns.py --live` with the 1.0.0 RC running: once, at `Zexion.exe+0x168910`); `pickup_list`, 2026-11-03, offline (the same); live inferred, 2026-11-04 (an AP save's ITEMS row filled on develop 1acaaaf's build, which only a `pickup_list` a client resolved does: "The pickup record holds the major-item list"); `text_cut_code`, 2026-11-08, offline (`check_patterns.py` on the exe copy: "matches B1") and live the same day (resolved by the client to configure the helper, whose patch then read back at `Zexion.exe+0xA85E3`). The helper's own scan (the row above): measured offline on B1 (2026-11-20), 95 of 95 found at the client's RVAs; not measured live (the scan on the loaded game's memory, in the game); `tests/test_native_scan.py` skips without `ZEXION_EXE`, so CI never runs the real-exe check. |
+| Method | **B4:** each target's address found first, by matching B1's and B4's functions (instruction sequences, strings, call graph), taking each data address from the operands of the aligned instructions and each function from the calls to it, and reading the code for every weakly matched one; then patterns cut at those addresses as below, each kept only if it matches once in B4's `.text` and leads there, and none fixing a byte the helper writes (`tools/check_patterns.py lab/data/ddf529305701/Zexion.exe`). **B1**, and how patterns are cut: `tools/make_pattern.py` on a copy of the exe (references found by disassembling each function from the unwind table; windows grown instruction by instruction until unique, at least 12 fixed bytes; for a function, its call sites and its own start, kind `at`); `tools/check_patterns.py lab/data/6d8a94bd4d64/Zexion.exe`. The helper's scan: `native/build/Release/zap_findaddr_tests.exe` (and `Debug`) with `ZEXION_EXE` naming the exe copy and `ZEXION_SCAN_OUT` a file for the `key=rva` lines, then `.venv/Scripts/python -m pytest tests/test_native_scan.py` with `ZEXION_EXE` set, which compares those lines with `game.locate_all` on the same file; the test also runs `find_in_image` on the copy mapped as an image (`SEC_IMAGE`). |
+| Build | B4; B1 |
+| Evidence | **2026-12-31 (B4):** `lab/data/ddf529305701/Zexion.exe` (copy, SHA-256 `ddf529305701…`): `check_patterns.py` printed "matches B4" for all 97; `zap_findaddr_tests.exe` with `ZEXION_EXE` naming it found all 95, on the file and mapped as an image, and `tests/test_native_scan.py` passed; `ailments_hit_code` and the other sites the helper writes: "The helper's patches on B4". On the B1 copy the client refuses the build by its PE header before any scan (112 of the 234 patterns would match once there). **2026-10-21:** `check_patterns.py` printed "matches B1" for the morning's five targets offline; `--live` with slot 28 loaded resolved the same addresses, and the inventory (51 bytes), map grid (2,916), randomizer section (2,312) and slot 28's block in the slot array (37,896) were identical to `Save Game 28.sav` (copy `lab/work/slot28-live-check.sav`); the pickup counter read 1, as saved at `0x935A`. A second live run after the review fixes identified the build as B1, resolved all patterns including the three for the randomizer section, and the validated seed (154 locations and their items), inventory, map and counter again equaled the save (`lab/work/slot28-live-check2.sav`). The two state targets were added later that day: both matched B1 offline, and live they resolved to `+0x345F03` and `+0x3D016A` with the rest unchanged and the seed again valid. **2026-10-22:** the new-game watch's four targets offline (all twenty-three agreeing), then the ARCHIPELAGO choice's seven (all thirty), which the client resolved live to configure the helper for the ARCHIPELAGO run (`lab/ap/live3/client.log`), the watch's four for the run before it; `flags` offline and in the goal run (`lab/ap/live6/client.log`); `event_table` and `event_count` offline (thirty-three agreeing); the eleven grant targets offline (nineteen agreeing); `rando_marker` offline, and live (first with patterns at `0x9C923` and `0xF26DF`, since replaced by sturdier ones, which matched offline) resolving to `+0x3E2DD8` and reading 1 with slot 7 loaded. **2026-10-23:** `event_table` and `event_count` live for the escape skip (`lab/ap/live7/`); `death_fn`, `halt_flag`, `assist_menu_fn` and `object_pool` with `check_patterns.py --live`. **2026-10-24:** the OS Install Disks goal's (`lab/ap/live22/client2.log`, `lab/ap/live23/client.log` to `client7.log`, the helper configured and working) and the file select's (`lab/ap/live23/client10.log` to `client14.log`). **2026-10-25:** the title screen's three (helper 0.22.0) and `map_handler` (helper 0.25.1). **2026-10-26:** Feats and achievements' four, offline: "matches B1" for each, every pattern once (`ending_unlocks` from the routine's start, from its one call at `0xCDCB4`, and from the code after the bytes the helper writes, so none depends on them); live, resolved by the client to configure the helper, which patched the ending and hooked the slot at them (`lab/ap/live33/`, "Feats and achievements"). **2026-10-27:** `fade` and `fade_level`, offline: "matches B1" for each, every pattern once (`fade` from the main loop's call of the stepper, a menu's close and the prompt builder's store of the target; `fade_level` from `0x1ECC20`, which sets it, and the stepper, which reads it against the target); live, resolved by the client run from source to configure the helper, which then turned its fade back after a save (`lab/ap/fade2/client.log`, "The mission prompt"). The targets' first commits: `git log -S` on `client/patterns.py` (`0b8e860` and `7523916`, 2026-10-21; `af5278d`, `rando_marker`, 2026-10-22). **2026-11-03:** `check_patterns.py` on the exe copy printed `pickup_list RVA 0x3d0180 matches B1` (each of its three patterns matching once). **2026-11-14:** `cell_state` offline, "matches B1", and `check_patterns.py --live` with the lab seed's save in play: every target resolved, `cell_state` at `Zexion.exe+0x3e5201` (`lab/ingame-collected-checks.md`). **2026-11-15:** `check_patterns.py` on the exe copy again, every target "matches B1", `pickup_counter` and `transition_timer` among them (both now read by the client's marking). **2026-11-20 (the helper's scan):** the helper's scanner (this repo's `native/`: the scan at 8510227, the mapped-image figures at 35ba131; MSVC, Release and Debug) on `lab/data/6d8a94bd4d64/Zexion.exe` (the exe copy, SHA-256 `6d8a94bd4d64…`, B1): all 95 targets found, none missing, the same RVAs as the client's `locate_all`; `find_all` on the file's `.text` 205 ms Release, 382 ms Debug; `find_in_image` on the mapped image 197 ms Release, 407 ms Debug; the development PC. |
 
-## Pattern sources
+## Pattern sources on B1
 
 | Field | |
 |---|---|
-| Value | Where each pattern of a target in `client/patterns.py` comes from, in the order the target lists them: the instruction it was cut around, which refers to the target (a plain address is that instruction's; "the call at" a call site's), or the target's own start or bytes (kind `at`, "its start"). Addresses are B1's RVAs. Each target's facts are under its heading in "Lookup: targets"; how patterns are chosen and checked: "Byte patterns". |
+| Value | Where each pattern of a target in `client/patterns.py` came from while it held B1's (to commit `fa5e843`), in the order the target listed them: the instruction it was cut around, which refers to the target (a plain address is that instruction's; "the call at" a call site's), or the target's own start or bytes (kind `at`, "its start"). Addresses are B1's RVAs. Each target's facts are under its heading in "Lookup: targets"; how patterns are chosen and checked: "Byte patterns". |
 | | **`map_grid`:** 1. `0x16E30C`; 2. `0x1FD3E7` |
 | | **`cell_state`:** 1. `0x9CDA5` (the load routine's copy from the save block's `+0x1528`); 2. `0x57585` (the array's start, in `0x57480`, a routine not traced); 3. `0x900D2` (the area counts, the item state `+8` into the target) |
 | | **`inventory`:** 1. `0x1E36A9`; 2. `0x1E5BA1` |
@@ -988,3 +995,128 @@ from these rows. They are RVAs, one build's each, and nothing live uses them.
 | Method | `tools/make_pattern.py` on the exe copy, the references read where each pattern was chosen, each recorded beside its pattern as it was added; kept in `client/patterns.py`'s comments until 2026-11-04, then moved here unchanged but for wording and the corrections under Evidence |
 | Build | B1 |
 | Evidence | `lab/data/6d8a94bd4d64/Zexion.exe` (copy); `tools/check_patterns.py` on it ("Byte patterns"). Checked on the move, 2026-11-04: every pattern of the 98 targets (255, as `sum(len(t.patterns) for t in patterns.TARGETS)` counts them) matched in the copy's `.text` and its recorded address compared with the match: an instruction or call within it, a start equal to it (a scratch script over `client/patterns.py`, with capstone through `lab/hd-trace/zdis.py` for the two that differed, read on screen, not kept); the re-auditor's review the same day disassembled each match and found every address the referring instruction, a call a `call`, a start a function start; and once more after the planning session's review, the same day: a script parsing this section against `patterns.TARGETS` found one entry per pattern (255 in 98 rows), each naming an address within its pattern's match in `.text` or, for "its start", equal to it (`popup_width_code`'s first, which named none, given `0x1F8F6` then); two had been recorded wrong and are corrected here: `sound_system`'s first (`0x1F9CD` before, the `lea` at `0x1F9DE`) and `item_records`'s second (`0x1F0AB` before, the `mov` at `0x1F98A`); and `ending_join`'s first named the `je` at the `cmp`'s address (`0x94D5B`; the `je` is at `0x94D62`, found by the planning session's review). Later that day the six translation targets nothing read left `client/patterns.py` with their 17 patterns, and their rows here with them (their sources stay in "Translation patterns"): 92 targets and 238 patterns, every target matching B1 in the copy (`check_patterns.py`). 2026-11-08: `text_cut_code` added with 3 patterns, 93 targets and 241 patterns, every target matching B1 in the copy (`check_patterns.py`). 2026-11-11: the traps' `ailments`, `ailments_hit_code` and `ailments_wave_code` added, 96 targets, each matching once on B1 in the copy and live ("Ailments"); `ailments_hit_code`'s third pattern and `ailments_wave_code`'s second and third match bytes around the same countdown (`0x1CC5B3` to `0x1CC61C`), so they are not independent of each other: a build that changed that code would fail all three, which the helper takes as no AILMENTS keys (a trap then runs with AILMENTS as the game applies it), failing safe |
+
+## Pattern sources on B4
+
+| Field | |
+|---|---|
+| Value | Where each pattern of a target in `client/patterns.py` comes from, in the order the target lists them: the instruction it was cut around ("the call at" for a call site), the address its bytes start at, or "its start" (the target's own). Addresses are B4's RVAs. In brackets: `B1's n`, the target's nth pattern for B1, unchanged (where its bytes alone are unchanged, the new addend is given); `at B1's n's twin`, cut anew at the instruction that does on B4 what that pattern's did on B1; `another`, another reference. |
+| | **`map_grid`:** 1. `0x1D9280` (at B1's 1's twin); 2. `0x1DD86D` (another) |
+| | **`cell_state`:** 1. `0xA44C5` (at B1's 1's twin); 2. `0xA9943` (another) |
+| | **`inventory`:** 1. `0x23F0B0` (B1's 1); 2. `0x241053` (B1's 2); 3. `0x25E391` (another) |
+| | **`pickup_counter`:** 1. `0x12143` (at B1's 1's twin); 2. `0x1CFDBA` (B1's 2) |
+| | **`pickup_list`:** 1. `0xA52BB` (B1's 1); 2. `0x25A417` (at B1's 2's twin); 3. `0x1F903` (B1's 3) |
+| | **`rando_blob`:** 1. `0xA93B7` (at B1's 3's twin); 2. `0x114BF2` (another) |
+| | **`slot_array`:** 1. `0xA9DE4` (another); 2. `0x11B4B6` (another) |
+| | **`menu_state`:** 1. `0xB1560` (B1's 1); 2. `0x1BAFEF` (at B1's 2's twin) |
+| | **`save_loaded`:** 1. `0x1C73F2` (at B1's 1's twin); 2. `0xA6A78` (B1's 2); 3. `0x9D449` (B1's 3) |
+| | **`rando_marker`:** 1. `0xA4043` (B1's 1); 2. `0xA8A5B` (at B1's 2's twin) |
+| | **`message_fn`:** 1. the call at `0x1FA74` (B1's 1); 2. the call at `0x10E16` (another); 3. the call at `0x238B02` (another) |
+| | **`sound_fn`:** 1. the call at `0x2046FA` (B1's 1); 2. the call at `0xBF6BA` (B1's 2); 3. its start (B1's 3) |
+| | **`sound_system`:** 1. `0x1FB48` (B1's 1); 2. `0x22B559` (B1's 2) |
+| | **`hud_number_fn`:** 1. the call at `0xA5A58` (B1's 1); 2. the call at `0x2001E` (B1's 2); 3. its start (at B1's 3's twin) |
+| | **`hud_layout_fn`:** 1. the call at `0xA5A3B` (B1's 1); 2. the call at `0x234CA9` (B1's 3) |
+| | **`energy_hud_fn`:** 1. the call at `0xA5A2B` (B1's 1); 2. the call at `0x205F3` (B1's 2); 3. its start (at B1's 3's twin) |
+| | **`weapon_strip_fn`:** 1. the call at `0x20066` (B1's 1); 2. the call at `0x2220FB` (B1's 2); 3. its start (at B1's 3's twin) |
+| | **`suit_color_fn`:** 1. the call at `0x1FAB68` (B1's 2); 2. its start (B1's 3) |
+| | **`item_records`:** 1. `0x1FAF4` (B1's 2); 2. `0x10C8DB` (another) |
+| | **`last_message`:** 1. `0x1F3202` (at B1's 1's twin); 2. `0x236C45` (B1's 2) |
+| | **`weapon_strip_gate`:** 1. `0x20050` (B1's 1); 2. `0x234BD6` (at B1's 2's twin) |
+| | **`transition_fn`:** 1. `0x1199BD` (at B1's 3's twin); 2. `0x11A63A` (another) |
+| | **`transition_timer`:** 1. `0x9D313` (B1's 2); 2. `0x117935` (another) |
+| | **`flags`:** 1. `0x259912` (at B1's 1's twin); 2. `0xA40E3` (B1's 2); 3. `0xAAC96` (B1's 3) |
+| | **`event_table`:** 1. `0x27DD5` (at B1's 1's twin); 2. `0x230AFC` (at B1's 3's twin) |
+| | **`event_count`:** 1. `0x23A253` (at B1's 1's twin); 2. `0x4DC66` (B1's 2) |
+| | **`text_table`:** 1. `0x137A1B` (at B1's 1's twin); 2. `0x137C92` (at B1's 2's twin); 3. `0x13804A` (B1's 3) |
+| | **`equipment_fn`:** 1. its start (at B1's 3's twin); 2. `0x1D292C` (another) |
+| | **`equip_panel_fn`:** 1. `0x15D64E` (at B1's 1's twin); 2. `0x15B640` (at B1's 2's twin); 3. its start (at B1's 3's twin) |
+| | **`widget_move_fn`:** 1. the call at `0x12D4F8` (at B1's 1's twin); 2. the call at `0x18A3B8` (at B1's 2's twin); 3. its start (B1's 3) |
+| | **`text_place_fn`:** 1. the call at `0x15E7EC` (at B1's 1's twin); 2. the call at `0x15E86A` (at B1's 2's twin); 3. its start (B1's 3) |
+| | **`widget_new_fn`:** 1. the call at `0x162B54` (another); 2. the call at `0x147225` (another); 3. its start (another) |
+| | **`sprite_sheet_fn`:** 1. the call at `0x1F1A88` (at B1's 1's twin); 2. the call at `0x1DAE3E` (another) |
+| | **`panel_link_fn`:** 1. its start (B1's 3); 2. the call at `0x1DB605` (another); 3. the call at `0x1DD300` (another) |
+| | **`text_set_fn`:** 1. the call at `0x13A65F` (at B1's 1's twin); 2. its start (B1's 3) |
+| | **`routine_table`:** 1. `0x1A4E8` (B1's 2); 2. `0x55369` (another) |
+| | **`fade`:** 1. `0x7AB1C` (B1's 1); 2. `0x9BA7F` (at B1's 2's twin); 3. `0x1CCCDC` (at B1's 3's twin) |
+| | **`fade_level`:** 1. `0x2495A8` (B1's 1); 2. `0x2545DB` (B1's 2) |
+| | **`keys_branch`:** 1. the bytes at `0x1D0DF0` (at B1's 1's twin); 2. `0x79CDF` (another) |
+| | **`options_back_fn`:** 1. `0x1C4EB1` (at B1's 1's twin); 2. its start (B1's 2) |
+| | **`rando_slots`:** 1. `0xAB05E` (at B1's 1's twin); 2. `0x11CAC4` (at B1's 2's twin); 3. `0x1C80A0` (at B1's 3's twin) |
+| | **`text_new_fn`:** 1. the call at `0x9C444` (B1's 1); 2. the call at `0x1F3A00` (at B1's 2's twin); 3. the call at `0xB2BFF` (at B1's 3's twin) |
+| | **`text_link_fn`:** 1. the call at `0x11473` (at B1's 2's twin); 2. the call at `0x27FBA` (B1's 3) |
+| | **`draw_layer`:** 1. `0x1F3649` (at B1's 1's twin); 2. `0x1F9821` (at B1's 2's twin); 3. `0x1F87BC` (B1's 3) |
+| | **`map_handler`:** 1. `0x1D848D` (B1's 1); 2. `0x1DA026` (at B1's 2's twin) |
+| | **`seen_marker_code`:** 1. the bytes at `0x20D006` (at B1's 1's twin); 2. `0x20CEFE` (B1's 2's bytes, the addend `-0x2E`); 3. the bytes at `0x20D04D` (another) |
+| | **`text_cut_code`:** 1. the bytes at `0xB09A4` (at B1's 1's twin); 2. the bytes at `0xB08B4` (B1's 2's bytes, the addend `+0xFE`); 3. the call at `0x1F2AD9` (another) |
+| | **`file_panel_fn`:** 1. its start (B1's 2); 2. `0x1EE1CA` (another) |
+| | **`file_entry_fn`:** 1. its start (B1's 3); 2. `0x1EE9A6` (another) |
+| | **`copy_entry_fn`:** 1. its start (at B1's 3's twin); 2. `0x1E142F` (another) |
+| | **`delete_entry_fn`:** 1. its start (at B1's 3's twin); 2. `0x1DE436` (another) |
+| | **`malloc_slot`:** 1. the call at `0x8C9B3` (at B1's 1's twin); 2. the call at `0x1188C3` (another) |
+| | **`free_slot`:** 1. the call at `0x55B4` (another); 2. the call at `0x6318` (another) |
+| | **`start_count`:** 1. `0x13AFDB` (B1's 1); 2. `0x1A7605` (at B1's 2's twin) |
+| | **`start_cells`:** 1. `0x11721D` (another); 2. `0x1A7605` (another) |
+| | **`start_flags`:** 1. `0x116874` (at B1's 1's twin); 2. `0x1A7605` (another) |
+| | **`sprite_texture`:** 1. `0x787DC` (B1's 1); 2. `0x255BFA` (B1's 3) |
+| | **`current_slot`:** 1. `0x105477` (at B1's 1's twin); 2. `0x1C805A` (at B1's 2's twin); 3. `0xAAFCB` (at B1's 3's twin) |
+| | **`newgame_fn`:** 1. `0x10645F` (at B1's 1's twin); 2. `0x1055B2` (B1's 2); 3. its start (at B1's 3's twin) |
+| | **`current_menu`:** 1. `0x14FDAF` (B1's 1); 2. `0x189529` (B1's 2) |
+| | **`randomizer_menu`:** 1. `0x1A025A` (at B1's 1's twin); 2. `0x113194` (another) |
+| | **`widget_handler_fn`:** 1. `0x14898B` (another); 2. `0x1C6A0A` (another); 3. its start (another) |
+| | **`panel_handler_fn`:** 1. `0x117CFA` (at B1's 2's twin); 2. its start (B1's 3) |
+| | **`rando_menu_fn`:** 1. the call at `0x1AE65A` (at B1's 1's twin); 2. its start (another) |
+| | **`placement_fn`:** 1. the call at `0x1190C8` (B1's 1); 2. the call at `0x117747` (at B1's 2's twin) |
+| | **`rando_newgame_fn`:** 1. its start (at B1's 2's twin); 2. `0x117F83` (another) |
+| | **`popup_width_code`:** 1. its start (B1's 1); 2. `0x1F95F` (B1's 2); 3. the bytes at `0x1FA42` (B1's 3) |
+| | **`item_pool`:** 1. `0x20D7D9` (at B1's 1's twin); 2. `0x20D567` (at B1's 2's twin) |
+| | **`palette_table`:** 1. `0x124157` (at B1's 1's twin); 2. `0x4F684` (another) |
+| | **`frame_clock`:** 1. `0x2237DC` (B1's 1); 2. `0x20CDC1` (at B1's 2's twin) |
+| | **`sprite_templates`:** 1. `0x20D81A` (at B1's 1's twin); 2. `0x12925E` (at B1's 2's twin) |
+| | **`event_handlers`:** 1. `0xD665` (B1's 2); 2. `0xE729` (another) |
+| | **`death_fn`:** 1. the call at `0x1F1DB` (B1's 1); 2. the call at `0x2170B1` (B1's 2) |
+| | **`assist_menu_fn`:** 1. its start (at B1's 2's twin); 2. `0x1C62C3` (another) |
+| | **`object_pool`:** 1. `0x48405` (at B1's 1's twin); 2. `0x483F2` (at B1's 2's twin); 3. `0x47B0B` (another) |
+| | **`halt_flag`:** 1. `0x22A0B6` (B1's 2); 2. `0x22CD36` (another) |
+| | **`ailments`:** 1. `0x4B206` (B1's 1); 2. `0x229ADA` (at B1's 3's twin) |
+| | **`ailments_hit_code`:** 1. its start (at B1's 1's twin); 2. the bytes at `0x229AC9` (at B1's 2's twin); 3. `0x229B39` (another) |
+| | **`ailments_wave_code`:** 1. its start (another); 2. `0x229B39` (another); 3. the bytes at `0x229B80` (another) |
+| | **`ending_unlocks`:** 1. the bytes at `0x9EAE0` (at B1's 1's twin); 2. the bytes at `0x9EB3B` (at B1's 3's twin); 3. the call at `0xE54F4` (another) |
+| | **`ending_join`:** 1. `0x9EED8` (another); 2. the bytes at `0x9EF5C` (at B1's 2's twin) |
+| | **`stats_context`:** 1. `0x9EB17` (at B1's 1's twin); 2. `0x1F39C` (B1's 2); 3. `0x1184A0` (B1's 3) |
+| | **`context_init_slot`:** 1. the call at `0x1767C` (at B1's 2's twin); 2. the call at `0x1184A7` (B1's 3) |
+| | **`translation`:** 1. `0x77B33` (at B1's 1's twin); 2. `0xD9CD6` (at B1's 2's twin) |
+| | **`tr_flag`:** 1. `0x1F9C2` (B1's 1); 2. `0x1F2C0C` (at B1's 2's twin); 3. `0x1F79B3` (B1's 3) |
+| | **`small_text`:** 1. `0x8D30B` (B1's 1); 2. `0x8E6C3` (another); 3. `0x199527` (another) |
+| | **`small_offsets`:** 1. `0x8D2E8` (B1's 1); 2. `0x13EBE6` (another); 3. `0x28E11` (another) |
+| | **`item_names`:** 1. `0x1FA3B` (B1's 1); 2. `0x1FAA7` (B1's 2); 3. `0x1F8599` (B1's 3) |
+| | **`item_name_offsets`:** 1. `0x1F9D7` (B1's 1); 2. `0x1FA96` (B1's 2); 3. `0x1F858E` (B1's 3) |
+| | **`small_count`:** 1. `0x93064` (at B1's 1's twin); 2. `0x1DAAFA` (at B1's 2's twin) |
+| | **`large_count`:** 1. `0x93083` (at B1's 1's twin); 2. `0x23A619` (B1's 2) |
+| | **`item_name_count`:** 1. `0x930A2` (at B1's 1's twin); 2. `0x23A32C` (at B1's 2's twin) |
+| | **`hd_messages`:** 1. `0x1F799E` (B1's 1); 2. `0x1F8AC2` (B1's 2); 3. `0x1F8609` (B1's 3) |
+| | **`message_slots`:** 1. `0x1539E` (B1's 2); 2. `0x25691F` (another); 3. `0x25EFEB` (another) |
+| | **`hd_text_fn`:** 1. the call at `0x1FAEF` (B1's 1); 2. the call at `0x258D74` (B1's 2); 3. the call at `0x259224` (B1's 3); 4. its start (B1's 4) |
+| | **`hd_build_fn`:** 1. the call at `0x8D3A1` (B1's 1); 2. the call at `0x1F7E32` (B1's 2); 3. its start (at B1's 3's twin) |
+| | **`wstring_new_fn`:** 1. the call at `0x8D350` (B1's 2); 2. its start (at B1's 3's twin) |
+| Status | measured offline: each pattern matches once in B4's `.text` and leads to its target ("Byte patterns"); not run in the game. Less sure than the rest: the second pattern of `assist_menu_fn` and of `rando_newgame_fn` is long (about 150 to 175 bytes, through widget position constants), their only other reference lying in inlined widget setup, so a patch is likely to break them; `widget_new_fn` and `widget_handler_fn` are the right functions by their bodies and signature, with fewer of B1's calls landing on them than for the other targets: check the equipment screen in game. |
+| Method | "Byte patterns" |
+| Build | B4 |
+| Evidence | `lab/data/ddf529305701/Zexion.exe` (copy); `tools/check_patterns.py` on it; the scripts that located the addresses, `lab/v3/b4_*.py` (not in the repo) |
+
+## The helper's patches on B4
+
+| Field | |
+|---|---|
+| Value | The code the helper writes over, on B4 (RVAs). It compares the game's bytes first and writes nothing where they differ, so **the helper's constants, which are B1's, refuse five sites on B4** and two take theirs: |
+| | **`keys_branch`** (`0x1D0DF7`): `75 35`, a `jne` (B1's `75 2E`): refused (`src/pause.cpp`, `kGameBranch`). |
+| | **`seen_marker_code`** (`0x20D01F` to `0x20D04D`): B1's 14 instructions in 46 bytes (B1's 50), the store `mov [rcx+r8], al` (`42 88 04 01`) and the lower `jl` `7C 13`: refused (`src/mapmarks.cpp`, `seen_marker_patch`). |
+| | **`ailments_hit_code`** (`0x229ADA`): 42 bytes (B1's 43) to the second test's jump, the `jne`s at `+0x0B` and `+0x28` (B1's `+0x0B` and `+0x29`), the loads of AILMENTS at `+0x00` and `+0x18`, into `edx` (`0F B7 15`; B1's `ecx` and `eax`): refused (`src/trap.cpp`, `src/trap.h`: `kHitGame`, `kHitPatchSize`, `kHitJumps`, and `ailments_reads`, which takes `0F B7 0D` or `05` alone). |
+| | **`ailments_wave_code`** (`0x229B4E`): 41 bytes (B1's 44), the `jne`s at `+0x0B` and `+0x27` (B1's `+0x0B` and `+0x2A`), the loads at `+0x00` and `+0x1C`, into `ecx`: refused (`kWaveGame`, `kWavePatchSize`, `kWaveJumps`). |
+| | **`ending_unlocks`** (`0x9EB2E`): the call through `context_init_slot` is there, but a `lea rdx` (`48 8D 15`) follows it, not `mov rdx, [rip]` (`48 8B 15`): refused (`src/feats_win.cpp`, `kMovRdx`). **`ending_join`** (`0x9EF63`): starts `xorps xmm0, xmm0` (`0F 57 C0`), with flag 251's store just before it and flag 250's 3 bytes in (B1: `movsxd rdx`, and `+0x11`): `kMovsxdRdx` and `kFlag250Store` would refuse it too. |
+| | **Taken:** `text_cut_code` (`0xB09B2`, B1's 24 bytes) and `popup_width_code` (`0x1FA5B`, B1's `mov edx, 24`). |
+| | **Not a code patch, refused too: the pause row's disc.** Its place in the sprite texture (`kDiscX`, `kDiscY`: (128, 1008), 24 x 24, `src/pause.h`) is blank in B1's `Sprites.png` and has 312 of its 576 pixels set in B4's, so the helper paints nothing there and the row shows the game's small Data Disc (frame 829). Another place is to be chosen, checked against the `Sprites` file's frames. |
+| | **What a refused site costs a player on B4**, the rest of the helper going on: **`keys_branch`:** the pause screen shows the OS Install Disks count only once the game builds its KEYS row itself (flag 39, or a key owned); the equipment screen's disk and the goal are unaffected. **`seen_marker_code`:** the map square of an Archipelago item on screen shows as a minor item's while it is in view. **The AILMENTS tests:** a received Disruption or Disorient Trap still goes off, but the AILMENTS assist applies to it: at REDUCED the disruption counts down 3 a frame and the disorientation is cut to a second, at IMMUNE both end at once; at NORMAL nothing changes. **The ending:** Steam achievements are still held back (the Steam slot is hooked on its own checks, and stays blocked from that ending until a save loads, the title's own achievements with it), but the game records its Feats and Database entries when an AP save reaches its ending, no note shows on the Feats of Natu screen, and the client warns that Feats could not be fully turned off. |
+| Status | measured offline: the bytes, by disassembly; the refusals, by running the helper's own patch code on the B4 copy mapped as an image (each site left byte for byte as it was, `text_cut_code` patched and put back). Assumed: what each refusal costs, from the code, and that the Steam hook takes on B4 (the context's init at `0x84500` loads `STEAMUSERSTATS_INTERFACE_VERSION013`, read offline). **Not run in the game.** |
+| Method | the disc's place: the alpha of the 576 pixels read from the two builds' `Sprites.png` copies; the code sites: capstone over the exe copy; `zap_findaddr_tests.exe` with `ZEXION_EXE` naming the copy (`native/tests/findaddr_tests.cpp`, `test_the_patch_sites_of_b4`) |
+| Build | B4; B1 for the comparisons |
+| Evidence | `lab/data/ddf529305701/Zexion.exe` (copy) |

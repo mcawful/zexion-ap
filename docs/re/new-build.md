@@ -1,6 +1,8 @@
 # When the game is patched
 
-The client and the helper know game builds by name (B1 so far). A build they do not know is
+The client and the helper know game builds by name (B4 on Windows, B1 on Linux). A build
+that is no longer supported goes to `RETIRED_BUILDS` (`client/patterns.py`), so its player is
+told which release to use. A build they do not know is
 refused: the client will not attach (`client/game.py` checks `KNOWN_BUILDS`), `helper.py load`
 refuses it, and the helper hooks nothing (`native/src/build.cpp`). The Linux build has a registry
 of its own, by GNU build id: the client will not attach to a Linux binary missing from
@@ -55,15 +57,19 @@ the same heading with the new build, beside the old one, never in its place.
 5. **Record the new build:**
    - each target's RVA on it in `Target.rvas` (`client/patterns.py`), which
      `check_patterns.py` then compares;
-   - the build in `KNOWN_BUILDS` (`client/patterns.py`: name, exe SHA-256, PE timestamp and
-     SizeOfImage) and in `kKnownBuilds` (`native/src/build.cpp`: name, timestamp and
-     SizeOfImage); `tests/test_cross_checks.py` checks the two agree;
-   - the Linux binary in `KNOWN_LINUX_BUILDS` (`client/patterns.py`: name, SHA-256 and GNU
-     build id) and in `kKnownBuilds` (`native/linux/src/core.cpp`: name and GNU build id), kept
-     in step by `tests/test_cross_checks.py` too;
+   - the build in `KNOWN_BUILDS` (`client/patterns.py`: name, exe SHA-256, PE timestamp,
+     SizeOfImage and the game's version) and in `kKnownBuilds` (`native/src/build.cpp`: name,
+     timestamp and SizeOfImage); `tests/test_cross_checks.py` checks the two agree;
+   - a build this one drops in `RETIRED_BUILDS`, after those already there (its version and
+     the last release that supports it). The first stays 1.20's: it dates seeds whose slot
+     data has no `data_build`, and the Linux build's data;
+   - the Linux binary in `KNOWN_LINUX_BUILDS` (`client/patterns.py`: name, SHA-256, GNU build
+     id, the game's version and the SHA-256 of the Windows exe whose data it shares) and in
+     `kKnownBuilds` (`native/linux/src/core.cpp`: name and GNU build id), kept in step by
+     `tests/test_cross_checks.py` too;
    - the patterns' state on the new build in `docs/re/memory.md` ("Byte patterns"): which still
      match once, which moved, and which broke and were replaced, with each replacement's source
-     instruction in "Pattern sources".
+     instruction in a "Pattern sources on …" heading of the new build's.
 6. **Re-check the struct layouts.** Patterns find addresses, not what is inside. Every struct
    offset the helper uses (`native/src/game_layout.h` and each part file, citing `memory.md`)
    is labeled B1 in `docs/re/memory.md`: confirm each on the new build and record it. The
