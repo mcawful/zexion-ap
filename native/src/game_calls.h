@@ -48,6 +48,11 @@ inline constexpr char kTrapRefusal[] = "a trap is running";
 // A trap queued for the save loaded (or any save) waits to go off: an unload would drop it, and
 // the client counts it handed over. One for another save is lost with the helper.
 inline constexpr char kTrapWaitingRefusal[] = "a trap is waiting to go off";
+// Steam is held blocked after an AP ending the patch did not jump over (feats_held): unloaded,
+// the Feats of Natu screen would set that run's achievements, and the next helper could not
+// take the hold up again.
+inline constexpr char kFeatsHeldRefusal[] =
+    "achievements are held: load a save, or restart Zexion";
 
 class Game {
 public:
@@ -206,8 +211,12 @@ public:
         if (ending_pending()) return kEndingRefusal;
         if (ailments_patched()) return kTrapRefusal;
         if (trap_waiting()) return kTrapWaitingRefusal;
+        if (feats_held()) return kFeatsHeldRefusal;
         return nullptr;
     }
+    // Game thread: with no save loaded, Steam held blocked after an AP ending the patch did
+    // not jump over, or to be from the next watch (an unload stops the watches first).
+    bool feats_held() const;
     // The file select (files.h): the counts by slot are each save's own, from its seed's file
     // and the map of the block each entry shows (watch_offline, DiskCount); the entries' wrapper calls the game's (file_entry_original),
     // then file_event.
@@ -439,6 +448,7 @@ public:
         // Also for an unload no frame came for (unload_refusal is asked in a frame): published
         // each frame, and false after the unload frame's put-back, as nothing queues one then.
         if (trap_waiting()) return kTrapWaitingRefusal;
+        if (feats_held()) return kFeatsHeldRefusal;  // for an unload no frame came for
         if (popup_areas_.in_use()) return "a popup still shows the helper's translated text";
         // Entry 70 still pointing into the run: put back by the unload's frame, so only an unload
         // no frame came for is refused (the next helper would take it for the game's).
@@ -705,7 +715,7 @@ private:
     std::set<int> feats_slots_;  // the AP saves' slots, for the stub's load test
     int feats_slot_frames_ = 0;  // frames until the next look for them
     bool feats_ended_ = false;
-    // Linux: Steam held blocked from an AP save's ending until a save loads (watch_feats).
+    // Steam held blocked from an AP save's unpatched ending until a save loads (watch_feats).
     bool feats_ending_hold_ = false;
     bool note_seen_ = false;  // the Feats of Natu screen was up since the ending
     int note_frames_ = 0;  // frames until the next look for it

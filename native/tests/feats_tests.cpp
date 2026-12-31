@@ -400,6 +400,57 @@ void test_refusals() {
     guard_off(join);
 
     reset();
+    set_code_byte(g_ending, kEndingCall + 7, 0x8D);  // lea rdx after the call, as B4 has it
+    const std::vector<unsigned char> b4 = call_bytes();
+    zap::Game lea;
+    check(configure_feats(lea).empty(), "configured");
+    guard_on(lea);
+    check(!lea.feats().ending_patched() && call_bytes() == b4 &&
+              lea.feats_state().find("call reads otherwise") != std::string::npos,
+          "a call that reads as B4's: the ending left alone", lea.feats_state());
+    // The ending queued still refuses an unload: it would run with no guard.
+    g_routine_table[zap::kEndingRoutine] = g_ending;
+    g_transition_fn = g_ending;
+    check(lea.ending_pending() && lea.unload_refusal() == zap::kEndingRefusal,
+          "unpatched, the ending queued: an unload refuses");
+    g_transition_fn = nullptr;
+    g_routine_table[zap::kEndingRoutine] = nullptr;
+    // The unjumped ending earns the run's Feats (flags 250 and 251), and the Feats of Natu screen
+    // after it has no save loaded: Steam stays blocked until a save loads.
+    g_flags[250] = 1;
+    g_flags[251] = 1;
+    g_save_loaded = 0xFF;
+    lea.watch_feats();
+    const int set_before = stub_calls(kSetAchievement);
+    check(!call_stats(g_stats_context, kSetAchievement, "14Victory") &&
+              stub_calls(kSetAchievement) == set_before,
+          "after an unjumped AP ending: Steam still blocked with no save loaded");
+    // Only the hold keeps them back, and the next helper could not take it up: no unload.
+    check(lea.unload_refusal() == zap::kFeatsHeldRefusal &&
+              lea.unload_blocker() == zap::kFeatsHeldRefusal,
+          "held: an unload refuses, with or without a frame");
+    g_save_loaded = 3;
+    check(lea.unload_refusal() == nullptr, "a save loaded: an unload may go on");
+    g_flags[250] = 0;
+    g_flags[251] = 0;
+    g_save_loaded = 3;
+    guard_off(lea);
+    check(call_stats(g_stats_context, kSetAchievement, "02MachineGun") &&
+              stub_calls(kSetAchievement) == set_before + 1,
+          "a normal save loaded: Steam again");
+    // The save just left and no watch since (an unload stops them first): refused already.
+    guard_on(lea);
+    g_flags[250] = 1;
+    g_flags[251] = 1;
+    check(lea.unload_refusal() == nullptr, "in the save: the next helper takes the guard up");
+    g_save_loaded = 0xFF;
+    check(lea.unload_refusal() == zap::kFeatsHeldRefusal, "left, not watched yet: refused");
+    g_flags[250] = 0;
+    g_flags[251] = 0;
+    check(lea.unload_refusal() == nullptr, "no unjumped ending: nothing held");
+    guard_off(lea);
+
+    reset();
     void* other_hook = reinterpret_cast<void*>(&stub_calls);
     write_slot(other_hook);
     zap::Game hooked;

@@ -18,7 +18,13 @@ from native_source import linux_config_table
 
 from client import linux_helper, patterns
 
-STAND_IN = patterns.LinuxBuild("B1", hashlib.sha256(elf_image()).hexdigest(), ELF_BUILD_ID.hex())
+STAND_IN = patterns.LinuxBuild(
+    "B1",
+    hashlib.sha256(elf_image()).hexdigest(),
+    ELF_BUILD_ID.hex(),
+    "1.20",
+    patterns.RETIRED_BUILDS[0].sha256,
+)
 
 
 @pytest.fixture(autouse=True)

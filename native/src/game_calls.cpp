@@ -1255,23 +1255,24 @@ void Game::add_known_seeds(const std::vector<SeedKey>& seeds) {
     }
 }
 
+bool Game::feats_held() const {
+    if (!configured_ || *at_.save_loaded != kNoSaveLoaded) return false;
+    return feats_ending_hold_ ||
+           (feats_.on() && at_.flags[flag::kEnding] != 0 && at_.flags[flag::kFeat] != 0);
+}
+
 void Game::watch_feats() {
     // A load writes the section and the marker in one game call, so a frame call sees both or
     // neither (docs/re/memory.md, "The loaded save's randomizer section is at +0xCDD6D0").
     bool on = ap_save_loaded();
-#ifndef _WIN32
     // An AP ending the patch did not jump over (it could not be made: feats_state says why)
     // earns this run's Feats, and the Feats of Natu screen after it (no save loaded) sets the
     // flashing ones' achievements: then Steam stays blocked from that ending until a save is
     // loaded again (the title's own achievements meanwhile with it).
-    if (*at_.save_loaded != kNoSaveLoaded) {
-        feats_ending_hold_ = false;
-    } else if (feats_.on() && !on && at_.flags[flag::kEnding] != 0 &&
-               at_.flags[flag::kFeat] != 0) {
-        feats_ending_hold_ = true;  // left an AP save whose ending set its Feats (flag 251)
-    }
+    // Latched on leaving an AP save whose ending set its Feats (flag 251); over once a save
+    // is loaded.
+    feats_ending_hold_ = feats_held();
     on = on || feats_ending_hold_;
-#endif
     // The AP saves' slots for the stub's load test (feats.h): looked for with no save loaded,
     // kept while one loads, dropped once a frame call finds another save.
     if (*at_.save_loaded == kNoSaveLoaded) {
@@ -1440,7 +1441,7 @@ bool Game::ending_pending() const {
     if (!configured_) return false;
     // The black after YES too, until faded back in (with a menu open, after it closes).
     return mission_.ending() || mission_.dark() ||
-           (feats_.ending_patched() && mission_.ending_queued(at_));
+           (feats_.on() && mission_.ending_queued(at_));
 }
 
 void Game::mission_after_no() {

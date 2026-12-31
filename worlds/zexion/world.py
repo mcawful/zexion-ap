@@ -1009,6 +1009,10 @@ class ZexionWorld(World):
         start_names = [item.name for item in self.multiworld.precollected_items[self.player]]
         return {
             "mode": self.mode_name,
+            # The game data this seed's locations and logic came from, by the start of its exe's
+            # SHA-256: the client compares it with the running game's (client/patterns.py,
+            # same_data). Seeds without it are from 1.20's.
+            "data_build": data.DATA_BUILD,
             "start_index": self.start["index"],
             "start_column": self.start["column"],
             "start_row": self.start["row"],

@@ -204,6 +204,7 @@ class ZexionContext(CommonContext):
         # connection's first look at the save.
         seed.session.connected()
         self.seed_state, self.conn = seed, conn
+        self.said.clear("seed build")  # said once a connection (poll)
         # Wait for this connection's own read of the popup count and the stored hints (a drop
         # keeps the last connection's stored_data), and of its item list, and for its own first
         # look at the load (what the helper holds for the save stays). Both asked for again in
@@ -633,6 +634,10 @@ async def poll(ctx: ZexionContext) -> None:
         return  # a disconnect or another connection while the above waited
     seed = ctx.seed_state  # set with conn (connected)
     current = seed.session
+    build = None if ctx.game_conn is None else ctx.game_conn.build
+    line = None if build is None else state.seed_build_line(conn.data_build, build)
+    if line is not None and ctx.said("seed build", line):
+        logger.warning(line)
     p = Poll(ctx)  # again: the items may have come while the above waited
     # A save past its ending playing it again: held before this poll's step gives anything.
     await link_ticks(ctx, (("the ending again", lambda link: replay_tick(ctx, link.helper)),))

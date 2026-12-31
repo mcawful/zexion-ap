@@ -112,7 +112,7 @@ day.
 
 | Field | |
 |---|---|
-| Value | **No byte pattern matches.** None of the 253 patterns of the 97 targets in `client/patterns.py` matches even once in this exe's `.text`, which is 3,076,459 bytes (B1's is 2,129,889). In B1's exe copy all 253 match once each. |
+| Value | **No byte pattern matches.** None of the 253 patterns of the 97 targets (B1's, as `client/patterns.py` then had them) matches even once in this exe's `.text`, which is 3,076,459 bytes (B1's is 2,129,889). In B1's exe copy all 253 match once each. |
 | | **The patch notes** list: a port from SDL2 to SDL3; custom sprites in the randomizer; Steam Workshop sprites and translations; Traditional Chinese; randomizer logic changes (the bottom of the central Guardia tower with just the Gravity harness is now in logic, and "various other" logic fixes); a new randomizer option, "Scavenger Mode"; new map pings; saved color sets. |
 | | **The Linux build** is not yet fingerprinted or checked. |
 | Status | measured (the fingerprint, DLLs, data file hashes and pattern counts); assumed (what the patch notes list: the developer's account, of which only SDL3 was seen here, as DLL names; and that this exe is 1.21, inferred from the notes' title and its arriving with that update, not read from the game); open (the Linux build) |
@@ -136,7 +136,7 @@ version number was not read). Looked at offline only, on 2026-12-18; nothing ran
 
 | Field | |
 |---|---|
-| Value | **B2's data, a different compile of the code, not optimized.** 628,682 instructions against B1's 454,638, `mov [rsp+..]` 20.1% of the stream against 3.7%, and 128 of B1's 2,795 functions have an identical mnemonic sequence. All 253 patterns of `client/patterns.py` match 0 times. |
+| Value | **B2's data, a different compile of the code, not optimized.** 628,682 instructions against B1's 454,638, `mov [rsp+..]` 20.1% of the stream against 3.7%, and 128 of B1's 2,795 functions have an identical mnemonic sequence. All 253 patterns (B1's, as `client/patterns.py` then had them) match 0 times. |
 | Status | measured offline (fingerprint, data hashes, instruction counts, pattern counts); assumed (that it is 1.21) |
 | Method | `sha256sum` and the PE header of the exe and data copies; capstone over `.text`; each pattern compiled as the client does and counted |
 | Build | B3 |
@@ -144,10 +144,10 @@ version number was not read). Looked at offline only, on 2026-12-18; nothing ran
 
 ## B4
 
-**Seen, not supported; the world's data and logic are built from it.** Zexion 1.21 after another
-hotfix (assumed, as for B3). `worlds/zexion/data.py` and `logic.py` are B4's; the client and the
-helpers know B1 alone, so no release of the mod works with B4 yet. Looked at offline only, on
-2026-12-31; nothing ran in the game.
+**The sources' build; no release supports it yet, and nothing has run in it.** Zexion 1.21 after
+another hotfix (assumed, as for B3). `worlds/zexion/data.py` and `logic.py` are B4's, and so are
+the client's and the Windows helper's known build and patterns ([`memory.md`](memory.md),
+"Lookup: targets"). Looked at offline only, on 2026-12-31.
 
 - Zexion.exe SHA-256: `ddf529305701ef3f90c9aeeaf02ee46676841202f7800c5853e6f7da79a9afdc`
 - Size: 2,874,880 bytes
@@ -164,7 +164,7 @@ helpers know B1 alone, so no release of the mod works with B4 yet. Looked at off
 
 | Field | |
 |---|---|
-| Value | **Optimized again.** All 97 targets of `client/patterns.py` were located offline at their B4 addresses, but only 10 keep all their patterns (50 more keep at least one; 37 need new ones), so no release can find them by pattern yet. |
+| Value | **Optimized again.** All 97 targets of `client/patterns.py` were located offline at their B4 addresses. Of B1's patterns, only 10 targets kept them all (50 more kept at least one; 37 needed new ones): replaced for B4, so that each target's match once ([`memory.md`](memory.md), "Pattern sources on B4"). |
 | | **Against B1, the data the world reads:** `RandoCells` differs in 31 records ([`randocells.md`](randocells.md), "1.21 (B4) against B1"). In `MapData`'s 2,916 cell records, the item bytes, the objects of every cell, and the records of the 34 start candidates are B1's; ten cells' records differ, none a location or a start room. `Text` only gained strings (small labels 448 to 480, among them 459, "SCAVENGER MODE"), so the indexes the mod uses are unchanged. The three mode presets' rows in the exe are byte for byte B1's. |
 | Status | measured offline (fingerprint, data hashes, record comparisons, target locations and pattern counts, preset rows); assumed (that it is 1.21) |
 | Method | `sha256sum` and the PE header of the copies; byte comparison of `RandoCells` and `MapData` record by record; `gen_world_data.py`'s preset rows, read from the exe copies; the targets located by function alignment and reference voting against B1's |

@@ -41,6 +41,7 @@ def linux_ctx(
     g = Running(game.NO_SAVE)
     g.platform = "linux"
     g.build = patterns.KNOWN_LINUX_BUILDS[0]
+    seed = {"data_build": patterns.OLD_DATA_BUILD, **seed}
     g.pm = LinuxPm(replies)
     ctx = context(connection(**seed), g, dropped=dropped)
     if configured:
@@ -145,10 +146,18 @@ def test_on_linux_the_seed_is_armed_with_archipelago_through_the_linux_helper(ca
     assert configs(ctx) == 1  # configured once an attach
 
 
-def test_a_linux_build_takes_the_start_table_of_its_windows_build() -> None:
+def test_on_linux_a_121_seed_is_never_armed_on_the_120_game() -> None:
+    ctx = linux_ctx(data_build=patterns.KNOWN_BUILDS[0].sha256[:12])
+    arm(ctx)
+    assert configs(ctx) == 1  # the helper is configured, the seed not handed to it
+    assert not any(t.startswith("ap_newgame") for t in ctx.game_conn.pm.sent)
+    assert ctx.conn.newgame is None
+
+
+def test_a_linux_build_takes_the_start_table_of_the_windows_build_whose_data_it_shares() -> None:
     linux = types.SimpleNamespace(build=patterns.KNOWN_LINUX_BUILDS[0])
     windows = types.SimpleNamespace(build=patterns.KNOWN_BUILDS[0])
-    assert ticks.start_table_build(linux) == patterns.KNOWN_BUILDS[0].sha256
+    assert ticks.start_table_build(linux) == patterns.RETIRED_BUILDS[0].sha256
     assert ticks.start_table_build(windows) == patterns.KNOWN_BUILDS[0].sha256
     assert ticks.start_table_build(None) == ""
 
@@ -250,7 +259,7 @@ def test_with_the_linux_build_the_step_goes_on_without_the_helper(monkeypatch, c
     with caplog.at_level("WARNING"):
         poll(ctx)
         ctx.game_conn = Running(game.NO_SAVE)  # (the stand-in step said the game closed)
-        ctx.game_conn.platform = "linux"
+        ctx.game_conn.platform, ctx.game_conn.build = "linux", patterns.KNOWN_LINUX_BUILDS[0]
         ctx.game_conn.pm = LinuxPm({"config": "refused no frame"})
         poll(ctx)
     assert steps and steps[0]["helper"] is None and steps[0]["give"]

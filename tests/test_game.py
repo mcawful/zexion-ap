@@ -117,6 +117,32 @@ def test_code_section_reads_the_pe_header() -> None:
         game.code_section(bytes(0x1000))
 
 
+def refusal(**header) -> str:
+    """What the client says of a Zexion.exe with this PE header."""
+    with pytest.raises(game.UnknownBuild) as refused:
+        game.identify_build(pe_image(**header))
+    return refused.value.player
+
+
+def test_120_is_told_it_needs_121_or_the_release_that_supports_it() -> None:
+    line = refusal(stamp=0x6A3F82DE, size_of_image=0x1204000)
+    assert "needs Zexion 1.21, and this is Zexion 1.20" in line
+    assert "Zexion AP 2.0.0, its APWorld included, for 1.20" in line and "0x" not in line
+
+
+def test_a_build_newer_than_the_known_ones_is_a_game_update() -> None:
+    line = refusal(stamp=0x7FFFFFFF, size_of_image=0x1300000)
+    assert "a game update?" in line and "wait for a new release" in line
+
+
+def test_an_older_build_nobody_knows_is_told_which_version_is_needed() -> None:
+    line = refusal(stamp=0x60000000, size_of_image=0x1200000)
+    assert line == (
+        "This version of Zexion isn't supported: this client needs the latest Zexion 1.21. "
+        "Let Steam update the game, then try again."
+    )
+
+
 def test_known_build_is_identified_and_others_refused() -> None:
     b1 = Build("B1", "0" * 64, 0x6A3F82DE, 0x1204000)
     assert game.identify_build(pe_image(), [b1]) is b1

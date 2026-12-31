@@ -168,13 +168,11 @@ class TestClientReadsTheSlotData(ZexionTestBase):
     run_default_tests = False
 
     def test_each_mode_and_goal(self) -> None:
-        # The build the world's data was generated from, so plan_text uses its start table: a
-        # build client/patterns.py knows. B4 alone is not yet one (its patterns come later), so
-        # for it the hash prefix stands in.
-        known = [b.sha256 for b in patterns.KNOWN_BUILDS if b.sha256.startswith(data.DATA_BUILD)]
-        if not known:
-            self.assertEqual(data.DATA_BUILD, "ddf529305701")
-        build = known[0] if known else data.DATA_BUILD
+        # The build the world's data was generated from, so plan_text uses its start table: the
+        # one client/patterns.py knows, which the client checks the seed's data build against.
+        known = patterns.KNOWN_BUILDS[0]
+        self.assertTrue(patterns.same_data(data.DATA_BUILD, known))
+        build = known.sha256
         custom = {"mode": "custom", "x_blocks": "on", "hints": "revealed", "start_keys": 1}
         guns_first_off = {"guns_first": "off", "custom_items": {"Pentashot": "start"}}
         secret = {"secret_shuffle": "on", "start_room": "landing_pod"}

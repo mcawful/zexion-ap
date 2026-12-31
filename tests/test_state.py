@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fakes import connection, slot_data
 
-from client import discs, game, ids, native, session, state
+from client import discs, game, ids, native, patterns, session, state
 
 
 def test_the_waiting_held_traps_record_is_read_for_traps_only() -> None:
@@ -179,6 +179,33 @@ def test_the_save_loaded_line_names_the_games_slot() -> None:
     assert "(slot" not in state.save_loaded((0xFFFFFFFF).to_bytes(4, "little"))
 
 
+def test_a_seed_that_names_no_data_is_120s_and_fits_only_120s_games() -> None:
+    old = slot_data()
+    del old["data_build"]
+    conn = state.Connection.from_slot_data(old, team=0, slot=1)
+    assert conn.data_build == patterns.OLD_DATA_BUILD
+    windows, linux = patterns.KNOWN_BUILDS[0], patterns.KNOWN_LINUX_BUILDS[0]
+    assert state.seed_build_line(conn.data_build, linux) is None
+    line = state.seed_build_line(conn.data_build, windows)
+    assert "made for Zexion 1.20 and this game is Zexion 1.21" in line
+    assert "won't be started as a new game" in line and "goes on as before" in line
+    assert "generated again with this release's Zexion APWorld" in line
+
+
+def test_a_121_seed_on_the_120_linux_build_is_not_for_it() -> None:
+    conn = state.Connection.from_slot_data(slot_data(), team=0, slot=1)
+    assert state.seed_build_line(conn.data_build, patterns.KNOWN_BUILDS[0]) is None
+    line = state.seed_build_line(conn.data_build, patterns.KNOWN_LINUX_BUILDS[0])
+    assert "made for Zexion 1.21 and this game is Zexion 1.20" in line
+    assert "Zexion AP 2.0.0's APWorld" in line
+
+
+def test_a_seed_of_data_the_client_does_not_know_asks_for_a_newer_client() -> None:
+    line = state.seed_build_line("f" * 12, patterns.KNOWN_BUILDS[0])
+    assert "doesn't know" in line and "newer release" in line
+    assert state.seed_build_line("", patterns.KNOWN_BUILDS[0]) is not None  # names nothing
+
+
 def test_a_game_the_client_cannot_use_is_said_plainly() -> None:
     unknown = state.attach_failed(game.UnknownBuild("timestamp 0x1234 and image size 0x5678"))
     assert "isn't supported yet" in unknown and "0x" not in unknown
@@ -221,6 +248,8 @@ def test_reload_mod_says_whether_the_mod_unloaded() -> None:
     assert unloaded and "didn't answer" in line
     unloaded, line = state.reload_reply("error a menu is open; not unloading")
     assert not unloaded and "with a menu open" in line
+    unloaded, line = state.reload_reply(f"error {state.FEATS_HELD}; not unloading")
+    assert not unloaded and "Load a save and try /reload_mod again" in line
     reply = "error the frame hook was replaced by something else; not unloading"
     unloaded, line = state.reload_reply(reply)
     assert not unloaded and "(the frame hook was replaced by something else)" in line
@@ -248,7 +277,7 @@ def test_a_guard_on_without_all_of_it_is_said_once() -> None:
     line, detail = check.seen("on:the_slot_could_not_be_written", True, 0.0, said)
     assert line == state.FEATS_UNGUARDED
     assert detail == "not all in place: the_slot_could_not_be_written"
-    assert "achievements may be earned in this save" in line
+    assert "some of them may still be earned" in line
     assert check.known and not check.due(10.0)
     # The next load (a new check), the same again: not said twice.
     assert state.FeatsCheck().seen("on:the_slot_could_not_be_written", True, 0.0, said) is None

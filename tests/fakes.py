@@ -13,7 +13,7 @@ import types
 from pathlib import Path
 from unittest import mock
 
-from client import elf, game, ids, session, state
+from client import elf, game, ids, patterns, session, state
 from client import save_patch as sp
 
 # --- a fake process and the client's Game on it ---------------------------------------------
@@ -332,6 +332,7 @@ ITEMS[3], ITEMS[9], ITEMS[12] = 47, 48, 44  # a stand-in, a progression stand-in
 def slot_data(**changes) -> dict:
     """A seed's slot data as the world sends it, every key the client reads, the options off."""
     slot = {
+        "data_build": patterns.KNOWN_BUILDS[0].sha256[:12],
         "location_items": ITEMS,
         "start_items": {"0": 3},
         "start_index": 5,
@@ -440,7 +441,10 @@ def section(p: sp.SeedPlan) -> bytearray:
 
 
 class Showing:
-    """A running game whose state() is ``shown``; nothing else is read."""
+    """A running game of the known Windows build whose state() is ``shown``; nothing else is
+    read."""
+
+    build = patterns.KNOWN_BUILDS[0]
 
     def __init__(self, shown: str) -> None:
         self.shown = shown

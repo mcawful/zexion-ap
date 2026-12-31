@@ -6,7 +6,7 @@
 
 namespace zap {
 
-// The build's name ("B1"), or nullptr for a build not listed here. Reads the PE header's
+// The build's name ("B4"), or nullptr for a build not listed here. Reads the PE header's
 // TimeDateStamp and SizeOfImage, as client/patterns.py's KNOWN_BUILDS does.
 const char* identify_build(HMODULE exe);
 

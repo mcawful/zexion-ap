@@ -7,12 +7,15 @@ and translations only, and build B1 does not read the sprite ones
 ([`docs/re/builds.md`](docs/re/builds.md)).
 Everything here comes from reverse engineering, hence the evidence rules below.
 
-**Status:** played in game on build B1 only; the Windows game is now 1.21 (the Linux build is not
-checked), and the released mod supports 1.20 (B1) only. 3.0.0, for 1.21 only, is in progress: on
-`develop` the world's data and logic are 1.21's (B4), with Scavenger Mode as a Custom option, and
-the Windows helper hooks `SDL3.dll`, but the client, the known builds and the byte patterns are
-still B1's. So what `develop` builds is not ready to release (its Windows helper hooks nothing on
-1.20 or 1.21), and nothing has run on 1.21. Releases (the version: "Releases and versions") are
+**Status:** played in game on build B1 (Zexion 1.20) only; the Windows game is now 1.21 (the Linux
+build is not checked), and the released mod supports 1.20 only. 3.0.0, for 1.21 only, is in
+progress: on `develop` the world's data and logic, the client's and the Windows helper's known
+build and their byte patterns are 1.21's (B4), with Scavenger Mode as a Custom option, and the
+Windows helper hooks `SDL3.dll`; the helper's byte constants at five code sites are still B1's, so
+it refuses those patches on B4
+([`docs/re/memory.md`](docs/re/memory.md), "The helper's patches on B4"), and the Linux helper is
+still B1's. Everything on B4 was read offline and **nothing has run on 1.21**, so `develop` is not
+ready to release. Releases (the version: "Releases and versions") are
 published from `main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
 `world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only

@@ -129,7 +129,7 @@ class Game:
 
     def as_found(self) -> linux_helper.LinuxGame:
         """The stand-in as find_game would give it, the hooktest build's "test" as its build."""
-        build = patterns.LinuxBuild("test", "", "")
+        build = patterns.LinuxBuild("test", "", "", "", "")
         image = stand_in_image()
         return linux_helper.LinuxGame(self.pid, linux_helper.inner_pid(self.pid), build, image)
 
@@ -354,7 +354,7 @@ def test_a_helper_of_another_build_is_not_trusted(game: Game) -> None:
     found = game.as_found()
     game.connect().close()
     other = linux_helper.LinuxGame(
-        found.pid, found.inner_pid, patterns.LinuxBuild("B1", "", ""), found.image
+        found.pid, found.inner_pid, patterns.LinuxBuild("B1", "", "", "", ""), found.image
     )
     with (
         pytest.raises(linux_helper.LinuxHelperError, match="another build"),

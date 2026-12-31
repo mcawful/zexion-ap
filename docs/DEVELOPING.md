@@ -19,14 +19,17 @@ Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 **The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
 2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
 3.0.0, for 1.21 only, is in progress. On `develop`, the world's data and logic are 1.21's (build
-B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option, and the
-Windows helper hooks `SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The
-per-frame call"); the client, the known builds and the byte patterns are still B1's. So what
-`develop` builds is not ready to release (its Windows helper hooks nothing on 1.20 or 1.21), and
-nothing has run on 1.21. On Linux, whose helper is still B1's, a 1.20 game takes `develop`'s seeds
-with no warning, though their logic is 1.21's; a seed with a second teleport target, such as
-OHKO's, it can start from RANDOMIZER only, not from ARCHIPELAGO, having no start table for that
-build (from the code, not run).
+B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option; the client
+and the Windows helper know B4 alone and find every target on it by pattern, and the helper hooks
+`SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"). A
+1.20 game is refused with a message naming 2.0.0. **Nothing has run on 1.21**, and `develop` is
+not ready to release: at five code sites the game's bytes differ from the ones the helper's
+patches were written for, so it refuses those (the pause screen's disk row before the keys are
+known, an on-screen item's map square, the two AILMENTS tests a trap leaves out, and the ending's
+Feats guard: [`docs/re/memory.md`](re/memory.md), "The helper's patches on B4", with what each
+costs). On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
+from a seed of `develop`'s, whose map differs, and takes one made by 2.0.0's APWorld as before
+("How it fits together", "The seed's data build").
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
@@ -122,6 +125,14 @@ worlds/zexion/ → generation → slot data → client
   its way, it lets the helper go (on Linux, closes the Linux helper's connection), so the helper
   gives AP saves their look as with no client, and attaches it again on connecting
   ([`native/README.md`](../native/README.md), "AP saves without the client").
+- **The seed's data build.** The slot data's `data_build` names the exe whose data the world was
+  built from (`data.DATA_BUILD`); a seed with none is 1.20's. The client compares it with the
+  running game's (on Linux, the Windows build whose data the Linux binary shares:
+  `LinuxBuild.data_sha256`). Where they differ, it never starts a new game from the seed
+  (`ap_newgame` is not sent: the map, and so the logic, differ) and says so once; a save of the
+  seed already made goes on as before, checks sent and items given, since holding them back would
+  strand it. 2.0.0's client does not read the field: with a seed from a newer APWorld on 1.20 it
+  starts a new game with no warning (from the code, not run).
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own
@@ -177,7 +188,7 @@ worlds/zexion/ → generation → slot data → client
   `*.sav` and `*.png` in the save folder itself"). If so, that is the game's folder only while
   `XDG_DATA_HOME` is unset or the default `~/.local/share`: with it set elsewhere the saves
   themselves would not be what Steam syncs. Working in game on Windows between two PCs
-  (2026-11-20, B1 inferred: the helper hooks only B1; develop bf86eb5; `docs/re/save-format.md`, "The helpers keep the file of each
+  (2026-11-20, B1 inferred: the helper then hooked only B1; develop bf86eb5; `docs/re/save-format.md`, "The helpers keep the file of each
   seed a save uses here"): AP saves made on one PC showed as AP saves on the other after Steam
   Cloud synced them; and once from Windows to a CachyOS PC (2026-11-20, local time, B1 assumed: at first not,
   then, after the owner cleared some things out, AP saves synced through Steam Cloud showed as AP
@@ -207,8 +218,9 @@ How the helper works: [`native/README.md`](../native/README.md).
   imports it from `SDL3.dll` (1.21; up to 2.0.0, B1's `SDL2.dll`). The Linux helper's is the
   game's `SDL_GL_SwapWindow` call from `SWHardwareEnd`, which the preloaded library defines in
   SDL's place.
-- **B1**: the only game build supported so far (Zexion 1.20, Steam build 23943567:
-  [`docs/re/builds.md`](re/builds.md)).
+- **B1**: Zexion 1.20 (Steam build 23943567), the build the released mod supports and every
+  in-game run so far was on. **B4**: Zexion 1.21 (Steam build 27802344), the build the
+  sources know on Windows; nothing has run on it ([`docs/re/builds.md`](re/builds.md)).
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right
   thing ([`docs/re/README.md`](re/README.md) defines it). A test on synthetic data is not that.
 

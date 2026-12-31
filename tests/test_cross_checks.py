@@ -45,6 +45,7 @@ from client import (
     offline,
     patterns,
     session,
+    state,
     ticks,
 )
 from client import save_patch as sp
@@ -363,6 +364,7 @@ SHARED_REPLIES = (
     "stored", "unchanged", "labeled", "spawned", "died", "armed", "shown", "unknown", "idle",
     "queued", "on:", "the new game is not this seed", discs.ENDING_STARTED, discs.PUT_BACK,
     "a menu is open", "free", "locked", "intel on", "intel off",
+    state.FEATS_HELD,
     "discs on", "discs off",
     # An offline seed file's put (ticks.linux_seed_tick): "error " and its reason, or "stored".
     "error cannot ", "error bad ", "error not a seed file",
