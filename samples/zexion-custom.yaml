@@ -194,6 +194,9 @@ Zexion:
     # Standard 27 filler items, on average about 17 Scrap (traps take some of it: Trap Percentage),
     # 5 Area Maps and 5 Energy Shields, and OHKO 32, 4 of them for the locations it leaves out. In
     # Easy, Standard and OHKO the 30 disks always fit; in Custom your pool sets the numbers.
+    # With Scavenger Mode the disks take Area Maps and Energy Shields first and Scrap only past the
+    # 10 the seed keeps; the 30 fit with the default Custom pool, and where they don't fit,
+    # generation stops and says how many do.
     # Excluded locations can hold only filler: Scrap, traps, Area Maps (Intel Chips with Area Map
     # Hints on) and Energy Shields. An Easy or Standard seed has 31 of them (32 in OHKO; in Custom
     # your pool sets it), counting the keys' places, and each disk takes one, so many excluded
@@ -243,7 +246,8 @@ Zexion:
     # filler) that becomes traps, rounded to the nearest whole trap. Easy, Standard and OHKO seeds
     # usually have 2 or 3 traps at 15 (1 to 4). Only the Scrap left after everything else takes its
     # share becomes traps: the locations the seed leaves out and, with the OS Install Disks goal,
-    # the disks take theirs first, so a disks seed may have few or none. 0: no traps. Which trap
+    # the disks take theirs first, so a disks seed may have few or none. With Scavenger Mode at
+    # least 10 Scrap stay, whatever this says. 0: no traps. Which trap
     # each one is: the two weights below.
     # 
     # A trap does what the enemy it copies does on touch, for about 12 seconds (the enemies' last
@@ -437,10 +441,12 @@ Zexion:
 
   scavenger_mode:
     # Can only replenish missiles and bombs from scrap items.
-    # Custom mode only; 'preset': the mode's, off in every preset. The items in the pool are the
-    # same, but where a way asks for Missile Containers or Mega Bombs the logic counts at most 1
-    # of each (5 Missile Containers with the X-Missile). A location that needs more is left out:
-    # Secret Shuffle's, and with some items excluded, others.
+    # Custom mode only; 'preset': the mode's, off in every preset. Scrap is then where your
+    # ammunition mostly comes from, so don't waste it: the seed keeps at least 10 Scrap among your
+    # items, and OS Install Disks and traps make do with the rest. Where a way asks for Missile
+    # Containers or Mega Bombs the logic counts at most 1 of each (5 Missile Containers with the
+    # X-Missile). A location that needs more is left out: Secret Shuffle's, and with some items
+    # excluded, others.
     'off': 0
     'on': 0
     preset: 50

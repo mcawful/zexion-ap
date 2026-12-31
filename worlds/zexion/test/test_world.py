@@ -1,6 +1,7 @@
 import contextlib
 import itertools
 import random
+import re
 import unittest
 from argparse import Namespace
 from collections import Counter
@@ -52,6 +53,7 @@ from ..world import (
     HOME,
     MAX_DISKS,
     NOT_HINTED,
+    SCAVENGER_SCRAP,
     START_REACH,
     ZexionWorld,
     filler_needed,
@@ -1347,6 +1349,119 @@ class TestGoalPool(unittest.TestCase):
                     self.assertEqual(made.count(DATA_DISC), placed or 0)
                     self.assertEqual(any(c in KEY_CODES for c in made), placed is None)
         self.assertGreater(made_any, 1000)  # most cases are pools the filler is enough for
+
+
+class TestScavengerKeepsScrap(unittest.TestCase):
+    """With Scavenger Mode, SCAVENGER_SCRAP of the pool's Scrap stay, after the left-out
+    locations, the disks and the traps (world.py, goal_pool, add_traps; docs/re/locations.md,
+    "Where the world departs from the game")."""
+
+    @staticmethod
+    def options(base: str = "easy", placed: int | None = None, **more: Any) -> dict[str, Any]:
+        options = {"mode": "custom", "custom_base": base, "scavenger_mode": "on", **more}
+        if placed is not None:
+            options |= disks("custom", placed=placed, required=min(placed, 10))
+        return options
+
+    def pool(self, seed: int = 1, **options: Any) -> list[int]:
+        """The item pool of a one-player seed, by item code, as generation makes it."""
+        multiworld = generate([options], seed=seed)
+        world = multiworld.worlds[1]
+        items = [code_of[i.name] for i in multiworld.itempool]
+        self.assertEqual(len(items), len(world.kept_locations))
+        return items
+
+    def scrap(self, items: list[int]) -> int:
+        return sum(c in (SCRAP_METAL, SCRAP_ENERGY, SCRAP_CHUNK) for c in items)
+
+    def test_the_minimum_holds(self) -> None:
+        cases = itertools.product(data.MODES, (None, 16, 30), (0, 15, 100), (1, 2))
+        for base, placed, traps, seed in cases:
+            with self.subTest(base=base, disks=placed, traps=traps, seed=seed):
+                options = self.options(base, placed, trap_percentage=traps)
+                items = self.pool(seed, **options)
+                self.assertGreaterEqual(self.scrap(items), SCAVENGER_SCRAP)
+                self.assertEqual(items.count(DATA_DISC), placed or 0)
+
+    def test_the_traps_take_only_the_scrap_above_it(self) -> None:
+        items = self.pool(**self.options(trap_percentage=100))
+        self.assertEqual(self.scrap(items), SCAVENGER_SCRAP)
+        self.assertTrue(set(items) & set(TRAPS))
+
+    def test_the_disks_take_the_other_filler_first(self) -> None:
+        codes = [*KEY_CODES, *[SCRAP_METAL] * 8, AREA_MAP, AREA_MAP, custom.ENERGY_SHIELD]
+        made = goal_pool(codes, 0, 3, keep=10)
+        self.assertEqual(Counter(made), {SCRAP_METAL: 12, DATA_DISC: 3})
+        # Past the two Area Maps and the shield, the Scrap above the minimum goes.
+        made = goal_pool(codes, 0, 5, keep=10)
+        self.assertEqual(Counter(made), {SCRAP_METAL: 10, DATA_DISC: 5})
+        with self.assertRaises(StopIteration):
+            goal_pool(codes, 0, 6, keep=10)
+        self.assertEqual(filler_needed(codes, 0, 5, keep=10), 10)
+        self.assertEqual(filler_needed(codes, 0, 6, keep=10), 11)
+
+    def test_a_pool_that_passes_the_check_never_fails_later(self) -> None:
+        # Every small pool: goal_pool keeps the Scrap and runs exactly where the pool has the
+        # filler_needed.
+        counts = itertools.product(range(4), range(3), (0, 4), range(3), range(4))
+        for scrap, maps, keys, shields, keep in counts:
+            codes = [SCRAP_METAL] * scrap + [AREA_MAP] * maps + list(KEY_CODES[:keys])
+            codes += [custom.ENERGY_SHIELD] * shields
+            for left_out, placed in itertools.product(range(3), (None, 1, 3, 6)):
+                case = (scrap, maps, keys, shields, keep, left_out, placed)
+                enough = scrap + maps >= filler_needed(codes, left_out, placed, keep)
+                try:
+                    made = goal_pool(codes, left_out, placed, keep)
+                except (StopIteration, ValueError):
+                    self.assertFalse(enough, case)
+                    continue
+                kept = self.scrap(made) >= keep
+                if keep:
+                    self.assertEqual(kept, enough, case)
+                else:
+                    self.assertTrue(enough, case)
+
+    def test_without_scavenger_nothing_is_kept(self) -> None:
+        # The disks take the Scrap first, and the traps may take all that is left.
+        codes = [*KEY_CODES, *[SCRAP_METAL] * 8, AREA_MAP, AREA_MAP, custom.ENERGY_SHIELD]
+        made = goal_pool(codes, 0, 5)
+        self.assertEqual(
+            Counter(made), {SCRAP_METAL: 7, AREA_MAP: 2, custom.ENERGY_SHIELD: 1, DATA_DISC: 5}
+        )
+        options = {"mode": "custom", "trap_percentage": 100}
+        self.assertEqual(self.scrap(self.pool(**options)), 0)
+        options |= disks("custom", placed=30, required=10)
+        self.assertEqual(self.scrap(self.pool(**options)), 0)
+
+    def test_too_many_disks_is_an_error_that_says_how_many_fit(self) -> None:
+        # Bulk Missiles' boxes and the most Energy Tanks leave little filler, and too few
+        # single containers to make more.
+        def options(placed: int) -> dict[str, Any]:
+            return self.options(
+                "standard",
+                placed,
+                pool_missiles=589,
+                pool_mega_bombs=9,
+                pool_energy_tanks=37,
+            )
+
+        with self.assertRaises(OptionError) as caught:
+            fake_world(**options(30)).generate_early()
+        message = str(caught.exception)
+        self.assertIn(f"keeps at least {SCAVENGER_SCRAP} Scrap", message)
+        most = int(re.search(r"at most (\d+) fit", message)[1])
+        self.assertLess(most, 30)
+        self.assertGreaterEqual(self.scrap(self.pool(**options(most))), SCAVENGER_SCRAP)
+        with self.assertRaises(OptionError):
+            fake_world(**options(most + 1)).generate_early()
+
+    def test_a_seed_with_30_disks_can_be_beaten(self) -> None:
+        for base in data.MODES:
+            with self.subTest(base=base):
+                multiworld = generate([self.options(base, 30, trap_percentage=100)])
+                distribute_items_restrictive(multiworld)
+                self.assertTrue(multiworld.can_beat_game(multiworld.state))
+                self.assertTrue(multiworld.fulfills_accessibility())
 
 
 class TestDrawsFitTheStartOptions(unittest.TestCase):

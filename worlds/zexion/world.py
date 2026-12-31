@@ -97,6 +97,11 @@ DISC_REPLACES = (*FILLER_ORDER, custom.ENERGY_SHIELD)
 # two digits (native/src/files.cpp, file_disk_digits), hold no more. Not a game rule: the game has
 # no disk count.
 MAX_DISKS = 99
+# With Scavenger Mode, at least this many of this player's pool items stay Scrap (goal_pool,
+# add_traps): the game then refills ammunition only from its few scrap items and other rare
+# pickups, so a seed whose disks and traps took all the Scrap could leave a player stuck. The
+# number is our choice (the owner's, 2026-12-31), not a game rule.
+SCAVENGER_SCRAP = 10
 GUN_CODES = tuple(custom.MENU_CODES[i] for i in custom.GUNS)  # the five guns' item codes
 # The most draws of the menu's items (``ZexionWorld.draw_items``) tried for starting items the
 # client can give with the start options' and that the named start room suits. Not a game rule:
@@ -142,33 +147,47 @@ def pairs_of(
                 yield a, b, items
 
 
-def filler_needed(codes: Sequence[int], left_out: int, disks: int | None) -> int:
+def filler_needed(codes: Sequence[int], left_out: int, disks: int | None, keep: int = 0) -> int:
     """How many items of FILLER_ORDER a pool of ``codes`` needs for ``left_out`` locations the
     items do not reach and the OS Install Disks goal's ``disks`` (None: the core goal), as
     ``goal_pool`` takes them out: each left-out location takes one, and each disk takes one of
     DISC_REPLACES, among which the pool's keys' places (made Scrap Metal) and Energy Shields
-    are spare, not counted in FILLER_ORDER."""
+    are spare, not counted in FILLER_ORDER. With ``keep`` Scrap to stay (SCAVENGER_SCRAP), that
+    many more, less the keys' places with the disks goal; its Area Maps count among
+    FILLER_ORDER but are not Scrap."""
+    keys = 0 if disks is None else sum(1 for c in codes if c in KEY_CODES)
+    shields = 0 if disks is None else codes.count(custom.ENERGY_SHIELD)
+    if keep:
+        most = max(codes.count(AREA_MAP), left_out, left_out + (disks or 0) - shields)
+        return max(left_out, keep - keys + most)
     if not disks:
         return left_out
-    spare = sum(1 for c in codes if c in (*KEY_CODES, custom.ENERGY_SHIELD))
-    return max(left_out, left_out + disks - spare)
+    return max(left_out, left_out + disks - keys - shields)
 
 
-def goal_pool(codes: Sequence[int], left_out: int, disks: int | None) -> list[int]:
+def goal_pool(codes: Sequence[int], left_out: int, disks: int | None, keep: int = 0) -> list[int]:
     """The pool ``create_items`` makes from ``codes`` before the traps and the hints: with
     ``left_out`` locations the items do not reach, a filler item gone for each (the first of
     FILLER_ORDER left), and with the OS Install Disks goal (``disks`` placed; None: the core
     goal) the keys' places become Scrap Metal, then each disk takes one of DISC_REPLACES and is
-    added. It never raises where the pool has the ``filler_needed`` (``fit_pool`` makes sure)."""
+    added. With ``keep``, at least that many Scrap stay, the keys' places counted: a left-out
+    location takes Scrap only past them, and the disks take Area Maps and Energy Shields before
+    Scrap. It never raises where the pool has the ``filler_needed`` (``fit_pool`` makes sure)."""
     out = list(codes)
-    for _ in range(left_out):
-        out.remove(next(c for c in FILLER_ORDER if c in out))
+    keys = 0 if disks is None else sum(1 for c in out if c in KEY_CODES)
+
+    def take(order: Sequence[int], count: int, coming: int) -> None:
+        """Take ``count`` items, each the first of ``order`` left that may go: ``coming`` is
+        the keys' places still to become Scrap."""
+        for _ in range(count):
+            spare = not keep or sum(1 for c in out if c in SCRAP) + coming > keep
+            out.remove(next(c for c in order if c in out and (spare or c not in SCRAP)))
+
+    take(FILLER_ORDER, left_out, keys)
     if disks is None:
         return out
-    keys = sum(1 for c in out if c in KEY_CODES)
     out = [c for c in out if c not in KEY_CODES] + [SCRAP_METAL] * keys
-    for _ in range(disks):
-        out.remove(next(c for c in DISC_REPLACES if c in out))
+    take((AREA_MAP, custom.ENERGY_SHIELD, *SCRAP) if keep else DISC_REPLACES, disks, 0)
     return out + [DATA_DISC] * disks
 
 
@@ -669,21 +688,23 @@ class ZexionWorld(World):
         if self.double_teleport:
             self.second = self.random.choice(self.partners(start))
 
+    @property
+    def scrap_kept(self) -> int:
+        """The Scrap of this player's pool that stays Scrap: SCAVENGER_SCRAP in Scavenger
+        Mode, else none."""
+        return SCAVENGER_SCRAP if self.logic_settings.scavenger else 0
+
     def fit_pool(self) -> None:
         """The locations every item reaches from the start(s), which this world creates, and
-        the pool made to fit them: each location left out takes a filler item with it, and with
-        the OS Install Disks goal each disk takes one too (create_items). Where the pool has too
-        little filler, ten Missile Containers or Mega Bombs become a box and nine Scrap Metal, as
-        the game makes filler (custom.compress); that changes what the items reach, so it is
-        worked out again."""
+        the pool made to fit them: each location left out takes a filler item with it, with the
+        OS Install Disks goal each disk takes one too (create_items), and in Scavenger Mode
+        SCAVENGER_SCRAP Scrap stay. Where the pool has too little filler for that, generation
+        stops; in Scavenger Mode the error says how many disks would fit."""
         disks = self.disks
-        while True:
-            every = self.seed_reach.every_from(self.start, self.second)
-            left_out = len(self.location_cells) - len(every.locations)
-            needed = filler_needed(self.pool_codes, left_out, disks)
-            try:
-                codes = custom.compress(self.pool_codes, needed, FILLER_ORDER)
-            except custom.PoolError as error:
+        drawn, reached = self.pool_codes, self.seed_reach
+        every, left_out, error = self.fit(disks)
+        if error is not None:
+            if not self.scrap_kept:
                 what = f"{left_out} locations the items do not reach"
                 if disks:
                     what += f" and {disks} OS Install Disks"
@@ -692,12 +713,52 @@ class ZexionWorld(World):
                     f"{what}: {error} (fewer Item Pool Missiles or Mega Bombs, or Bulk "
                     f"Missiles and Bulk Bombs off, leave filler)"
                 ) from error
-            if codes == self.pool_codes:
-                break
-            self.pool_codes = codes
-            self.seed_reach = self.reach_of_items()
+            most = 0
+            for fewer in range((disks or 0) - 1, 0, -1):
+                self.pool_codes, self.seed_reach = drawn, reached
+                if self.fit(fewer)[2] is None:
+                    most = fewer
+                    break
+            kept = (
+                f"Scavenger Mode keeps at least {SCAVENGER_SCRAP} Scrap in your item pool, as "
+                f"ammunition comes back only from scrap"
+            )
+            if most:
+                lower = f"set OS Install Disks to {most} or less"
+                if self.options.os_install_disks_required.value > most:
+                    lower += f", and OS Install Disks Required to {most} or less"
+                raise OptionError(
+                    f"{self.who}: {disks} OS Install Disks do not fit: {kept}. With these "
+                    f"settings and this seed's filler at most {most} fit: {lower}, or turn "
+                    f"Scavenger Mode off."
+                ) from error
+            disks_too = " and any OS Install Disks" if disks else ""
+            raise OptionError(
+                f"{self.who}: the pool has too little filler. {kept}, and this pool cannot hold "
+                f"them with what the seed leaves out{disks_too} (fewer Item Pool Missiles or "
+                f"Mega Bombs leave filler, or turn Scavenger Mode off)."
+            ) from error
         self.created_regions = set(every.regions)
         self.kept_locations = set(every.locations)
+
+    def fit(self, disks: int | None) -> tuple[reach.Reach, int, custom.PoolError | None]:
+        """``pool_codes`` made to hold the filler the seed needs with ``disks`` OS Install
+        Disks: what every item then reaches, how many locations that leaves out, and why it
+        cannot, if it cannot. Where the pool has too little filler, ten Missile Containers or
+        Mega Bombs become a box and nine Scrap Metal, as the game makes filler
+        (custom.compress); that changes what the items reach, so it is worked out again."""
+        while True:
+            every = self.seed_reach.every_from(self.start, self.second)
+            left_out = len(self.location_cells) - len(every.locations)
+            needed = filler_needed(self.pool_codes, left_out, disks, self.scrap_kept)
+            try:
+                codes = custom.compress(self.pool_codes, needed, FILLER_ORDER)
+            except custom.PoolError as error:
+                return every, left_out, error
+            if codes == self.pool_codes:
+                return every, left_out, None
+            self.pool_codes = codes
+            self.seed_reach = self.reach_of_items()
 
     def create_item(self, name: str) -> Item:
         return ZexionItem(name, classification(code_of[name]), item_name_to_id[name], self.player)
@@ -799,7 +860,7 @@ class ZexionWorld(World):
         # Install Disks goal the keys' places become Scrap Metal and each disk takes one of
         # DISC_REPLACES (fit_pool made sure there are enough).
         left_out = len(self.location_cells) - len(self.kept_locations)
-        codes = goal_pool(self.pool_codes, left_out, self.disks)
+        codes = goal_pool(self.pool_codes, left_out, self.disks, self.scrap_kept)
         if self.options.area_map_hints:
             # Each Area Map left is a hint: an Intel Chip, which the game holds as the Area Map.
             codes = [INTEL_CHIP if c == AREA_MAP else c for c in codes]
@@ -813,13 +874,15 @@ class ZexionWorld(World):
         rounded to the nearest whole trap, each drawn by the two weights. Last, after the
         left-out locations and the disks have taken their filler, so neither runs short; and the
         filler's count stays the same, as traps are filler to Archipelago's fill (excludable):
-        excluded locations have as many to take (stage_pre_fill). With no trap to add, the pool
-        and the seed's random draws are as before."""
+        excluded locations have as many to take (stage_pre_fill). In Scavenger Mode the traps
+        leave SCAVENGER_SCRAP Scrap. With no trap to add, the pool and the seed's random draws
+        are as before."""
         options = self.options
         weights = [options.disruption_trap_weight.value, options.disorient_trap_weight.value]
         scrap = [i for i, code in enumerate(codes) if code in SCRAP]
         count = (len(scrap) * options.trap_percentage.value + 50) // 100
-        if not count or not any(weights):
+        count = min(count, len(scrap) - self.scrap_kept)
+        if count <= 0 or not any(weights):
             return codes
         out = list(codes)
         for i in sorted(self.random.sample(scrap, count)):
