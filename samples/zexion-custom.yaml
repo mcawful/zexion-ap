@@ -435,6 +435,16 @@ Zexion:
     'on': 0
     preset: 50
 
+  scavenger_mode:
+    # Can only replenish missiles and bombs from scrap items.
+    # Custom mode only; 'preset': the mode's, off in every preset. The items in the pool are the
+    # same; the logic counts at most 1 Missile Container and 1 Mega Bomb (5 Missile Containers
+    # with the X-Missile). Only Secret Shuffle's location needs more, so with Secret Shuffle on
+    # it is left out.
+    'off': 0
+    'on': 0
+    preset: 50
+
   hints:
     # Custom mode only; 'preset': the mode's.
     # None: Navigation rooms will give no hints.

@@ -200,6 +200,17 @@ class BoxCompression(Setting):
     bits = (custom.BOX_COMPRESSION,)
 
 
+class ScavengerMode(Setting):
+    """Can only replenish missiles and bombs from scrap items.
+    Custom mode only; 'preset': the mode's, off in every preset. The items in the pool are the
+    same; the logic counts at most 1 Missile Container and 1 Mega Bomb (5 Missile Containers
+    with the X-Missile). Only Secret Shuffle's location needs more, so with Secret Shuffle on
+    it is left out."""
+
+    display_name = "Scavenger Mode"
+    bits = (custom.SCAVENGER,)
+
+
 class DoubleTeleport(Setting):
     """Be able to teleport to a random second location.
     Custom mode only; 'preset': the mode's. The second location is any room but the start; the
@@ -554,6 +565,7 @@ class ZexionOptions(PerGameCommonOptions):
     bulk_missiles: BulkMissiles
     bulk_bombs: BulkBombs
     box_compression: BoxCompression
+    scavenger_mode: ScavengerMode
     hints: Hints
     gates: Gates
     start_room: StartRoom

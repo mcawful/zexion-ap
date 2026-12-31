@@ -18,6 +18,10 @@ Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
 **The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
 2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
+On `develop`, the world's data and logic are already 1.21's (build B4), with Scavenger Mode as a
+Custom option; the client, the helpers and their byte patterns are still B1's, so what `develop`
+builds is not ready to release (on 1.20 its client cannot start a seed with a second teleport
+target, such as OHKO's, having no start table measured on that build).
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the

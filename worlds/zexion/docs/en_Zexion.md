@@ -117,6 +117,11 @@ core goal: the core's door needs only the four keys. With the OS Install Disks g
 Vanilla becomes Unlocked ("What is the goal?").
 Abridged Finale ends the game when you grab Zexion, so it can't go with the OS Install Disks
 goal.
+Scavenger Mode (`scavenger_mode`, new in Zexion 1.21 and off in every preset) means missiles and
+bombs are replenished only from scrap, so the seed's logic counts at most 1 Missile Container and
+1 Mega Bomb (5 Missile Containers once you have the X-Missile) wherever a way needs ammo, as the
+game's logic does. The items in the pool are the same. With Secret Shuffle, its 155th location
+needs ten Missile Containers, so the seed leaves it out.
 
 With Easy, Standard or OHKO, only Starting Location (`start_room`) and Safety can be changed,
 as in the game (OHKO takes Safety `light` or `off`).

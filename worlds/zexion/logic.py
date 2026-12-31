@@ -4,7 +4,9 @@ Pure Python with no Archipelago imports, so ``tools/randocells.py`` uses it too.
 the game's own, from disassembly (docs/re/randocells.md): a list of (code, tier) entries is
 checked against a table of 64 counts, where codes 0-49 are item counts, 50-63 are derived from
 them (``derive``), and 64-69 depend on where the check happens, the seed's options and energy
-(``cell_code``). Grid positions are this repo's (x, y) order (docs/re/randocells.md, "Grid
+(``cell_code``). They are 1.21's (build B4), by emulating its code: build B1's (the RVAs below
+are B1's) with its two changes, code 69's tier 16 and Scavenger Mode, and its last column's
+east neighbor. Grid positions are this repo's (x, y) order (docs/re/randocells.md, "Grid
 order").
 """
 
@@ -45,11 +47,12 @@ def collect(have: MutableMapping[int, int], item: int, guns_first: bool) -> None
 
 
 # Settings bytes t the logic reads besides code 68's t0 to t63 (docs/re/randocells.md, "Where
-# each setting is stored"): Guns First, then Safety's and Gates' bits, lowest first. And Secret
-# Shuffle's t37, inside code 68's range and read by reach.seed_locations: it makes the 155th
-# location.
+# each setting is stored"): Guns First, then Safety's and Gates' bits, lowest first. And, inside
+# code 68's range, Secret Shuffle's t37, read by reach.seed_locations (it makes the 155th
+# location), and Scavenger Mode's t44 (``derive``, ``weapons_69``).
 GUNS_FIRST, SAFETY, GATES = 10, (42, 43), (72, 73)
-SECRET_SHUFFLE = 37
+SECRET_SHUFFLE, SCAVENGER = 37, 44
+LIGHT_OR_OFF = (0, 3)  # Safety's Light and Off, in which code 69 checks no energy
 
 
 @dataclass(frozen=True)
@@ -57,18 +60,21 @@ class Settings:
     """The seed's randomizer settings that the logic reads."""
 
     energy_total: int = 20  # starting Energy + Energy in the pool
-    mode69: int = 0  # the menu's Safety; 0 or 3: code 69 always passes; 1 or 2: checks energy
+    mode69: int = 0  # the menu's Safety; 0 or 3: code 69 checks no energy; 1 or 2: checks energy
     options: bytes = field(default=bytes(64))
     gates_open: bool = False  # Gates Open (t72 and t73 both set): the logic travels by gate
     guns_first: bool = True  # Guns First (t10): the item redirects (``collect``)
+    scavenger: bool = False  # Scavenger Mode (t44): the derived counts are capped (``derive``)
 
     @classmethod
     def of(cls, energy_total: int, t: Sequence[int]) -> Settings:
         """From the Energy total and the settings bytes t0 to t73, as the menu or a save's
-        section holds them: code 68's t0 to t63, Safety, Gates Open and Guns First."""
+        section holds them: code 68's t0 to t63, Safety, Gates Open, Guns First and Scavenger
+        Mode."""
         mode69 = t[SAFETY[0]] + 2 * t[SAFETY[1]]
         gates_open = all(t[i] for i in GATES)
-        return cls(energy_total, mode69, bytes(t[:64]), gates_open, bool(t[GUNS_FIRST]))
+        guns_first, scavenger = bool(t[GUNS_FIRST]), bool(t[SCAVENGER])
+        return cls(energy_total, mode69, bytes(t[:64]), gates_open, guns_first, scavenger)
 
 
 DEFAULT_SETTINGS = Settings()
@@ -177,6 +183,12 @@ def combat_tier(c: list[int], settings: Settings) -> int:
     return 0
 
 
+def scavenger_missiles(x_missile: int) -> int:
+    """The most missiles the logic counts with Scavenger Mode on (1.21): five with the
+    X-Missile, else one."""
+    return 5 if x_missile else 1
+
+
 def derive(c: list[int], settings: Settings) -> None:
     """Fill in codes 50-63 from item counts, in place, as RVA 0xE3530 does."""
     hyper = bool(c[26]) and not c[63]  # Zenith Thrusters stands in, unless listed itself
@@ -199,7 +211,10 @@ def derive(c: list[int], settings: Settings) -> None:
     c[60] = int(bool(c[7] or c[6] or c[3] or c[5] or c[4]))
     c[58] = int(bool(c[12] or c[4] or c[3] or c[5]))
     c[59] = int(bool(c[3] or c[5] or c[12]))
-    c[62] = combat_tier(c, settings)
+    c[62] = combat_tier(c, settings)  # from the counts before Scavenger's caps
+    if settings.scavenger:  # ammo comes only from scrap: fewer of it counts
+        c[1] = min(c[1], scavenger_missiles(c[18]))
+        c[2] = min(c[2], 1)
     c[56] = 1
     if hyper:
         c[21] = c[22] = c[34] = c[19] = c[24] = 1
@@ -220,14 +235,18 @@ def energy_69(have: Mapping[int, int], settings: Settings) -> int:
     return energy
 
 
-def weapons_69(have: Mapping[int, int]) -> bool:
-    """Code 69, tier 16: a weapon good enough (RVA 0xE483E)."""
+def weapons_69(have: Mapping[int, int], settings: Settings = DEFAULT_SETTINGS) -> bool:
+    """Code 69, tier 16: a weapon good enough (RVA 0xE483E). Since 1.21 it is asked in every
+    Safety, and in Light and Off the Snake alone is enough; with Scavenger Mode the missiles
+    are capped as ``derive`` caps them."""
 
     def n(code: int) -> int:
         return have.get(code, 0)
 
     missiles = n(36) * 10 + n(1)
-    if n(5) and (n(15) or n(8) or missiles >= 20):
+    if settings.scavenger:
+        missiles = min(missiles, scavenger_missiles(n(18)))
+    if n(5) and (settings.mode69 in LIGHT_OR_OFF or n(15) or n(8) or missiles >= 20):
         return True
     if n(3) or n(7):
         return True
@@ -239,13 +258,14 @@ def weapons_69(have: Mapping[int, int]) -> bool:
 def neighbor(code: int, cell: Cell) -> Cell | None:
     """The cell codes 64-67 look at (west, east, north, south), or None at the map edge.
 
-    East steps by grid index, as the game does, so x = 53 looks at the next row's first cell.
+    Since B4 the east edge is one too; B1 read the next row's first cell there, and no list
+    looks east from that column.
     """
     x, y = cell
     index = y * W + x
     if code == 64 and x > 0:
         index -= 1
-    elif code == 65 and x < W:  # always: east wraps to the next row
+    elif code == 65 and x < W - 1:
         index += 1
     elif code == 66 and y > 0:
         index -= W
@@ -272,8 +292,8 @@ def cell_code(
     if code == 68:  # an option, chosen by the tier byte
         return True if tier > 10 and settings.options[tier] else None
     if code == 69:
-        if settings.mode69 in (0, 3):
-            return True
+        if settings.mode69 in LIGHT_OR_OFF:  # passes, but tier 16 needs a weapon (1.21)
+            return weapons_69(have, settings) if tier == 16 else True
         if tier <= 10:
             return None
         energy = energy_69(have, settings)
@@ -288,7 +308,7 @@ def cell_code(
         if tier == 15:
             return c[62] >= 1 and energy > 7
         if tier == 16:
-            return energy > 4 and weapons_69(have)
+            return energy > 4 and weapons_69(have, settings)
         return None
     return None
 

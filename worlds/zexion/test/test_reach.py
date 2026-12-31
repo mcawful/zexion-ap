@@ -89,23 +89,23 @@ class TestSettingsChangeTheResults(unittest.TestCase):
         self.assertGreater(sum(map(len, after)), sum(map(len, before)))
 
     def test_safety_without_energy_checks_reaches_more(self) -> None:
-        # Code 69 always passes in modes 0 and 3 (Standard's preset is 2): 64 locations in all
-        # from the 34 rooms become 75 and 76; mode 1 keeps each room's.
+        # Code 69 checks no energy in modes 0 and 3 (Standard's preset is 2): 71 locations in
+        # all from the 34 rooms become 83 and 84; mode 1 keeps each room's.
         seed = preset("standard")
         for mode69 in (0, 3):
             with self.subTest(mode69=mode69):
                 self.assert_reaches_more(seed, with_settings(seed, mode69=mode69))
         self.assertEqual(sphere0_rooms(with_settings(seed, mode69=1)), sphere0_rooms(seed))
         light, off = (sphere0_rooms(with_settings(seed, mode69=m)) for m in (0, 3))
-        self.assertEqual(sum(map(len, sphere0_rooms(seed))), 64)
-        self.assertEqual(sum(map(len, light)), 75)
-        self.assertEqual(sum(map(len, off)), 76)
+        self.assertEqual(sum(map(len, sphere0_rooms(seed))), 71)
+        self.assertEqual(sum(map(len, light)), 83)
+        self.assertEqual(sum(map(len, off)), 84)
         # Off also counts as combat tier 4 (code 62): from Below Arena, location 60 too.
         more = {r["index"]: b - a for r, a, b in zip(data.START_ROOMS, light, off, strict=True)}
         self.assertEqual({i: d for i, d in more.items() if d}, {3: {60}})
 
     def test_a_lower_energy_total_counts_the_same_tanks_for_more(self) -> None:
-        # Code 69 scales Energy up when the seed's total is under 20: 64 become 75.
+        # Code 69 scales Energy up when the seed's total is under 20: 71 become 84.
         seed = preset("standard")
         self.assert_reaches_more(seed, with_settings(seed, energy_total=5))
 

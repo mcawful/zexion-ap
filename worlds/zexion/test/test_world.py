@@ -338,7 +338,7 @@ class TestStartRooms(unittest.TestCase):
                 one = [r for r in rooms if len(world.seed_reach.sphere0(r["cell"]).locations) == 1]
                 self.assertTrue(one)
                 self.assertIn(data.START_ROOMS[ROOM_NAMES.index("landing_pod")], rooms)
-            if gun == "Progressive Force Blaster":  # the fresh save's draw, which data.MODES holds
+            if gun == "Progressive Lance":  # the fresh save's draw, which data.MODES holds
                 sphere0 = data.MODES["standard"]["sphere0_indices"]
                 indices = [i for i, s in enumerate(sphere0) if s]
                 self.assertEqual([r["index"] for r in rooms], indices)
@@ -788,8 +788,8 @@ class TestSlotDataForTheClient(ZexionTestBase):
         self.assertEqual(slot["amounts"], [3, 17, 3, 122, 0, 12])
         options = {int(t): v for t, v in slot["options"].items()}
         # Guns First, X Crystals, X Blocks, Abridged Finale, Double Teleport, Secret Shuffle,
-        # Safety Normal and Gates Unlocked.
-        want = {10: 1, 30: 0, 31: 0, 32: 0, 33: 0, 37: 0, 42: 0, 43: 1, 72: 0, 73: 1}
+        # Scavenger Mode, Safety Normal and Gates Unlocked.
+        want = {10: 1, 30: 0, 31: 0, 32: 0, 33: 0, 37: 0, 44: 0, 42: 0, 43: 1, 72: 0, 73: 1}
         self.assertEqual(options, want)
         self.assertIn(72, options)  # Gates
         self.assertIn(10, options)  # Guns First

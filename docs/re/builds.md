@@ -120,6 +120,57 @@ day.
 | Build | B2; B1 for the comparisons |
 | Evidence | Output read on screen, 2026-12-11. Copies in `lab/data/b190ac719dd2/` and `lab/data/6d8a94bd4d64/`. The patch notes, 2026-12-11 (not saved). |
 
+## B3
+
+**Seen, not supported.** Zexion 1.21 after a hotfix (assumed: it followed B2 the next day; the
+version number was not read). Looked at offline only, on 2026-12-18; nothing ran in the game.
+
+- Zexion.exe SHA-256: `7ce88aa1cbba4b554f1797cd8a4b34c37b0b3a043e2d5062d1082d3efc714ccd`
+- Size: 3,400,192 bytes
+- PE timestamp: 2026-12-11 18:54:12 UTC
+- Machine: x64; DllCharacteristics: HighEntropyVA, DynamicBase (ASLR), NX
+- DLLs beside the exe: B2's
+- Steam build id: 27326308
+- Data files: B2's (the nine but `Flags`, which was not copied, have B2's fingerprints above, and
+  so do `Palettes`, `Sprites` and `Sprites.png`).
+
+| Field | |
+|---|---|
+| Value | **B2's data, a different compile of the code, not optimized.** 628,682 instructions against B1's 454,638, `mov [rsp+..]` 20.1% of the stream against 3.7%, and 128 of B1's 2,795 functions have an identical mnemonic sequence. All 253 patterns of `client/patterns.py` match 0 times. |
+| Status | measured offline (fingerprint, data hashes, instruction counts, pattern counts); assumed (that it is 1.21) |
+| Method | `sha256sum` and the PE header of the exe and data copies; capstone over `.text`; each pattern compiled as the client does and counted |
+| Build | B3 |
+| Evidence | Copies in `lab/data/7ce88aa1cbba/`; the fresh Easy, Standard and OHKO saves the world's preset data is made from, `lab/backups/20261218-183102/` (slots 7 to 9), 2026-12-18. |
+
+## B4
+
+**Seen, not supported; the world's data and logic are built from it.** Zexion 1.21 after another
+hotfix (assumed, as for B3). `worlds/zexion/data.py` and `logic.py` are B4's; the client and the
+helpers know B1 alone, so no release of the mod works with B4 yet. Looked at offline only, on
+2026-12-31; nothing ran in the game.
+
+- Zexion.exe SHA-256: `ddf529305701ef3f90c9aeeaf02ee46676841202f7800c5853e6f7da79a9afdc`
+- Size: 2,874,880 bytes
+- PE timestamp: 2026-12-31 02:58:07 UTC
+- Machine: x64; DllCharacteristics: HighEntropyVA, DynamicBase (ASLR), NX
+- DLLs beside the exe: B2's names
+- Steam build id: 27802344
+- Data files (SHA-256, first 16 hex):
+  - `Files/RandoCells`: `0046e6cdbac5fd47` (247,860 bytes), changed from B3
+  - `Files/MapData`: `2aa58faef4f520cb` (4,590,805 bytes), changed from B3 by two bytes
+  - `Files/Objects`: B1's. `Files/AreaEvents`, `Enemies`, `Text`, `Bosses`, `Missiles`: B2's.
+    `Files/Flags` was not copied.
+  - `Palettes`: `cd8b0874e540e2fa` (85,838 bytes), changed; `Sprites` and `Sprites.png`: B2's.
+
+| Field | |
+|---|---|
+| Value | **Optimized again.** All 97 targets of `client/patterns.py` were located offline at their B4 addresses, but only 10 keep all their patterns (50 keep at least one; 37 need new ones), so no release can find them by pattern yet. |
+| | **Against B1, the data the world reads:** `RandoCells` differs in 31 records ([`randocells.md`](randocells.md), "1.21 (B4) against B1"). In `MapData`'s 2,916 cell records, the item bytes, the objects of every cell, and the records of the 34 start candidates are B1's; ten cells' records differ, none a location or a start room. `Text` only gained strings (small labels 448 to 480, among them 459, "SCAVENGER MODE"), so the indexes the mod uses are unchanged. The three mode presets' rows in the exe are byte for byte B1's. |
+| Status | measured offline (fingerprint, data hashes, record comparisons, target locations and pattern counts, preset rows); assumed (that it is 1.21) |
+| Method | `sha256sum` and the PE header of the copies; byte comparison of `RandoCells` and `MapData` record by record; `gen_world_data.py`'s preset rows, read from the exe copies; the targets located by function alignment and reference voting against B1's |
+| Build | B4; B1 for the comparisons |
+| Evidence | Copies in `lab/data/ddf529305701/`, `lab/data/6d8a94bd4d64/`; the scoping scripts and notes in `lab/v3/` (local), 2026-12-31. |
+
 ## Older builds
 
 Before the experiments of 2026-10-20, the test machine's save files were written by older

@@ -39,9 +39,9 @@ NO_OPTION = types.SimpleNamespace(value={})  # a start option a world does not h
 # the world offers").
 STANDARD_GUNS = {
     "Progressive Machine Gun": 17,
-    "Progressive Force Blaster": 19,  # the fresh save's draw (data.MODES)
+    "Progressive Force Blaster": 19,
     "Progressive Snake": 17,
-    "Progressive Lance": 20,
+    "Progressive Lance": 20,  # the fresh save's draw (data.MODES)
 }
 
 
