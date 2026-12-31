@@ -140,7 +140,7 @@ void test_the_helpers_disc() {
               at<const BYTE*>(s, 0x1B0) == entry && at<int32_t>(s, 0x1BC) == 1 &&
               p.frame(s) == 0,
           "the sprite drawn from the helper's entry, its only frame");
-    const float rect[4] = {128 / 2048.0f, 1008 / 2048.0f, 152 / 2048.0f, 1032 / 2048.0f};
+    const float rect[4] = {180 / 2048.0f, 612 / 2048.0f, 204 / 2048.0f, 636 / 2048.0f};
     check(entry != nullptr && std::memcmp(entry, rect, sizeof(rect)) == 0,
           "the disc's place in the texture");
     check(entry != nullptr && std::memcmp(entry + 16, g_disc_frame + 16, 0x38 - 16) == 0,
@@ -252,7 +252,7 @@ void test_anything_else_is_left_alone() {
     check(branch() == 0x74 && !row.patched(), "another instruction left alone");
     set_code_byte(g_branch, 0, 0x75);
     const int to = code_byte(g_branch, 1);
-    set_code_byte(g_branch, 1, 0x35);  // B4's jne, further than this helper's
+    set_code_byte(g_branch, 1, 0x2E);  // B1's jne, a distance this helper does not take
     row.watch(p.addresses(), false);
     check(branch() == 0x75 && !row.patched(), "another distance left alone");
     set_code_byte(g_branch, 1, static_cast<uint8_t>(to));

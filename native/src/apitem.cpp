@@ -10,6 +10,7 @@
 #include "equip.h"  // kDiskRows
 #include "game_mem.h"
 #include "menu.h"  // kLockRows
+#include "pause.h"  // kDiscX: inside the kept rectangle
 
 namespace zap {
 
@@ -208,11 +209,14 @@ namespace {
 
 constexpr int kMaxErrors = 16;  // a lost context can report an error on every call
 // TextureCheck's reads of a texture not as expected, how far apart, and the rectangle whose
-// alpha is kept: the item frames (x 128 to 256) and the font (x 0 to 128, from y 976).
+// alpha is kept: the item frames (x 128 to 256), the font (x 0 to 128, from y 976) and the pause
+// row's disc (pause.h).
 constexpr int kReadTries = 3;
 constexpr uint64_t kRetryMs = 5000;
-constexpr int kKeptX = 0, kKeptY = 640, kKeptWidth = 256, kKeptHeight = 512;
+constexpr int kKeptX = 0, kKeptY = 608, kKeptWidth = 256, kKeptHeight = 544;
 static_assert(kKeptY + kKeptHeight >= 976 + 16 * 8 && frame_y(255) + 16 <= kKeptY + kKeptHeight);
+static_assert(kDiscX >= kKeptX && kDiscY >= kKeptY && kDiscX + kDiscSize <= kKeptX + kKeptWidth &&
+              kDiscY + kDiscSize <= kKeptY + kKeptHeight);
 
 void drain(const GlFunctions& gl) {
     for (int i = 0; i < kMaxErrors && gl.GetError() != 0; ++i) {

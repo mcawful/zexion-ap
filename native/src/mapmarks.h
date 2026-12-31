@@ -49,13 +49,13 @@ uint8_t important_value(uint8_t value, Obscure obscure, bool ended);
 // the raise is not one to one. Any other value unchanged.
 uint8_t minor_value(uint8_t value, Obscure obscure, bool ended);
 
-// The item update's write of the square under an item on screen in a randomizer game (0x19E5A5
-// on B1, each frame the item is in view), which would undo mark_important's raise of item 48.
+// The item update's write of the square under an item on screen in a randomizer game (0x20D01F
+// on B4, each frame the item is in view), which would undo mark_important's raise of item 48.
 // On the Linux build, its two tests of the item's ID in PowerUpMoveProc (0x53DB6C and 0x53DC7E,
 // one for each base of the square), each patched on its own (docs/re/linux.md,
 // `seen_marker_code`): the code between them is never written nor held.
 #ifdef _WIN32
-constexpr size_t kSeenMarkerSize = 50;
+constexpr size_t kSeenMarkerSize = 46;
 #else
 constexpr size_t kSeenTestSize = 23;
 constexpr size_t kSeenSecondTest = 0x112;  // the second test, from the first
@@ -63,7 +63,7 @@ constexpr size_t kSeenSecondTest = 0x112;  // the second test, from the first
 
 #ifdef _WIN32
 // That write with ID 48 a major too, built from the game's bytes `game` (its store copied as is):
-// false if they are not the write as traced on B1. It reads only the registers the game's does,
+// false if they are not the write as traced on B4. It reads only the registers the game's does,
 // leaves them as the game's does, and calls nothing.
 bool seen_marker_patch(const BYTE (&game)[kSeenMarkerSize], BYTE (&out)[kSeenMarkerSize]);
 

@@ -388,7 +388,7 @@ void test_refusals() {
 
     reset();
     const std::vector<unsigned char> before = call_bytes();
-    set_code_byte(g_ending, kEndingJoin + 1, 0x8B);  // not a movsxd
+    set_code_byte(g_ending, kEndingJoin + 1, 0x56);  // not a xorps xmm0
     zap::Game join;
     check(configure_feats(join).empty(), "configured");
     guard_on(join);
@@ -400,14 +400,14 @@ void test_refusals() {
     guard_off(join);
 
     reset();
-    set_code_byte(g_ending, kEndingCall + 7, 0x8D);  // lea rdx after the call, as B4 has it
-    const std::vector<unsigned char> b4 = call_bytes();
+    set_code_byte(g_ending, kEndingCall + 7, 0x8B);  // mov rdx after the call, as B1 has it
+    const std::vector<unsigned char> b1 = call_bytes();
     zap::Game lea;
     check(configure_feats(lea).empty(), "configured");
     guard_on(lea);
-    check(!lea.feats().ending_patched() && call_bytes() == b4 &&
+    check(!lea.feats().ending_patched() && call_bytes() == b1 &&
               lea.feats_state().find("call reads otherwise") != std::string::npos,
-          "a call that reads as B4's: the ending left alone", lea.feats_state());
+          "a call that reads as B1's: the ending left alone", lea.feats_state());
     // The ending queued still refuses an unload: it would run with no guard.
     g_routine_table[zap::kEndingRoutine] = g_ending;
     g_transition_fn = g_ending;

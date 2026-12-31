@@ -411,9 +411,9 @@ void test_an_image_of_its_own() {
     zap::FontGlyph disc(zap::kDiscX, zap::kDiscY, zap::kDiscRows);
     zap::TextureCheck check_disc;
     disc.paint(sprites(), gl, check_disc);
-    check(disc.painted() && g_uploads.size() == 1 && g_uploads[0].x == 128 &&
-              g_uploads[0].y == 1008 && g_uploads[0].w == 24 && g_uploads[0].h == 24,
-          "the disc goes to (128, 1008), 24 x 24");
+    check(disc.painted() && g_uploads.size() == 1 && g_uploads[0].x == 180 &&
+              g_uploads[0].y == 612 && g_uploads[0].w == 24 && g_uploads[0].h == 24,
+          "the disc goes to (180, 612), 24 x 24");
     auto pixel = [&](int px, int py) {
         const uint8_t* p = &g_uploads[0].pixels[(py * 24 + px) * 4];
         return p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF && p[3] == 0xFF ? '#'

@@ -21,13 +21,11 @@ Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 3.0.0, for 1.21 only, is in progress. On `develop`, the world's data and logic are 1.21's (build
 B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option; the client
 and the Windows helper know B4 alone and find every target on it by pattern, and the helper hooks
-`SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"). A
+`SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"). The
+Windows helper's code patches are written in B4's own bytes, each compared with its B1 site
+offline ([`docs/re/memory.md`](re/memory.md), "The helper's patches on B4"). A
 1.20 game is refused with a message naming 2.0.0. **Nothing has run on 1.21**, and `develop` is
-not ready to release: at five code sites the game's bytes differ from the ones the helper's
-patches were written for, so it refuses those (the pause screen's disk row before the keys are
-known, an on-screen item's map square, the two AILMENTS tests a trap leaves out, and the ending's
-Feats guard: [`docs/re/memory.md`](re/memory.md), "The helper's patches on B4", with what each
-costs). On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
+not ready to release. On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
 from a seed of `develop`'s, whose map differs, and takes one made by 2.0.0's APWorld as before
 ("How it fits together", "The seed's data build").
 

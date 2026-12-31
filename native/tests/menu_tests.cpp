@@ -346,8 +346,8 @@ void test_assist_lock_and_unlock() {
 }
 
 // The palette number a glyph had when ASSIST was locked is looked up again in the table when it is
-// unlocked, but only inside the table: kPaletteCount (65) entries, which is Linux B1's size and an
-// assumption for Windows B1's (game_layout.h). A number past it keeps the pointer saved at install.
+// unlocked, but only inside the table: kPaletteCount entries (game_layout.h). A number past it
+// keeps the pointer saved at install.
 void test_assist_lock_bounds_the_palette_number() {
     constexpr int kLast = zap::sprite::kPaletteCount - 1;
     for (int number : {kLast, zap::sprite::kPaletteCount, 200, -1}) {

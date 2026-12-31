@@ -246,9 +246,9 @@ std::string env(const char* name) {
     return n > 0 && n < sizeof(value) ? std::string(value, n) : std::string();
 }
 
-// The helper's own patch code on B4's sites, where the game's bytes differ from the ones it was
-// written for (B1): each is refused and not a byte written, until its constants are B4's
-// (docs/re/memory.md, "The helper's patches on B4"). The two sites B4 kept take theirs.
+// The helper's own patch code on B4's sites: each is taken, holds exactly the intended bytes,
+// jumps where it should, and is put back byte for byte (docs/re/memory.md, "The helper's patches
+// on B4"). The intended bytes are written out here, apart from the helper's constants.
 void test_the_patch_sites_of_b4(BYTE* image, const zap::find::Found& found) {
     const auto at = [&](const char* key) { return image + found.rvas.at(key); };
     zap::GameAddresses a;
@@ -268,41 +268,98 @@ void test_the_patch_sites_of_b4(BYTE* image, const zap::find::Found& found) {
     const std::vector<BYTE> keys = bytes(a.keys_branch), seen = bytes(a.seen_marker_code),
                             hit = bytes(a.ailments_hit_code), wave = bytes(a.ailments_wave_code),
                             ending = bytes(a.ending_unlocks), join = bytes(a.ending_join);
+    // `got` is `original` with `patch` written over its start and nothing else changed.
+    const auto reads = [&](const BYTE* site, const std::vector<BYTE>& original,
+                           const std::vector<BYTE>& patch) {
+        std::vector<BYTE> want = original;
+        std::copy(patch.begin(), patch.end(), want.begin());
+        return bytes(site) == want;
+    };
+    // Where the rel8 jump at `from` (its opcode byte, then the offset) goes, from `site`.
+    const auto goes = [](const BYTE* site, size_t from) {
+        return static_cast<ptrdiff_t>(from) + 2 + static_cast<int8_t>(site[from + 1]);
+    };
 
+    // The pause row's branch: `jne` to the KEYS row's code made a `jmp`, to that code.
     zap::PauseDiskRow row;
     row.set(zap::pause_row_text(2, 15));
     row.watch(a, false);
-    check(!row.patched() && bytes(a.keys_branch) == keys, "B4's KEYS jne is left as it is");
+    check(row.patched() && reads(a.keys_branch, keys, {0xEB, 0x35}), "B4's KEYS jne is a jmp");
+    const BYTE* built = a.keys_branch + goes(a.keys_branch, 0);
+    const BYTE kBuild[] = {0x33, 0xD2, 0xB9, 0x02, 0x00, 0x00, 0x00};  // xor edx,edx; mov ecx,2
+    check(std::memcmp(built, kBuild, sizeof(kBuild)) == 0, "to the code that builds the row");
     row.restore(a);
+    check(!row.patched() && bytes(a.keys_branch) == keys, "and is put back");
 
+    // The square write: ID 48 a major too, each jump to an instruction of the patch or its end.
     zap::SeenMarker marker;
     marker.watch(a.seen_marker_code);
-    check(!marker.patched() && bytes(a.seen_marker_code) == seen, "B4's square write is left");
+    const std::vector<BYTE> wanted = {
+        0x80, 0xFA, 0x0C, 0x7C, 0x29, 0xB0, 0x19, 0x80, 0xFA, 0x18, 0x7D, 0x02,
+        0xB0, 0x0D, 0x66, 0x41, 0x83, 0xE9, 0x03, 0x66, 0x41, 0x83, 0xF9, 0x20,
+        0x76, 0x07, 0x66, 0x41, 0x83, 0xF9, 0x2D, 0x75, 0x02, 0xFE, 0xC0,
+        0x42, 0x88, 0x04, 0x01, 0x0F, 0x1F, 0x80, 0x00, 0x00, 0x00, 0x00};
+    check(marker.patched() && wanted.size() == zap::kSeenMarkerSize &&
+              reads(a.seen_marker_code, seen, wanted),
+          "B4's square write takes 48 as a major too");
+    check(goes(a.seen_marker_code, 3) == 46 && goes(a.seen_marker_code, 10) == 14 &&
+              goes(a.seen_marker_code, 24) == 33 && goes(a.seen_marker_code, 31) == 35,
+          "its jumps: the end, the ID test, the increment, the store");
+    marker.restore();
+    check(!marker.patched() && bytes(a.seen_marker_code) == seen, "and is put back");
 
+    // The AILMENTS tests: each `jne` a `jmp`, to where each went.
     zap::trap::HitPatch hit_patch;
     zap::trap::WavePatch wave_patch;
+    check(zap::trap::ailments_reads(a.ailments_hit_code, zap::trap::kHitJumps, a.ailments) &&
+              zap::trap::ailments_reads(a.ailments_wave_code, zap::trap::kWaveJumps, a.ailments),
+          "both read AILMENTS");
     hit_patch.watch(a.ailments_hit_code);
     wave_patch.watch(a.ailments_wave_code);
+    std::vector<BYTE> hit_want(hit.begin(), hit.begin() + zap::trap::kHitPatchSize),
+        wave_want(wave.begin(), wave.begin() + zap::trap::kWavePatchSize);
+    hit_want[0x0B] = hit_want[0x28] = 0xEB;
+    wave_want[0x0B] = wave_want[0x27] = 0xEB;
+    check(hit_patch.patched() && wave_patch.patched() &&
+              reads(a.ailments_hit_code, hit, hit_want) &&
+              reads(a.ailments_wave_code, wave, wave_want),
+          "B4's AILMENTS tests' jne are jmp");
+    check(goes(a.ailments_hit_code, 0x0B) == 0x21 && goes(a.ailments_hit_code, 0x28) == 0x33 &&
+              goes(a.ailments_wave_code, 0x0B) == 0x23 &&
+              goes(a.ailments_wave_code, 0x27) == 0x32,
+          "each where its jne went");
+    hit_patch.restore();
+    wave_patch.restore();
     check(!hit_patch.patched() && !wave_patch.patched() && bytes(a.ailments_hit_code) == hit &&
               bytes(a.ailments_wave_code) == wave,
-          "B4's AILMENTS tests are left");
-    check(!zap::trap::ailments_reads(a.ailments_hit_code, zap::trap::kHitJumps, a.ailments) &&
-              !zap::trap::ailments_reads(a.ailments_wave_code, zap::trap::kWaveJumps, a.ailments),
-          "and are not asked to be patched");
+          "and are put back");
 
+    // The ending: flag 251 cleared and a jump to the join, which reads as before.
     zap::FeatsGuard feats;
     feats.watch(a, true);
-    check(!feats.ending_patched() && bytes(a.ending_unlocks) == ending &&
-              bytes(a.ending_join) == join &&
-              feats.state().find("the ending's call reads otherwise") != std::string::npos,
-          "B4's ending is left, and hello says why", feats.state());
+    const BYTE* site = a.ending_unlocks;
+    int32_t store = 0, jump = 0;
+    std::memcpy(&store, site + 2, 4);
+    std::memcpy(&jump, site + 8, 4);
+    check(feats.ending_patched() && site[0] == 0xC6 && site[1] == 0x05 && site[6] == 0 &&
+              site[7] == 0xE9 &&
+              std::equal(ending.begin() + zap::kEndingPatchSize, ending.end(),
+                         site + zap::kEndingPatchSize) &&
+              bytes(a.ending_join) == join,
+          "B4's ending is patched, only its first 12 bytes", feats.state());
+    check(site + 7 + store == a.flags + 251, "flag 251 cleared");
+    check(site + 12 + jump == a.ending_join, "and a jump to the join");
+    check(feats.state().find("ending") == std::string::npos, "hello says no ending problem",
+          feats.state());
     feats.restore();
+    check(!feats.ending_patched() && bytes(a.ending_unlocks) == ending, "and is put back");
 
     zap::TextCut cut;
+    const std::vector<BYTE> window = bytes(a.text_cut_code);
     cut.watch(a.text_cut_code);
     check(cut.patched(), "B4's text window cut takes the helper's patch");
     cut.restore();
-    check(!cut.patched(), "and is put back");
+    check(!cut.patched() && bytes(a.text_cut_code) == window, "and is put back");
     check(*a.popup_width_code == 0xBA && a.popup_width_code[1] == 24,
           "B4's popup width is where the helper writes it");
 }

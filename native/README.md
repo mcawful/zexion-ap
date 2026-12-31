@@ -20,13 +20,13 @@ own; it calls the game's and adds the helper's part.
 
 **Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
 helper knows B4 (Zexion 1.21) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
-the Linux helper is unchanged (B1). **Nothing has run on B4.** There the helper refuses five code
-patches, whose bytes differ from the ones it was written for: the pause screen's KEYS branch, the
-map's on-screen item square, the two AILMENTS tests and the ending's Feats guard
-([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4", with what each costs);
-where a part below says it patches them, or that it is working in game, that is B1. "Working in game" below gives the date of the run on B1 and
-the `docs/re/memory.md` heading that records it. The native tests ("Building") run most parts
-against a stand-in game.
+the Linux helper is still B1's (its pause row's disc moved with the Windows one's). **Nothing has run on B4.** The bytes of five code patches are
+B4's own (the pause screen's KEYS branch, the map's on-screen item square, the two AILMENTS tests
+and the ending's Feats guard), each compared with its B1 site and tried on a copy of B4's exe
+offline ([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4"). Where a part
+below says it is working in game, that is B1: "Working in game" below gives the date of the run on
+B1 and the `docs/re/memory.md` heading that records it. The native tests ("Building") run most
+parts against a stand-in game.
 
 ## Lifecycle
 
@@ -777,7 +777,7 @@ dealt on the next load ("DeathLink").
     (`ailments_hit_code`, `ailments_wave_code`: each test's `jne` made a `jmp`, `trap::HitPatch`
     and `trap::WavePatch`), so it counts down as at NORMAL: REDUCED (1) would make the disruption
     a third as long and cut the disorientation to 60 frames, IMMUNE (2) would end either at once.
-    It patches only code that reads as B1's (but the loads' displacements) and whose loads lead to
+    It patches only code that reads as the traced build's (B4's on Windows, B1's on Linux), but the loads' displacements, and whose loads lead to
     the configured `ailments` (`trap::ailments_reads`), as a trap starts (before the game's next
     frame) and each frame call while the timer runs, and puts it back once the timer has run out,
     with no save loaded, and on an unload, which is refused while it is held (`a trap is running`,
@@ -1575,9 +1575,8 @@ the helper:
   `tools/check_patterns.py --live`). The game's way back sets the pointer to its own again; the
   helper puts it back when the row turns off and before an unload, while its menu is open and still
   holds the wrapper;
-- while that row is on, paints its disc, a 24 x 24 white image of the helper's own, at (128,
-  1008) in the sprite texture (blank there in B1's art, checked as the glyphs are; not in B4's,
-  where the row so shows the small Data Disc until the place is another), and
+- while that row is on, paints its disc, a 24 x 24 white image of the helper's own, at (180,
+  612) in the sprite texture (blank there in B1's and B4's art, and checked as the glyphs are), and
   points the row's icon sprite at one frame-list entry the helper owns: a copy of the small Data
   Disc's (frame 829) with the image's place, drawn 24 x 24 at (160, 184) (`kIconY`): 4 above
   the middle of the game's four key icons, (160, 188) (`docs/re/memory.md`, "The pause screen's
@@ -2132,7 +2131,7 @@ copies, a cut copy's refusal and that `helper.py status` writes nothing.
   Area Map's reveal (shown) from a hint's ("Map markers"). While an item is on screen the game
   writes its square every frame as a shown item of its ID's class, which took a stand-in back to a
   minor (measured live), and its minimap dot's border was seen to flash (assumed to be this); so the
-  helper also patches that write (`seen_marker_code`, 50 bytes) to give item 48 a major's class, as
+  helper also patches that write (`seen_marker_code`, 46 bytes on Windows' B4, 50 on B1) to give item 48 a major's class, as
   an item on screen of IDs 3 to 35 gets (`0x1A`, or `0x0E` in a square a hint revealed). The patch
   is the game's code with one more compare: it calls and reads nothing of the helper's. While the
   map is open, a wrapper on the map's per-frame handler writes the square's label's name over SCRAP
@@ -2230,7 +2229,7 @@ closed, gone with it open.
     flag 251. The helper writes 12 bytes over the call: `mov byte [flag 251], 0` and `jmp
     ending_join`, which is where the ending goes on, just before it sets flag 250. It writes
     them only if the call goes through `context_init_slot` and the join comes after it, with
-    flag 251's store just before it and flag 250's 0x11 bytes after it. Flag 250, the client's
+    flag 251's store just before it and flag 250's 3 bytes after it. Flag 250, the client's
     goal and the save after it are unchanged. With flag 251 clear, the way back to the title
     records no Feat. That holds for a save that already held flag 251 from an earlier ending,
     too.
@@ -2300,8 +2299,8 @@ closed, gone with it open.
       the patch in place, flag 250 set and flag 251 clear; a refused patch gives no note. It
       ends when a save is loaded, or when the screen has come and gone. It looks every 8th
       frame call while no save is loaded.
-  - **An ending the patch did not jump over** (one refused: `feats_status` says why; on B4 every
-    one, until the patch's bytes are B4's) earns that run's Feats (flag 251 set), so Steam then
+  - **An ending the patch did not jump over** (one refused: `feats_status` says why) earns that
+    run's Feats (flag 251 set), so Steam then
     stays blocked from that ending until a save is loaded again (the Feats of Natu screen after
     it, with no save loaded, would set the flashing Feats' achievements), the title's own
     achievements meanwhile with it. Flag 251 does not tell this run's Feats from a saved one:
@@ -3621,7 +3620,7 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
     own function, from its symbols) at `ending_unlocks` (`EndingCutscene` + `0x3B`), the six-byte
     `mov word [rbp-0x26], 0` after them, which the patch's last two bytes land in (nothing jumps
     there); flag 251's store just before `ending_join` (`EndingCutscene` + `0x39C`), and flag
-    250's at it, not `0x11` bytes after (`docs/re/linux.md`, the `ending_unlocks` and `ending_join`
+    250's at it, not 3 bytes after (`docs/re/linux.md`, the `ending_unlocks` and `ending_join`
     rows). The same 12 bytes, `mov byte [flag 251], 0` and `jmp ending_join`, put back as on
     Windows;
   - an AP ending the patch did not jump over holds Steam blocked until a save loads, as on
@@ -3924,8 +3923,11 @@ code (`/OPT:NOICF`), was disproved by the c5500c7 run. With the reads through vo
   `.text`, and `find_in_image` on the copy mapped as an image, and fails unless every target is
   found, at the same addresses by both (`tests/test_native_scan.py` compares the
   addresses with the client's), and then runs the helper's code patches on that image,
-  expecting B4's sites to be refused or taken as `docs/re/memory.md`, "The helper's patches on
-  B4", records; it skips that without one, so never in CI. `apply_in_frames`
+  expecting the KEYS branch, the square write, both AILMENTS tests and the ending to be taken, to
+  hold exactly the bytes of `docs/re/memory.md`, "The helper's patches on B4", with each jump on
+  its target, and to be put back byte for byte (the text window's cut to be taken and put back,
+  the popup width to be where it is written); it skips that without one, so never in CI.
+  `apply_in_frames`
   checks `hello`'s `scan` and `addresses` in a stand-in game, which no scan can read, and that the
   loaded helper's copy thread writes a seed's copy into the test's save folder once the stand-in
   game's slot holds the seed (the frame calls publish the slots).
