@@ -9,6 +9,10 @@ player's own, then the Workshop's, by item id. At the option's default, and wher
 name, the client sends DEFAULT_LOOK, so that the new game does not take whatever sprite the game
 last had on.
 
+The game puts a sprite on without checking its files' colors or that its picture is there, so
+the named sprite's are looked at here first: with a coloring.txt that can't be read or holds a
+color the game can't draw, or with no normal.png, the sprite is not sent (BadSprite).
+
 Only reads: the game's folder, the Mods/Local/Sprites folder beside the saves, and the
 Workshop's content folder in the game's Steam library. That a Workshop item's folder there means
 the item is subscribed, as the game's own list needs, is assumed.
@@ -31,8 +35,17 @@ PROJECT_SUFFIX = "_project"  # a local sprite's folder: its name, then this
 # The local sprites CHANGE SPRITE lists, by name.
 LOCAL_NAME = re.compile(r"[A-Za-z0-9 ()]{1,32}\Z")
 COLORING = "coloring.txt"  # the game can't load a sprite whose folder lacks it
+PICTURE = "normal.png"  # the character's sheet
 SHOWN_NAME = "name.txt"  # what CHANGE SPRITE calls a Workshop sprite
 SHOWN_NAME_READ = 256
+# Where the game reads coloring.txt's 16 color numbers: these lines, counted from 0 without the
+# empty ones past the first (docs/re/memory.md, "The player's sprite"). It does not check their
+# range.
+COLOR_LINES = (3, 5, 7, 12, 14, 16, 21, 23, 28, 30, 35, 37, 42, 44, 49, 51)
+COLOR_MAX = 63
+COLORING_READ = 65536
+# The number the game's reader (C++'s stod) takes from the start of a line.
+NUMBER = re.compile(rb"\s*(?![+-]?0[xX])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)")
 WORKSHOP_MARK = b"\x0a"  # a Workshop sprite is stored as this, then its 64-bit item id
 # The game compares a save's sprite name with this before it looks for a sprite, and shows its
 # own character.
@@ -41,6 +54,11 @@ DEFAULT_LOOK = b"DEFAULT"
 
 class SpritesUnreadable(Exception):
     """The name was not found, and not every list of sprites could be read."""
+
+
+class BadSprite(Exception):
+    """The named sprite's coloring.txt can't be read or holds a color the game can't draw, or it
+    has no normal.png."""
 
 
 def save_folder() -> Path | None:
@@ -70,12 +88,46 @@ def _folders(root: Path) -> list[Path]:
         return []
 
 
+def _check_files(folder: Path) -> None:
+    """BadSprite unless ``folder`` has the sprite's picture and a coloring.txt the game can take
+    its 16 colors from. A coloring.txt that stops short is let by: the game then gives the colors
+    it lacks values of its own."""
+    if not (folder / PICTURE).is_file():
+        raise BadSprite(f"it has no {PICTURE}")
+    try:
+        with open(folder / COLORING, "rb") as file:
+            raw = file.read(COLORING_READ + 1)
+    except OSError as exc:
+        raise BadSprite(str(exc)) from exc
+    if len(raw) > COLORING_READ:
+        raise BadSprite(f"its {COLORING} is over {COLORING_READ} bytes")
+    # The game's reader takes the file as UTF-8, and gives up on one that isn't.
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise BadSprite(f"its {COLORING} isn't UTF-8 text") from None
+    # A line ends at CR or LF, and the rest of a run of them is skipped: an empty first line
+    # counts, as the game's split does.
+    lines = re.split(rb"[\r\n]+", raw)
+    if not lines[-1]:
+        lines.pop()
+    for index in (i for i in COLOR_LINES if i < len(lines)):
+        number = NUMBER.match(lines[index])
+        # The game drops the fraction, so -0.5 is 0 and 63.5 is 63.
+        if number is None or not -1 < float(number.group(1)) < COLOR_MAX + 1:
+            raise BadSprite(
+                f"line {index + 1} of its {COLORING}, not counting empty ones, is not a number "
+                f"from 0 to {COLOR_MAX}"
+            )
+
+
 def _built_in(game_folder: Path, wanted: str) -> bytes | None:
     root = game_folder / BUILT_IN
     if not root.is_dir():
         raise SpritesUnreadable(f"no {BUILT_IN.as_posix()} folder in the game's folder")
     for folder in _folders(root):
         if folder.name.casefold() == wanted and (folder / COLORING).is_file():
+            _check_files(folder)
             return folder.name.encode("utf-8")
     return None
 
@@ -90,6 +142,7 @@ def _local(save: Path, wanted: str) -> bytes | None:
         if not (LOCAL_NAME.match(name) and name.strip().casefold() in names):
             continue
         if (folder / "Content" / COLORING).is_file():
+            _check_files(folder / "Content")
             return name.encode("ascii")
     return None
 
@@ -115,6 +168,7 @@ def _workshop(game_folder: Path, wanted: str) -> bytes | None:
             continue
         shown = raw.decode("utf-8-sig", "replace").strip()
         if shown.casefold() == wanted and (folder / COLORING).is_file():
+            _check_files(folder)
             return WORKSHOP_MARK + struct.pack("<Q", item)
     if unread is not None:
         raise SpritesUnreadable(str(unread))
@@ -124,7 +178,8 @@ def _workshop(game_folder: Path, wanted: str) -> bytes | None:
 def find(name: str, game_folder: Path | None, save: Path | None) -> bytes | None:
     """The bytes the game stores for the installed sprite ``name``, None where no installed
     sprite has that name. SpritesUnreadable where it wasn't found and a list couldn't be
-    read. Never a name longer than the save's field."""
+    read, BadSprite where the sprite with the name can't be used. Never a name longer
+    than the save's field."""
     wanted = name.strip().casefold()
     if not wanted:
         return None

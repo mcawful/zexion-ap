@@ -246,7 +246,7 @@ def test_the_linux_config_leaves_null_only_what_the_windows_build_alone_reads() 
     # The helper's watch_* calls reach Game's addresses without a check of their own once
     # configured (helper.cpp's frame checks configured() first), so an address the Linux config
     # leaves null must be one nothing reads on Linux, or one whose reader skips a null one: the
-    # two of a new game's sprite (newgame.cpp, set_sprite). Read by hand, 2026-11-19: the others
+    # four of a new game's sprite (newgame.cpp, set_sprite). Read by hand, 2026-11-19: the others
     # are read only inside `#ifdef _WIN32` (equip.cpp's malloc and free slots, feats.cpp's
     # patch_ending check, check_steam and hook_steam, translation.cpp's build); the Linux build
     # has the helper's own malloc and free, the export for the Steam call, and its own string.
@@ -265,6 +265,8 @@ def test_the_linux_config_leaves_null_only_what_the_windows_build_alone_reads() 
         "wstring_new_fn",
         "sprite_loadout",
         "sprite_random",
+        "sprite_apply_fn",
+        "sprite_colors",
     }
     assert keys <= fields
 

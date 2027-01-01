@@ -7,7 +7,7 @@ its targets were found by byte pattern. Every address on this page is a link add
 Linux binary, which is where it is at run time (it is `ET_EXEC`; seen in the game: "Read from
 the running game").
 
-Every target of `client/patterns.py` is mapped but the two of a new game's sprite, which 1.20
+Every target of `client/patterns.py` is mapped but the four of a new game's sprite, which 1.20
 has no use for. Most facts here are from the binary on disk;
 "Read from the running game" records what has been read from the game itself on 2026-11-18 (through
 the Linux helper, `native/README.md`), "Seen in the running game, 2026-11-19" and "…, 2026-11-20"
@@ -129,9 +129,11 @@ address less `0x3CF6A0`, plus `gGameState`'s address ("`gGameState` has the Wind
 | `wstring_new_fn` | `+0x17BD0` | `0x492582`, `std::__cxx11::wstring::basic_string<std::allocator<wchar_t>>(wchar_t const*, std::allocator<wchar_t> const&)` (weak); destructor `0x492556` | "Mapped by disassembly: translations" | measured (by disassembly) as the role; **not the same function** |
 | `sprite_loadout` | none (B4: `+0xD27010`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
 | `sprite_random` | none (B4: `+0xDFFF01`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
+| `sprite_apply_fn` | none (B4: `+0x94FD0`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
+| `sprite_colors` | none (B4: `+0xC0FFD8`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
 
-Every target in `client/patterns.py` but `sprite_loadout` and `sprite_random` has a Linux
-counterpart: the first rows from `LoadGame`,
+Every target in `client/patterns.py` but `sprite_loadout`, `sprite_random`, `sprite_apply_fn`
+and `sprite_colors` has a Linux counterpart: the first rows from `LoadGame`,
 the live reads and the shift (the sections below the Lookup), the rest by group (the first four
 "Mapped by disassembly" sections; the fifth maps the item looks' fields, not targets, the sixth
 what the traps write and patch, the seventh the map's layout the cursor's names read, the eighth

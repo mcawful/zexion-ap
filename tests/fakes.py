@@ -727,7 +727,7 @@ class Installed:
     def built_in(self, name: str) -> Path:
         return put(self.game / "Files" / "Alt Sprites" / name, "coloring.txt", "normal.png")
 
-    def local(self, folder: str, files: tuple[str, ...] = ("coloring.txt",)) -> Path:
+    def local(self, folder: str, files: tuple[str, ...] = ("coloring.txt", "normal.png")) -> Path:
         return put(self.save / "Mods" / "Local" / "Sprites" / folder / "Content", *files)
 
     def workshop(self, item: int, shown: str | bytes, coloring: bool = True) -> Path:
@@ -736,4 +736,5 @@ class Installed:
         (folder / "name.txt").write_bytes(raw)
         if coloring:
             (folder / "coloring.txt").write_bytes(b"x")
+        (folder / "normal.png").write_bytes(b"x")
         return folder

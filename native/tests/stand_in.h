@@ -8,6 +8,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -161,6 +162,51 @@ inline BYTE g_randomizer_menu[0x114];
 // The character loadout in use and CHANGE SPRITE's random choice (newgame.h).
 inline BYTE g_sprite_loadout[0x50];
 inline BYTE g_sprite_random = 0;
+// The 16 color numbers the character is drawn with, and what CHANGE SPRITE's pick (fake below)
+// gives: the pack's colors for a named sprite, the player's own Natu colors for the standard
+// look. A pick of a named sprite returns false where `g_sprite_pick_fails` is set, as the game's
+// does for a coloring.txt it can't parse.
+inline BYTE g_sprite_colors[16];
+inline BYTE g_sprite_pack_colors[16];
+inline BYTE g_sprite_natu_colors[16];
+inline bool g_sprite_pick_fails = false;
+// Set, a pick of a named sprite throws with the name in the loadout: a guard the game is not
+// known to need.
+inline bool g_sprite_pick_throws = false;
+// Set, a pick of a named sprite succeeds with no sheet, as the game's does for a normal.png it
+// can't load.
+inline bool g_sprite_pick_no_sheet = false;
+inline int g_sprite_picks = 0;        // the calls
+inline char g_sprite_pick_name[33];   // the last one's name
+inline bool g_sprite_pick_magnus = true;
+inline bool sprite_apply_fn(const uint8_t* name, uint8_t* loadout, bool magnus) {
+    ++g_sprite_picks;
+    std::memcpy(g_sprite_pick_name, name, 32);
+    g_sprite_pick_magnus = magnus;
+    const bool standard = name[0] == 0 || std::memcmp(name, "DEFA", 4) == 0;
+    if (!standard && loadout[0x38] != 0 && loadout[0x48] != 0 && std::memcmp(loadout, name, 33) == 0) {
+        return false;  // on already: nothing written
+    }
+    if (!standard && g_sprite_pick_throws) {
+        std::memcpy(loadout, name, 33);
+        throw std::range_error("bad conversion");
+    }
+    if (standard || g_sprite_pick_fails) {
+        if (loadout[0x38] != 0) {
+            std::memcpy(g_sprite_colors, g_sprite_natu_colors, sizeof(g_sprite_colors));
+            loadout[0x38] = 0;
+            *reinterpret_cast<uint32_t**>(g_sprite_data + 0x40) = g_texture_object;
+        }
+        return false;
+    }
+    std::memcpy(loadout, name, 33);
+    loadout[0x38] = 1;
+    loadout[0x48] = 1;
+    std::memcpy(g_sprite_colors, g_sprite_pack_colors, sizeof(g_sprite_colors));
+    *reinterpret_cast<uint32_t**>(g_sprite_data + 0x40) =
+        g_sprite_pick_no_sheet ? nullptr : g_texture_object;
+    return true;
+}
 inline void widget_handler_fn() {}
 inline void panel_handler_fn() {}
 inline void rando_menu_fn(void*, int) {}
@@ -736,6 +782,8 @@ inline std::map<std::string, uint64_t> stand_in_config() {
         {"pickup_list", rva(g_pickups)},
         {"sprite_loadout", rva(g_sprite_loadout)},
         {"sprite_random", rva(&g_sprite_random)},
+        {"sprite_apply_fn", rva(reinterpret_cast<void*>(&sprite_apply_fn))},
+        {"sprite_colors", rva(g_sprite_colors)},
         {"file_panel_fn", rva(reinterpret_cast<void*>(&file_panel_fn))},
         {"file_entry_fn", rva(reinterpret_cast<void*>(&file_entry_fn))},
         {"copy_entry_fn", rva(reinterpret_cast<void*>(&copy_entry_fn))},

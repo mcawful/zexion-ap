@@ -22,6 +22,21 @@ void set(uint8_t* p, ptrdiff_t offset, T v) {
     std::memcpy(p + offset, &v, sizeof(v));
 }
 
+// Whether the character's sheet has no texture: the pick stores whatever its loader gives, null
+// for a picture it can't load, and a later draw reads through it.
+bool sheet_missing(const NewGameAddresses& a) {
+    const uint8_t* data = get<uint8_t*>(a.sprite_texture, 0);
+    return data != nullptr && get<void*>(data, kSpritesTexture) == nullptr;
+}
+
+// Whether a color is past the palette: the game checks neither a coloring.txt's nor a stored one.
+bool bad_color(const uint8_t* preference) {
+    for (size_t i = 0; i < colors::kCount; ++i) {
+        if (preference[i] > colors::kMax) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 std::string hex_offset(unsigned offset) {
@@ -67,7 +82,14 @@ bool NewGames::queued(const NewGameAddresses& a) {
 
 void NewGames::set_sprite(const NewGameAddresses& a) {
     const std::vector<uint8_t>& sprite = plan_.player_sprite;
-    if (sprite.empty() || a.sprite_loadout == nullptr || a.sprite_random == nullptr) return;
+    if (sprite.empty() || a.sprite_loadout == nullptr || a.sprite_random == nullptr ||
+        a.sprite_apply_fn == nullptr || a.sprite_colors == nullptr ||
+        a.sprite_texture == nullptr) {
+        return;
+    }
+    // Held by an earlier plan applied to this new game: back before the pick, which for a named
+    // sprite makes the preference that sprite's own stored colors.
+    release_colors();
     // The new-game routine takes a random sprite, if that is on, over the chosen one: off until
     // it has run.
     if (random_held_ == nullptr) {
@@ -75,16 +97,58 @@ void NewGames::set_sprite(const NewGameAddresses& a) {
         random_was_ = *a.sprite_random;
     }
     *a.sprite_random = 0;
-    // The routine copies the chosen sprite's name into the new game's section, then draws it.
-    // "Pictures loaded" cleared: else a name already set keeps another sprite's pictures.
+    // The routine copies the preference's colors into the save before it loads the sprite's
+    // pictures, which set the preference's colors to the sprite's own only afterwards. So the
+    // sprite is put on here, before it, as CHANGE SPRITE does: the routine then finds it on,
+    // and copies its name into the new game's section. DEFAULT (or a sprite the game can't
+    // load, or one with a bad color) puts on the standard look, whose name the section then
+    // lacks, as a save without a sprite does.
     uint8_t name[loadout::kNameBytes] = {};
     std::memcpy(name, sprite.data(), sprite.size());
-    std::memcpy(a.sprite_loadout, name, sizeof(name));
-    set<uint8_t>(a.sprite_loadout, loadout::kChosen, 1);
+    // "Pictures loaded" cleared: else a sprite already on is not loaded, nor its colors taken.
     set<uint8_t>(a.sprite_loadout, loadout::kLoaded, 0);
+    using Apply = bool (*)(const uint8_t*, uint8_t*, bool);
+    const auto apply = reinterpret_cast<Apply>(a.sprite_apply_fn);
+    bool put_on = false;
+    bool unusable = false;  // a sprite that must not stay on: half loaded, or with a bad color
+    try {
+        put_on = apply(name, a.sprite_loadout, false);
+        unusable = sheet_missing(a) || (put_on && bad_color(a.sprite_colors));
+    } catch (...) {  // not seen: the game's reader catches what its text conversion throws
+        unusable = true;
+    }
+    if (unusable) {
+        // DEFAULT leaves before the sprite's files and, with a sprite chosen, loads the standard
+        // sheet again, so that nothing reads a missing one and the new-game routine has no
+        // sprite to load.
+        const uint8_t standard[loadout::kNameBytes] = {'D', 'E', 'F', 'A', 'U', 'L', 'T'};
+        put_on = false;
+        try {
+            apply(standard, a.sprite_loadout, false);
+        } catch (...) {
+        }
+    }
+    if (!put_on) {
+        // The standard look's colors are the game's own, not the ones the player last had. Only
+        // for this new game: the game's COLORS screen, as it closes, writes the preference into
+        // the stored colors of the look on, here Natu's, the player's own.
+        colors_held_ = a.sprite_colors;
+        std::memcpy(colors_were_, a.sprite_colors, colors::kCount);
+        std::memcpy(a.sprite_colors, colors::kStandard, colors::kCount);
+    }
 }
 
-void NewGames::release_random() {
+void NewGames::release_colors() {
+    if (colors_held_ == nullptr) return;
+    // A look put on since brought its own colors, which stay.
+    if (std::memcmp(colors_held_, colors::kStandard, colors::kCount) == 0) {
+        std::memcpy(colors_held_, colors_were_, colors::kCount);
+    }
+    colors_held_ = nullptr;
+}
+
+void NewGames::release_held() {
+    release_colors();
     if (random_held_ == nullptr) return;
     *random_held_ = random_was_;
     random_held_ = nullptr;
@@ -92,8 +156,8 @@ void NewGames::release_random() {
 
 void NewGames::watch(const NewGameAddresses& a) {
     // The routine has run (its timer at 0), or is queued no more.
-    if (random_held_ != nullptr && (!queued(a) || get<int32_t>(a.transition_timer, 0) <= 0)) {
-        release_random();
+    if (holding_for_new_game() && (!queued(a) || get<int32_t>(a.transition_timer, 0) <= 0)) {
+        release_held();
     }
     if (!armed_) return;
     if (!queued(a)) return;

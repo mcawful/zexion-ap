@@ -23,7 +23,7 @@ from client.patterns import (  # noqa: E402
     rip,
 )
 
-FROZEN_SHA256 = "763ccb49b3faa34a1576306afbb58499e8da9da8bd7f62833cefb295ad25e777"
+FROZEN_SHA256 = "c51a215e28bcaff7d28759d9fd778f56f283be54927cad345d9455025b63cc0a"
 
 
 def digest() -> str:

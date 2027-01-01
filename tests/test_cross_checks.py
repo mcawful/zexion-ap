@@ -45,6 +45,7 @@ from client import (
     offline,
     patterns,
     session,
+    sprites,
     state,
     ticks,
 )
@@ -581,6 +582,12 @@ def test_the_labels_font_is_the_helpers() -> None:
     assert len(punctuation) == 1
     letters = set(string.ascii_uppercase + string.digits)
     assert letters | set(punctuation[0]) == aplabels.FONT
+
+
+def test_the_sprites_colors_are_counted_and_bounded_alike() -> None:
+    # The client checks a sprite's coloring.txt, and the helper what the game took from it.
+    colors = layout("colors")
+    assert (colors["kCount"], colors["kMax"]) == (len(sprites.COLOR_LINES), sprites.COLOR_MAX)
 
 
 def test_the_game_has_as_many_item_records_as_the_client_counts() -> None:

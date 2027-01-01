@@ -94,6 +94,8 @@ struct GameAddresses {
     // A new game's sprite (newgame.h). Optional: null in a config without them.
     BYTE* sprite_loadout = nullptr;  // the character loadout in use
     BYTE* sprite_random = nullptr;   // a byte: CHANGE SPRITE's random choice is on
+    BYTE* sprite_apply_fn = nullptr;  // CHANGE SPRITE's pick: (name, loadout, magnus)
+    BYTE* sprite_colors = nullptr;    // the 16 colors in the saved preference
     BYTE* keys_branch = nullptr;      // the `jne` (75 35 on B4) to the pause screen's KEYS row
     BYTE* options_back_fn = nullptr;  // OPTION MENU's way back (pause.h)
     // The loaded save's major-item list and its count (game_layout.h, pickups).

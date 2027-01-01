@@ -215,7 +215,7 @@ public:
         if (ailments_patched()) return kTrapRefusal;
         if (trap_waiting()) return kTrapWaitingRefusal;
         if (feats_held()) return kFeatsHeldRefusal;
-        if (newgames_.holding_random()) return kNewGameRefusal;
+        if (newgames_.holding_for_new_game()) return kNewGameRefusal;
         return nullptr;
     }
     // Game thread: with no save loaded, Steam held blocked after an AP ending the patch did
@@ -453,7 +453,7 @@ public:
         // each frame, and false after the unload frame's put-back, as nothing queues one then.
         if (trap_waiting()) return kTrapWaitingRefusal;
         if (feats_held()) return kFeatsHeldRefusal;  // for an unload no frame came for
-        if (newgames_.holding_random()) return kNewGameRefusal;  // and this
+        if (newgames_.holding_for_new_game()) return kNewGameRefusal;  // and this
         if (popup_areas_.in_use()) return "a popup still shows the helper's translated text";
         // Entry 70 still pointing into the run: put back by the unload's frame, so only an unload
         // no frame came for is refused (the next helper would take it for the game's).

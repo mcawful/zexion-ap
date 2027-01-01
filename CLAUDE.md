@@ -13,8 +13,9 @@ and unreleased: on `develop` the world's data and logic, the client's and the Wi
 known build and their byte patterns are 1.22's (B4), with Scavenger Mode as a Custom option, and
 the Windows helper hooks `SDL3.dll`; its code patches are in B4's bytes
 ([`docs/re/memory.md`](docs/re/memory.md), "The helper's patches on B4"), and the Linux helper is
-still B1's. B4 was first played on 2026-12-31: what that run covered and what it did not is in
-[`docs/re/builds.md`](docs/re/builds.md), "B4 in the game". The rest on B4 was read offline.
+still B1's. B4 was first played on 2026-12-31, and again on 2027-01-01: what those runs covered
+and what they did not is in [`docs/re/builds.md`](docs/re/builds.md), "B4 in the game". The rest
+on B4 was read offline.
 Releases (the version: "Releases and versions") are
 published from `main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the version in the repo is

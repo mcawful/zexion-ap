@@ -1287,6 +1287,30 @@ def test_a_sprite_not_installed_gets_the_default_look_said_once(
     ]
 
 
+def test_a_sprite_with_unusable_colors_gets_the_default_look_said_with_the_line(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    ctx, installed = sprite_ctx(monkeypatch, tmp_path, "Nyatu")
+    coloring = installed.built_in("Nyatu") / "coloring.txt"
+    coloring.write_bytes(b"Colors\n----\nColor1\n64\n")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        (line,) = arm_and_say(ctx, caplog)
+    assert "coloring.txt" in line and "line 4 of" in line and '"Nyatu"' in line
+    assert "default look" in line and "fix the sprite" in line and "installed" not in line
+    assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
+
+
+def test_a_sprite_without_its_picture_gets_the_default_look_said_with_the_reason(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    ctx, installed = sprite_ctx(monkeypatch, tmp_path, "Nyatu")
+    (installed.built_in("Nyatu") / "normal.png").unlink()
+    with caplog.at_level(logging.INFO, logger="Client"):
+        (line,) = arm_and_say(ctx, caplog)
+    assert "no normal.png" in line and '"Nyatu"' in line and "default look" in line
+    assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
+
+
 def test_a_sprite_added_after_connecting_goes_with_the_next_plan(
     monkeypatch, tmp_path, caplog
 ) -> None:
