@@ -160,6 +160,10 @@ class UnknownBuild(GameError):
         self.player = player
 
 
+class SuppliesChanged(GameError):
+    """``set_supplies`` found other numbers than the caller read, and wrote nothing."""
+
+
 class WriteStateUnknown(GameError):
     """A write failed part-way: the byte may or may not have changed. Re-read before acting."""
 
@@ -609,7 +613,7 @@ class Game:
             raise ValueError(f"supplies {tuple(new)} do not fit 16 bits")
         current = self.supplies()
         if current != tuple(expected):
-            raise GameError(f"supplies are {current}, not the expected {tuple(expected)}")
+            raise SuppliesChanged(f"supplies are {current}, not the expected {tuple(expected)}")
         for field, old, value in zip(SUPPLY_FIELDS, current, new, strict=True):
             if value != old:
                 offset = field - INVENTORY_IN_PLAYER_STATE

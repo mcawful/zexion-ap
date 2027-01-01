@@ -27,6 +27,7 @@ constexpr ptrdiff_t kPlayerCellRow = 0x107A, kPlayerCellColumn = 0x107B;
 constexpr uint64_t kPlayerStateSize = 0x1110;  // through the position, the last field used
 constexpr uint8_t kEnergyTank = 0, kMissileContainer = 1, kMegaBomb = 2, kMagnusArmor = 25;
 constexpr uint8_t kMissileBox = 36, kBombPack = 37;
+constexpr uint8_t kXMissile = 18, kJavelinMissiles = 23;
 // A received OS Install Disk's popup: the disk glyph and OS INSTALL DISK, as its map label shows
 // it, not the record's DATA DISC with no icon (docs/re/memory.md, "The Data Disc").
 bool disk_popup(const Popup& popup) { return !popup.bare && popup.item == kDiskItem; }
@@ -364,6 +365,7 @@ std::string Game::apply(const Batch& batch) {
         }
     }
     const bool had_armor = inv[kMagnusArmor] != 0;
+    const bool had_x = inv[kXMissile] != 0, had_javelin = inv[kJavelinMissiles] != 0;
     for (const Cas& c : batch.cas) inv[c.item] = c.value;
     BYTE* p = player();
     if (!batch.cas.empty() || batch.refresh) {
@@ -377,6 +379,24 @@ std::string Game::apply(const Batch& batch) {
         };
         sync(inv[kMissileContainer] + 10 * inv[kMissileBox], kMissiles, kMissilesMax);
         sync(inv[kMegaBomb] + 10 * inv[kBombPack], kBombs, kBombsMax);
+        // A new X-Missile or Javelin Missiles refills as its pickup does, after the capacities:
+        // to the maximum, or a few with Scavenger Mode, never lowering a count (docs/re/
+        // memory.md, "The pickups that refill").
+        auto refill = [p](ptrdiff_t count, ptrdiff_t max, int add) {
+            const int now = at<int16_t>(p, count), most = at<int16_t>(p, max);
+            if (now < most) {
+                at<int16_t>(p, count) = static_cast<int16_t>(now + add < most ? now + add : most);
+            }
+        };
+        constexpr int kFull = 0x7FFF;
+        const bool few = rando_save_loaded() && rando::scavenger(at_.rando_blob);
+        if (!had_x && inv[kXMissile] != 0) {
+            refill(kMissiles, kMissilesMax, few ? 5 : kFull);
+            refill(kBombs, kBombsMax, few ? 1 : kFull);
+        }
+        if (!had_javelin && inv[kJavelinMissiles] != 0) {
+            refill(kMissiles, kMissilesMax, few ? 3 : kFull);
+        }
         auto energy = static_cast<int16_t>(inv[kEnergyTank] * 16);
         if (energy > at<int16_t>(p, kEnergyMax)) {
             at<int16_t>(p, kEnergyMax) = energy;
@@ -1148,6 +1168,7 @@ void Game::watch_mission() {
         if (mission_save_ != -1) {
             mission_.cancel(at_);
             mission_.left_save();  // offered again after an ending started in the last one
+            equip_status_ = "not shown yet";  // the last save's count is not this one's
         }
         mission_save_ = save;
     }

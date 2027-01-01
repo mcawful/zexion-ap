@@ -119,7 +119,7 @@ class FakeGame:
 
     def set_supplies(self, expected, new) -> None:
         if tuple(self.sup) != tuple(expected):
-            raise game.GameError("not the expected supplies")
+            raise game.SuppliesChanged("not the expected supplies")
         self.sup = list(new)
 
     def collect(self, i: int) -> None:
@@ -386,6 +386,122 @@ def test_a_grant_the_game_changed_first_is_left_for_the_next_poll(setup) -> None
 
     g.set_item = game_got_there_first
     assert give(session, g, [17]) == {}
+
+
+@pytest.mark.parametrize(
+    "item, scavenger, platform, missiles, bombs",
+    [
+        (ids.X_MISSILE, 0, "windows", 13, 4),
+        (ids.JAVELIN_MISSILES, 0, "windows", 13, 0),
+        (ids.X_MISSILE, 1, "windows", 6, 1),
+        (ids.JAVELIN_MISSILES, 1, "windows", 4, 0),
+        (ids.X_MISSILE, 1, "linux", 13, 4),  # the Linux game, B1, has no Scavenger Mode
+    ],
+)
+def test_a_direct_grant_refills_once_as_the_pickup_does(
+    item, scavenger, platform, missiles, bombs
+) -> None:
+    p = plan(options={10: 1, 42: 2, 72: 1, sp.SCAVENGER: scavenger})
+    session, g = ss.Session(p), FakeGame(p)
+    g.platform = platform
+    g.inv[ids.MEGA_BOMB] = 4
+    g.sup = [32, 32, 1, 13, 0, 4]
+    assert give(session, g, [item]) == {item: 1}
+    assert g.sup == [32, 32, missiles, 13, bombs, 4]
+    # Fired since, and the item held: a later poll and a new connection give nothing back.
+    g.sup[2] = g.sup[4] = 0
+    session.step(g, [item], gap=0)
+    reconnect(session).step(g, [item], gap=0)
+    assert (g.sup[2], g.sup[4]) == (0, 0)
+
+
+def test_a_refill_counts_a_container_given_with_it_first() -> None:
+    p = plan(options={10: 1, 42: 2, 72: 1, sp.SCAVENGER: 1})
+    session, g = ss.Session(p), FakeGame(p)
+    g.sup = [32, 32, 1, 13, 0, 0]
+    give(session, g, [ids.X_MISSILE, ids.MISSILE_CONTAINER])
+    assert g.sup[2:4] == [1 + 1 + 5, 14]
+
+
+def test_what_was_given_before_a_write_failed_still_refills(setup) -> None:
+    session, g = setup
+    g.sup = [32, 32, 1, 13, 0, 0]
+    real = g.set_item
+
+    def the_second_fails(item, expected, value):
+        if item == ids.JAVELIN_MISSILES + 1:
+            raise game.GameError("item changed")
+        real(item, expected, value)
+
+    g.set_item = the_second_fails
+    assert give(session, g, [ids.X_MISSILE, ids.JAVELIN_MISSILES + 1]) == {ids.X_MISSILE: 1}
+    assert g.sup[2] == 13
+
+
+@pytest.mark.parametrize("shots", [1, 99])
+def test_a_refill_is_tried_again_when_the_numbers_changed(setup, shots) -> None:
+    session, g = setup
+    g.sup = [32, 32, 5, 13, 0, 0]
+    real, fired = g.set_supplies, []
+
+    def the_player_fires(expected, new):
+        if len(fired) < shots:
+            fired.append(1)
+            g.sup[2] -= 1 if g.sup[2] else -1
+        real(expected, new)
+
+    g.set_supplies = the_player_fires
+    give(session, g, [ids.X_MISSILE])
+    # One shot: the next try fills. Never a still moment: given up, the item given all the same.
+    assert (g.sup[2] == 13) == (shots == 1) and g.inv[ids.X_MISSILE] == 1
+
+
+def test_no_refill_for_an_item_a_load_took_back(setup) -> None:
+    session, g = setup
+    g.sup = [32, 32, 1, 13, 0, 0]
+    real = g.set_item
+
+    def a_load_follows(item, expected, value):
+        real(item, expected, value)
+        g.inv[item] = expected
+
+    g.set_item = a_load_follows
+    give(session, g, [ids.X_MISSILE])
+    assert g.sup[2] == 1
+    g.set_item = real  # the next poll gives it again, with its refill
+    session.step(g, [ids.X_MISSILE], gap=0)
+    assert g.sup[2] == 13
+
+
+def test_a_load_between_two_tries_takes_the_refill_with_the_item(setup) -> None:
+    session, g = setup
+    g.sup = [32, 32, 5, 13, 0, 0]
+    real = g.set_supplies
+
+    def a_load_lands(expected, new):
+        g.set_supplies = real
+        g.inv[ids.X_MISSILE] = 0  # the save loaded has no X-Missile, and other numbers
+        g.sup[2] = 2
+        real(expected, new)
+
+    g.set_supplies = a_load_lands
+    give(session, g, [ids.X_MISSILE])
+    assert g.sup[2] == 2
+
+
+@pytest.mark.parametrize("state", [game.MENU, game.DEAD, game.NO_SAVE])
+def test_supplies_are_written_only_in_play(setup, state) -> None:
+    session, g = setup
+    g.sup = [32, 32, 1, 13, 0, 0]
+    real = g.set_item
+
+    def the_game_leaves_play(item, expected, value):
+        real(item, expected, value)
+        g.state_value = state
+
+    g.set_item = the_game_leaves_play
+    give(session, g, [ids.X_MISSILE])
+    assert g.sup[2] == 1
 
 
 # --- through the in-game helper ------------------------------------------------------------

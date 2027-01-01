@@ -149,6 +149,7 @@ def pickup_counter(g: game.Game) -> int | None:
 # Two polls agree on what to mark only this close together, and in the same save slot: a
 # pause in the polls (the helper attached again, a read that failed) starts over.
 MARK_AGREE_SECONDS = 5.0
+SUPPLY_TRIES = 3  # bring_up_supplies: how often it reads and writes again
 # The cells this far from the player's, each way, are marked only where an item object of the
 # cell is in the loaded rooms, on top of the cells the game says it has loaded
 # (game.Game.loaded_cells): the game keeps the cells next to the player's loaded
@@ -630,23 +631,23 @@ class Session:
                     logger.info(f"Without the mod, these traps sent to you do nothing: {names}.")
                 self.held_traps = []
             self.announced = len(received)
+        # After the items, max (and current) energy, missiles and bombs go up to what the
+        # counts give, as the pickup routine does, and a new X-Missile or Javelin Missiles
+        # refills as its pickup does. Nothing is lowered.
         granted: dict[int, int] = {}
         try:
             for item, value in result.inventory.items():
                 g.set_item(item, snap.inventory[item], value)
                 granted[item] = value
-            # Bring max (and current) energy, missiles and bombs up to what the counts give,
-            # as the pickup routine does. Only ever raises them.
-            inventory = g.inventory()
-            before = reconcile.Supplies(*g.supplies())
-            after = reconcile.supplies_after(inventory, before)
-            if after != before:
-                g.set_supplies(astuple(before), astuple(after))
         except game.GameNotRunning:
             raise
         except game.GameError as exc:
             # A changed byte, a read-back the game overwrote: the next poll looks again.
             logger.info(f"Not given this time: {exc}")
+        # Apart from the writes above, so that what was given before one failed still gets
+        # its supplies.
+        new = [item for item in granted if not snap.inventory[item]]
+        self.bring_up_supplies(g, new, plan.scavenger and not game.on_linux(g))
         if granted:
             time.sleep(gap)
             if g.state() != game.IN_PLAY or any(
@@ -654,6 +655,35 @@ class Session:
             ):
                 logger.info("A load undid a grant; it will be given again.")
         return granted
+
+    def bring_up_supplies(self, g: game.Game, new: list[int], scavenger: bool) -> None:
+        """Write the maxima the item counts give, and the refills of the items ``new`` just
+        given that are still held (a load may have taken one back). Each try is in play, with
+        the items and the numbers from one read. Tried again where the numbers changed before
+        the write (the player fired or was hit), which wrote nothing, since no later poll would
+        owe a refill. Accepted, each narrow: a refill is lost where the game left play before
+        this, where an item's write has an unknown outcome (``WriteStateUnknown``, so it is not
+        in ``new``), and where a read-back differs after the missiles were written. A refill is
+        never repeated whole, as part of it may be there."""
+        for tries_left in reversed(range(SUPPLY_TRIES)):
+            try:
+                if g.state() != game.IN_PLAY:
+                    logger.info("Supplies not brought up this time: not in play.")
+                    return
+                now = g.player_state()
+                before = reconcile.Supplies(*now.supplies)
+                after = reconcile.supplies_after(now.inventory, before)
+                held = [item for item in new if now.inventory[item]]
+                after = reconcile.refilled(after, held, scavenger)
+                if after != before:
+                    g.set_supplies(astuple(before), astuple(after))
+                return
+            except game.GameNotRunning:
+                raise
+            except game.GameError as exc:
+                if not isinstance(exc, game.SuppliesChanged) or not tries_left:
+                    logger.info(f"Supplies not brought up this time: {exc}")
+                    return
 
     def give_through_helper(
         self,

@@ -577,6 +577,48 @@ void test_a_new_texture_under_the_same_name() {
     check(g_uploads.empty() && !disc.painted(), "nothing is cleared out of a new texture");
 }
 
+// A driver that takes no mark: the texture is told by its name alone, so one made anew under
+// that name goes unnoticed, and nothing is read or painted again on every look.
+void WINAPI ignored_tex_parameter(unsigned, unsigned, int) {}
+
+void test_a_driver_that_ignores_the_texture_mark() {
+    if (!zap::kTextureRebuilt) return;
+    reset_records();
+    reset_gl();
+    zap::GlFunctions gl = fake_gl();
+    gl.TexParameteri = ignored_tex_parameter;
+    zap::TextureCheck check_texture;
+    zap::FontGlyph disc(zap::kDiscX, zap::kDiscY, zap::kDiscRows);
+    disc.paint(sprites(), gl, check_texture);
+    const uint64_t first = check_texture.generation(7, gl);
+    disc.paint(sprites(), gl, check_texture);
+    check(disc.painted() && g_uploads.size() == 1 && g_readbacks == 1 &&
+              check_texture.generation(7, gl) == first,
+          "no mark taken: painted and read once all the same");
+    remake(7);
+    check(check_texture.generation(7, gl) == first, "made anew under its name: unnoticed");
+    stand_in::g_texture_object[0] = 8;
+    disc.paint(sprites(), gl, check_texture);
+    check(g_readbacks == 2 && disc.painted(), "another name is still told");
+}
+
+// The helper loaded again finds the texture already marked (GL_TEXTURE_MAX_LEVEL 999): the
+// new TextureCheck takes the mark as its own and still tells a texture made anew.
+void test_a_texture_already_marked() {
+    if (!zap::kTextureRebuilt) return;
+    reset_records();
+    reset_gl();
+    zap::GlFunctions gl = fake_gl();
+    zap::TextureCheck before;
+    before.generation(7, gl);
+    check(gl_fake::g_max_level[7] == 999, "the first look marks it");
+    zap::TextureCheck after;
+    const uint64_t seen = after.generation(7, gl);
+    check(seen != 0 && after.generation(7, gl) == seen, "marked already: the same texture");
+    remake(7);
+    check(after.generation(7, gl) != seen, "and one made anew under its name is still told");
+}
+
 void test_one_readback_for_every_painter() {
     reset_records();
     reset_gl();
@@ -712,6 +754,8 @@ int main() {
     test_an_image_in_colors();
     test_one_readback_for_every_painter();
     test_a_new_texture_under_the_same_name();
+    test_a_driver_that_ignores_the_texture_mark();
+    test_a_texture_already_marked();
     test_restyle_and_names();
     test_own_scrap_metal_names_scrap_metals_event();
     test_one_record_not_as_expected_leaves_the_other_restyled();

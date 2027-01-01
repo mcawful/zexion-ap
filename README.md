@@ -12,16 +12,17 @@ you need your own copy of Zexion. The code is under the [MIT license](LICENSE).
 
 Get the latest release from the [Releases page](https://github.com/mcawful/zexion-ap/releases):
 the archive for your system, `zexion-ap-<version>-windows.zip` for Windows or
-`zexion-ap-<version>-linux.tar.gz` for Linux and the Steam Deck. Each holds `zexion.apworld`, the
+`zexion-ap-<version>-linux.tar.gz` for Linux and the Steam Deck (once 3.0.0 is out, take 2.0.0
+on Linux and the Steam Deck for now). Each holds `zexion.apworld`, the
 mod for that system (`zexion_ap.dll` and `version.dll`, or `libzexion_ap.so`), the two player
 guides, a sample YAML for each mode (Easy, Standard, OHKO and Custom) and a short `README.md`
 with the install steps. `zexion.apworld` is also on the release on its own, for anyone who needs
 only the world to generate a game.
 
 Seeds have been played start to finish in testing.
-It supports one version of Zexion, 1.20 (Steam build 23943567), on Windows, Linux and the Steam
-Deck. Zexion 1.21 isn't supported yet; a later release will add it. The client tells you when
-your version isn't supported.
+The last release, 2.0.0, supports one version of Zexion, 1.20 (Steam build 23943567), on
+Windows, Linux and the Steam Deck. 3.0.0, not released yet, is for Zexion 1.22 (Steam build
+27802344) on Windows only. The client tells you when your version isn't supported.
 
 ## Features
 
@@ -58,7 +59,7 @@ your version isn't supported.
 3. Install the mod: with Zexion closed, copy `zexion_ap.dll` and `version.dll` into Zexion's
    folder (in Steam: right-click Zexion, Manage, Browse local files). The mod is required. On
    Linux or the Steam Deck, copy `libzexion_ap.so` there instead and set Zexion's launch option,
-   as the setup guide's "Linux and Steam Deck" says.
+   as the setup guide's "Linux and Steam Deck" says (use release 2.0.0 there for now).
 4. Make your YAML (start from the release's sample for your mode), then generate and host the
    game. To join someone else's game, send them
    your YAML: they need `zexion.apworld` from the same release to generate it.

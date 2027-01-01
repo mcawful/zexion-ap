@@ -27,15 +27,15 @@ Measured 2026-10-20 with `tools/build_id.py`, on the Steam install that was curr
 \* Fingerprinted on 2026-10-22, from the same install.
 \*\* Fingerprinted on 2026-11-02, from the copy `tools/game_data.py` made of the same install that day.
 
-## B1's version number
+## Version numbers
 
 | Field | |
 |---|---|
-| Value | B1 is Zexion 1.20, by the developer's numbering (for the Linux build, by the same Steam build id: assumed). |
-| Status | assumed: inferred from the title of the 1.21 patch notes, "VERSION 1.20 -> VERSION 1.21", and from B1 being the build in use until 1.21 arrived on 2026-12-11 (the owner's install). The number was not read from the game or its files. |
-| Method | assumption, from the developer's patch notes and the owner's install |
-| Build | B1 |
-| Evidence | The patch notes' title, 2026-12-11 (the notes are not saved). The build that followed: "B2", below. |
+| Value | **Each Windows build's version number**, as the game shows it: B1 is Zexion 1.20, B2 and B3 are 1.21, B4 is 1.22. The Linux build of B1 is 1.20 too, by the same Steam build id (assumed). |
+| Status | measured (the `VERSION` string in each Windows exe copy; 1.22 also read on B4's OPTIONS screen in the game); assumed (the Linux build's) |
+| Method | a search of each exe copy for the string; the owner, on the OPTIONS screen |
+| Build | B1, B2, B3, B4 |
+| Evidence | 2026-12-31: "VERSION 1.20", "VERSION 1.21", "VERSION 1.21" and "VERSION 1.22" in the copies in `lab/data/6d8a94bd4d64/`, `b190ac719dd2/`, `7ce88aa1cbba/` and `ddf529305701/`; the owner's read of B4's OPTIONS screen, the same day. |
 
 ## Engine and mod support (B1)
 
@@ -80,8 +80,8 @@ Status below; `../DEVELOPING.md`, "Platforms").
 
 ## B2
 
-**Seen, not supported.** Zexion 1.21, by the developer's numbering (assumed: inferred from the
-patch notes' title, not read from the game). No release of the mod works with it: the client
+**Seen, not supported.** Zexion 1.21 ("Version numbers", above). No release of the mod works
+with it: the client
 refuses a build it does not know, and the helper hooks nothing in one
 ([`new-build.md`](new-build.md); neither seen in the game on this build). Of that page's
 checklist, only the fingerprint, the data copies and a count of the patterns are done, for the
@@ -115,15 +115,16 @@ day.
 | Value | **No byte pattern matches.** None of the 253 patterns of the 97 targets (B1's, as `client/patterns.py` then had them) matches even once in this exe's `.text`, which is 3,076,459 bytes (B1's is 2,129,889). In B1's exe copy all 253 match once each. |
 | | **The patch notes** list: a port from SDL2 to SDL3; custom sprites in the randomizer; Steam Workshop sprites and translations; Traditional Chinese; randomizer logic changes (the bottom of the central Guardia tower with just the Gravity harness is now in logic, and "various other" logic fixes); a new randomizer option, "Scavenger Mode"; new map pings; saved color sets. |
 | | **The Linux build** is not yet fingerprinted or checked. |
-| Status | measured (the fingerprint, DLLs, data file hashes and pattern counts); assumed (what the patch notes list: the developer's account, of which only SDL3 was seen here, as DLL names; and that this exe is 1.21, inferred from the notes' title and its arriving with that update, not read from the game); open (the Linux build) |
+| Status | measured (the fingerprint, DLLs, data file hashes and pattern counts); assumed (what the patch notes list: the developer's account, of which only SDL3 was seen here, as DLL names); open (the Linux build) |
 | Method | `tools/build_id.py`; `sha256sum` of `Palettes`, `Sprites` and `Sprites.png`; each pattern compiled by `client/game.py`'s `compile_pattern` and counted over `.text` of both exe copies; the developer (patch notes) |
 | Build | B2; B1 for the comparisons |
 | Evidence | Output read on screen, 2026-12-11. Copies in `lab/data/b190ac719dd2/` and `lab/data/6d8a94bd4d64/`. The patch notes, 2026-12-11 (not saved). |
 
 ## B3
 
-**Seen, not supported.** Zexion 1.21 after a hotfix (assumed: it followed B2 the next day; the
-version number was not read). Looked at offline only, on 2026-12-18; nothing ran in the game.
+**Seen, not supported.** Zexion 1.21 after a hotfix (it followed B2 the next day, and still
+reads 1.21: "Version numbers", above). Looked at offline only, on 2026-12-18; nothing ran in the
+game.
 
 - Zexion.exe SHA-256: `7ce88aa1cbba4b554f1797cd8a4b34c37b0b3a043e2d5062d1082d3efc714ccd`
 - Size: 3,400,192 bytes
@@ -137,17 +138,18 @@ version number was not read). Looked at offline only, on 2026-12-18; nothing ran
 | Field | |
 |---|---|
 | Value | **B2's data, a different compile of the code, not optimized.** 628,682 instructions against B1's 454,638, `mov [rsp+..]` 20.1% of the stream against 3.7%, and 128 of B1's 2,795 functions have an identical mnemonic sequence. All 253 patterns (B1's, as `client/patterns.py` then had them) match 0 times. |
-| Status | measured offline (fingerprint, data hashes, instruction counts, pattern counts); assumed (that it is 1.21) |
+| Status | measured offline (fingerprint, data hashes, instruction counts, pattern counts) |
 | Method | `sha256sum` and the PE header of the exe and data copies; capstone over `.text`; each pattern compiled as the client does and counted |
 | Build | B3 |
 | Evidence | Copies in `lab/data/7ce88aa1cbba/`; the fresh Easy, Standard and OHKO saves the world's preset data is made from, `lab/backups/20261218-183102/` (slots 7 to 9), 2026-12-18. |
 
 ## B4
 
-**The sources' build; no release supports it yet, and nothing has run in it.** Zexion 1.21 after
-another hotfix (assumed, as for B3). `worlds/zexion/data.py` and `logic.py` are B4's, and so are
+**The sources' build; no release supports it yet.** Zexion 1.22
+("Version numbers", above). `worlds/zexion/data.py` and `logic.py` are B4's, and so are
 the client's and the Windows helper's known build and patterns ([`memory.md`](memory.md),
-"Lookup: targets"). Looked at offline only, on 2026-12-31.
+"Lookup: targets"). Looked at offline on 2026-12-31, and first run in the game the same day
+("B4 in the game", below).
 
 - Zexion.exe SHA-256: `ddf529305701ef3f90c9aeeaf02ee46676841202f7800c5853e6f7da79a9afdc`
 - Size: 2,874,880 bytes
@@ -165,11 +167,28 @@ the client's and the Windows helper's known build and patterns ([`memory.md`](me
 | Field | |
 |---|---|
 | Value | **Optimized again.** All 97 targets of `client/patterns.py` were located offline at their B4 addresses. Of B1's patterns, only 10 targets kept them all (50 more kept at least one; 37 needed new ones): replaced for B4, so that each target's match once ([`memory.md`](memory.md), "Pattern sources on B4"). |
-| | **Against B1, the data the world reads:** `RandoCells` differs in 31 records ([`randocells.md`](randocells.md), "1.21 (B4) against B1"). In `MapData`'s 2,916 cell records, the item bytes, the objects of every cell, and the records of the 34 start candidates are B1's; ten cells' records differ, none a location or a start room. `Text` only gained strings (small labels 448 to 480, among them 459, "SCAVENGER MODE"), so the indexes the mod uses are unchanged. The three mode presets' rows in the exe are byte for byte B1's. |
-| Status | measured offline (fingerprint, data hashes, record comparisons, target locations and pattern counts, preset rows); assumed (that it is 1.21) |
+| | **Against B1, the data the world reads:** `RandoCells` differs in 31 records ([`randocells.md`](randocells.md), "1.22 (B4) against B1"). In `MapData`'s 2,916 cell records, the item bytes, the objects of every cell, and the records of the 34 start candidates are B1's; ten cells' records differ, none a location or a start room. `Text` only gained strings (small labels 448 to 480, among them 459, "SCAVENGER MODE"), so the indexes the mod uses are unchanged. The three mode presets' rows in the exe are byte for byte B1's. |
+| Status | measured offline (fingerprint, data hashes, record comparisons, target locations and pattern counts, preset rows) |
 | Method | `sha256sum` and the PE header of the copies; byte comparison of `RandoCells` and `MapData` record by record; `gen_world_data.py`'s preset rows, read from the exe copies; the targets located by function alignment and reference voting against B1's |
 | Build | B4; B1 for the comparisons |
 | Evidence | Copies in `lab/data/ddf529305701/`, `lab/data/6d8a94bd4d64/`; the scoping scripts and notes in `lab/v3/` (local), 2026-12-31. |
+
+## B4 in the game
+
+The first run in the game on B4, 2026-12-31.
+
+| Field | |
+|---|---|
+| Value | **The run.** The owner at the PC, with CI's build of `develop` at 0ff14f1 (which still called itself 2.0.0) and the client from the source at the same commit. No crash and no client error was reported, and no item was doubled or lost. |
+| | **Seen: the start.** With no client, the proxy loaded the helper, which found its addresses by its own scan (`tools/helper.py status`: `build=B4 hooked=1 configured=1 scan=ok addresses=scan title=1`, 165 frames a second), and the title screen showed its three lines. `tools/check_patterns.py --live` resolved all 97 targets that build had. |
+| | **Seen: an AP save and seed.** The file select's AP logo and disk counts; the pause screen's OS Install Disk row and picture; EQUIPMENT's OS INSTALL DISK entry; the ASSIST menu locked, and open in a seed that allows it. New AP games in two slots, one seed with Random Start. Checks, each sent once; received items and their popups, each once; other players' items marked collected (in a new save of a seed already played, and one checked from the server); an Intel Chip's hint; a save loaded again with nothing doubled; the client leaving and coming back. |
+| | **Seen: the rest.** Both traps with AILMENTS at NORMAL, REDUCED and IMMUNE, each lasting as long as at NORMAL. With a custom sprite (Nyatu), the logo, popup icon and disk picture drawn right; a sprite changed in game was lost at the next save or teleport, with the mod off too, so that is the game's own (`memory.md`, "The player's sprite"). An AP ending on the OS Install Disks goal: RETURN HOME WITH THE DISKS?, the client sending the goal, the mod's note on the Feats screen, and `GameUnlocks.sav` byte for byte as before. Two yellow pings on the map, at the places `worlds/zexion/logic.py` reaches only with Safety ignored. |
+| | **Seen: Scavenger Mode** (a second seed): what refills ammunition, [`randocells.md`](randocells.md), "What refills ammunition with Scavenger Mode". |
+| | **Not covered:** a plain randomizer ending still earning its Feats; a core-goal ending; DeathLink; translations; the passage at X23 Y6 (code 69, tier 16); the item at X44 Y47; refill stations; the refill on a received X-Missile or Javelin Missiles (added after the run); Scrap Energy and Scrap Chunk; TELEPORT back to the start; Linux. Whether a Steam achievement popped was not stated. The two targets added later that day (`sprite_loadout`, `sprite_random`) and the Player Sprite option have not run. |
+| Status | working in game (2026-12-31, B4), for what is named as seen |
+| Method | the owner's play and reports; `tools/helper.py status` and `tools/check_patterns.py --live` (read only); reads of the running game and of the save files by the session that ran the test |
+| Build | B4; the mod: CI run 53044973632's build of `develop` at 0ff14f1 (`zexion_ap.dll` SHA-256 `f1b99a87c6b9…`, `version.dll` `532f607eeea6…`) |
+| Evidence | 2026-12-31: `lab/v3/live/` (local): the notes, checklist, logs and scripts; the save folder's backups `lab/backups/20261231-195016` (before) and `20261231-204410` (before the ending); `GameUnlocks.sav` SHA-256 `8fec8a69dffc…` before and after the ending. |
 
 ## Older builds
 

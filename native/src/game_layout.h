@@ -25,6 +25,16 @@ constexpr int kTextureSize = 2048;
 namespace rando {
 constexpr ptrdiff_t kItemTable = 0x26C, kStart = 0x310, kSettings = 0x87B;
 constexpr int kLocations = 154, kMaxLocations = 155, kSecretShuffle = 37, kStartSize = 6;
+// Scavenger Mode, setting t44, is Windows B4's: B1, the Linux helper's, reads no such setting.
+constexpr int kScavenger = 44;
+#ifdef _WIN32
+constexpr bool kHasScavenger = true;
+#else
+constexpr bool kHasScavenger = false;
+#endif
+inline bool scavenger(const uint8_t* section) {
+    return kHasScavenger && section[kSettings + kScavenger] != 0;
+}
 // The start-with array: 1 for each item the new game starts with, in the order of the menu's
 // Starting Items (docs/re/randocells.md, "The randomizer menu's first screen: items and
 // amounts"; client/newgame.py, START_WITH_ORDER).

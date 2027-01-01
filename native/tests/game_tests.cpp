@@ -159,6 +159,66 @@ void test_apply() {
           "refresh brings max and current missiles in line with the counts");
 }
 
+// A new X-Missile or Javelin Missiles refills as its pickup does (docs/re/memory.md, "The
+// pickups that refill"): to the maximum, or a few with Scavenger Mode (setting t44, Windows
+// B4's), once, and never lowering a count.
+void test_apply_refills() {
+    zap::Game game;
+    ready(game);
+    constexpr bool has = zap::rando::kHasScavenger;  // the Linux build's B1 has no such mode
+    auto start = [](bool scavenger) {  // 1 of 20 missiles, no bomb of 4
+        reset_game();
+        g_rando_marker = 1;
+        g_section[zap::rando::kSettings + zap::rando::kScavenger] = scavenger ? 1 : 0;
+        g_inventory[1] = 20;
+        g_inventory[2] = 4;
+        field<int16_t>(0xCBC) = 1;
+        field<int16_t>(0xCC0) = 20;
+        field<int16_t>(0xCBE) = 0;
+        field<int16_t>(0xCC2) = 4;
+    };
+    auto holds = [](int missiles, int bombs) {
+        return field<int16_t>(0xCBC) == missiles && field<int16_t>(0xCBE) == bombs;
+    };
+
+    start(false);
+    check(apply(game, "apply\ncas 18 0 1") == "applied" && holds(20, 4),
+          "an X-Missile fills missiles and bombs");
+    check(g_hud_value == 20.0, "and the missile number on the HUD is the new one");
+    start(false);
+    apply(game, "apply\ncas 23 0 1");
+    check(holds(20, 0), "the Javelin Missiles fill missiles alone");
+    start(true);
+    apply(game, "apply\ncas 18 0 1");
+    check(holds(has ? 6 : 20, has ? 1 : 4), "with Scavenger Mode an X-Missile gives 5 and 1");
+    start(true);
+    apply(game, "apply\ncas 23 0 1");
+    check(holds(has ? 4 : 20, 0), "and the Javelin Missiles 3 missiles");
+    start(true);
+    field<int16_t>(0xCBC) = 18;
+    field<int16_t>(0xCBE) = 4;
+    apply(game, "apply\ncas 18 0 1");
+    check(holds(20, 4), "never above the maximum");
+    start(true);
+    apply(game, "apply\ncas 1 20 21\ncas 18 0 1");
+    check(field<int16_t>(0xCC0) == 21 && field<int16_t>(0xCBC) == (has ? 7 : 21),
+          "a container in the same grant counts first");
+    start(false);
+    field<int16_t>(0xCBC) = 25;
+    apply(game, "apply\ncas 23 0 1");
+    check(field<int16_t>(0xCBC) == 25, "a count is never lowered");
+    start(false);
+    g_inventory[18] = 1;
+    g_inventory[23] = 1;
+    apply(game, "apply\ncas 2 4 5\nrefresh");
+    check(holds(1, 1), "nothing is refilled for an item already held");
+    start(true);
+    g_rando_marker = 0;
+    apply(game, "apply\ncas 18 0 1");
+    check(holds(20, 4), "outside a randomizer save the section's setting does not count");
+    g_section[zap::rando::kSettings + zap::rando::kScavenger] = 0;  // for the tests after
+}
+
 void test_popups() {
     zap::Game game;
     ready(game);
@@ -3650,6 +3710,11 @@ void test_the_disk_screens_follow_the_save() {
           "the seed's save: the disk row with the count, the EQUIPMENT wrapper");
     game.equipment_built();
     check(game.equipment_status() != "not shown yet", "and the disk added to the screen");
+    g_save_loaded = 0xFF;  // quit to the title: the count shown was that save's
+    game.watch_all(&chosen);
+    check(game.equipment_status() == "not shown yet", "another save: no count shown yet");
+    g_save_loaded = 3;
+    game.watch_all(&chosen);
     g_rando_marker = 0;  // a normal save: the next pause screen is the game's
     stand_in::PauseScreen q(reinterpret_cast<void*>(&equipment_fn), nullptr,
                             reinterpret_cast<void*>(&widget_handler_fn));
@@ -4472,6 +4537,7 @@ int main() {
     test_pause_row_from_the_seed_file();
     test_configure();
     test_apply();
+    test_apply_refills();
     test_popups();
     test_pickup_popup_width();
     test_zexion_item_labels();

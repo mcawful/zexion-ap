@@ -51,7 +51,7 @@ from client import save_patch as sp  # noqa: E402
 
 OUT = ROOT / "worlds" / "zexion" / "data.py"
 # The backup in lab/backups/ holding each mode's fresh save (``SLOTS``), made at the start of its
-# seed on build B3 (1.21's earlier build, whose menu presets are B4's: docs/re/builds.md);
+# seed on build B3 (Zexion 1.21, whose menu presets are B4's: docs/re/builds.md);
 # docs/re/locations.md names it as the evidence; ``--backup`` takes another with the same slots.
 BACKUP = "20261218-183102"
 SLOTS = {"easy": 7, "standard": 8, "ohko": 9}
@@ -69,7 +69,7 @@ def default_modes(backup: str = BACKUP) -> dict[str, Path]:
 
 # The build whose start-candidates.json a build's data takes, where it is not its own. The
 # game's start table is filled while it runs (zero in the exe), so B4's cannot be read from the
-# exe copy: B1's 34 rooms are assumed unchanged on 1.21. Every cell's object list, and every
+# exe copy: B1's 34 rooms are assumed unchanged on 1.22. Every cell's object list, and every
 # one of those rooms' MapData records, are byte-identical in B1 and B4 (docs/re/builds.md).
 STARTS_BUILD = {"ddf529305701": "6d8a94bd4d64"}
 
@@ -604,7 +604,7 @@ def main(argv: list[str] | None = None) -> int:
     d["starts_note"] = []
     if args.starts is None and starts_build != build_name:
         d["starts_note"] = [
-            f"# These are build {starts_build}'s, assumed unchanged on {build_name} (1.21): the",
+            f"# These are build {starts_build}'s, assumed unchanged on {build_name} (1.22): the",
             "# table is filled while the game runs, so it cannot be read from the exe copy.",
         ]
     saves = ", ".join(

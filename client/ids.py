@@ -24,6 +24,8 @@ PROGRESSIVE = {3: 9, 4: 14, 5: 15, 6: 10, 7: 12}
 KEYS = (27, 28, 29, 30)  # the Alpha, Beta, Gamma and Omega Keys
 ZEXION = 31  # the item the core holds: the game's victory, never given
 MISSILE_BOX, BOMB_BOX = 36, 37
+# The two items whose pickup also refills ammunition (reconcile.refilled).
+X_MISSILE, JAVELIN_MISSILES = 18, 23
 DATA_DISC = 44  # the game's Data Disc: the OS Install Disk of the OS Install Disks goal
 SCRAP_METAL = 46
 # The stand-ins the world puts in this world's locations for other players' items

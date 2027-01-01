@@ -360,9 +360,11 @@ class LinuxHelper:
         from .native import VERSION  # here: native imports nothing of this module's
 
         if hello.get("version") != VERSION:
+            theirs = hello.get("version")
             raise LinuxHelperError(
-                f"the mod in Zexion is version {hello.get('version')}, this client {VERSION}: "
-                "copy this client's libzexion_ap.so into the game's folder"
+                f"the mod in Zexion is version {theirs}, this client {VERSION}: copy this "
+                f"client's libzexion_ap.so into the game's folder, or, to keep that mod, install "
+                f"release {theirs}'s zexion.apworld"
             )
 
     def __exit__(self, *_exc: object) -> None:

@@ -6,8 +6,8 @@ outside: work on the game's own thread, between frames. It gets in two ways: **t
 `version.dll` in the game's folder loads it as the game starts, or the client loads it on
 attaching (`client/native.py`; `tools/helper.py` too, for tests). The client talks to it over a
 named pipe. It finds the game's addresses itself ("Finding its own addresses"), so with no client,
-from the first start on a PC no client has ever run on (stand-in tests; not yet run in the game from
-a first start), it is meant to change the title screen, the look of AP saves (the file select's
+from the first start on a PC no client has ever run on (stand-in tests; on B4 it did so in the game,
+2026-12-31, on a PC a client had run on before), it is meant to change the title screen, the look of AP saves (the file select's
 disk count too) and, in every save, how the game's text window cuts tall text ("Popups"); to set
 this world's own traps off at their pickup ("Traps") and show an own OS Install Disk's count popup
 at its pickup ("The OS Install Disks goal"); and to keep Feats and Steam achievements out of AP
@@ -19,13 +19,15 @@ played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game
 own; it calls the game's and adds the helper's part.
 
 **Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
-helper knows B4 (Zexion 1.21) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
-the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **Nothing has run on B4.** The bytes of five code patches are
+helper knows B4 (Zexion 1.22) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
+the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **B4 was first played on 2026-12-31**
+([`docs/re/builds.md`](../docs/re/builds.md), "B4 in the game", says what that covered and what it
+did not). The bytes of five code patches are
 B4's own (the pause screen's KEYS branch, the map's on-screen item square, the two AILMENTS tests
 and the ending's Feats guard), each compared with its B1 site and tried on a copy of B4's exe
 offline ([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4"). Where a part
-below says it is working in game, that is B1: "Working in game" below gives the date of the run on
-B1 and the `docs/re/memory.md` heading that records it. The native tests ("Building") run most
+below says it is working in game, that is B1 unless it names B4: "Working in game" below gives the
+date of the run on B1 and the `docs/re/memory.md` heading that records it. The native tests ("Building") run most
 parts against a stand-in game.
 
 ## Lifecycle
@@ -70,9 +72,9 @@ mutex `Local\zexion-ap-load-<pid>`, which the proxy takes too.
 
 `proxy/`, built as `build/proxy/Release/version.dll`. The player copies it into the game's
 folder with the helper (the setup guide has the steps; our tools never write there). Zexion
-1.21's `SDL3.dll` imports `VERSION.dll`, as B1's `SDL2.dll` did, and `VERSION` is not a
+1.22's `SDL3.dll` imports `VERSION.dll`, as B1's `SDL2.dll` did, and `VERSION` is not a
 KnownDLL, so Windows takes the one in the game's folder first (`docs/re/memory.md`, "Loading
-with the game"; on 1.21 the import is measured offline and the load assumed).
+with the game"; on 1.22 the proxy loaded the helper with no client, 2026-12-31).
 
 - It exports all 17 of Windows' `version.dll` functions at the same ordinals, each passed on to
   the real one in the system folder (`VerLanguageNameA/W` forwarded to KERNEL32, as Windows'
@@ -184,24 +186,25 @@ the addresses (97 on B4, 95 on B1), at the RVAs the client's `locate_all` finds
 (`tests/test_native_scan.py`, with `ZEXION_EXE` naming the copy: skipped where there is none, so
 never in CI), and the rules' cases run on synthetic code in CI: exactly once, none, overlapping
 matches, wildcards, both kinds, the addend, disagreeing patterns, the ends of the code, texts the
-helper cannot read, an unknown build. **Not run in the game**: the helper configuring itself from
-its scan on a PC with no client's files, and the title lines, the text window's repair, the
-Feats guard and the map markers running from it, are stand-in tests only (the hook-test build
-checks `hello`'s fields).
+helper cannot read, an unknown build. **In the game:** on B4, 2026-12-31, with no client, on a
+PC a client had run on before, the helper configured itself from its scan and drew the title
+lines (`docs/re/builds.md`, "B4 in the game"). **Not run**: a PC no client has ever run on, and
+the text window's repair, the Feats guard and the map markers running from the scan alone, which
+are stand-in tests only (the hook-test build checks `hello`'s fields).
 
 ### The frame call
 
 The game calls `SDL_GL_SwapWindow` only through its import-table slot, once per frame, on its
-main thread (`docs/re/memory.md`, "The per-frame call"; on 1.21 once per frame and the thread
+main thread (`docs/re/memory.md`, "The per-frame call"; on 1.22 once per frame and the thread
 are assumed, from the code). The helper finds that slot by the DLL's and the function's names
-(`src/iat.cpp`; the DLL is `SDL3.dll`, Zexion 1.21's: `ZAP_TARGET_DLL`, `src/dllmain.cpp`)
+(`src/iat.cpp`; the DLL is `SDL3.dll`, the game's since Zexion 1.21: `ZAP_TARGET_DLL`, `src/dllmain.cpp`)
 and, only if it still points at SDL, points it at a trampoline that is never freed. The
 trampoline counts the call, runs the helper's frame function, calls SDL and uncounts; SDL3's
 `bool` comes back to the game through both. It is registered with unwind information, so an
 exception or a stack walk passes through it as through any compiled function.
 
 Working in game: 2026-10-22, B1, on `SDL2.dll`'s slot, which helpers up to 2.0.0 hook ("The
-per-frame call"). Not run on 1.21.
+per-frame call"). On B4, on `SDL3.dll`'s slot: 2026-12-31 (`docs/re/builds.md`, "B4 in the game").
 
 ### The pipe
 
@@ -452,7 +455,9 @@ An `apply` (`src/game_calls.cpp`):
    THE DISKS? ending`, "The OS Install Disks goal").
 2. Checks every `cas`, and writes all of them or, if any byte differs, none.
 3. Sets max and current missiles and bombs from the counts, and on a new Energy Tank max and
-   current energy, as the pickup routine does.
+   current energy, as the pickup routine does. A new X-Missile or Javelin Missiles then refills
+   as its pickup does: to the maximum, or with Scavenger Mode a few (`docs/re/memory.md`, "The
+   pickups that refill"; stand-in tests only, not run in the game).
 4. Refreshes the HUD as the game does after loading a save: the missile number, the Mega Bomb
    icon, the energy tanks, and the weapon strip only while it shows.
 5. Sets the suit's color if Magnus Armor was just gained.
@@ -1789,9 +1794,9 @@ only while the loaded save is the look's own (`Game::seed_look_loaded`, "Intel C
 another save or none the game's own are back whatever the client last sent (stand-in tests only,
 not run in game). The scanner's text is looked at every 30th frame call (`kScanFrames`), so its
 line follows the save up to 30 frame calls late; the rest follow it in the same frame call.
-`discs_status` describes the last equipment screen built in such a save, so it is not updated
-while another save's screen is up. Another slot of the same seed loaded during a drop shows the
-last slot's count (the client's, for the slot it set it in).
+`discs_status` describes the last equipment screen built in such a save since it was loaded
+(`not shown yet` once a save is loaded or closed). Another slot of the same seed loaded during
+a drop shows the last slot's count (the client's, for the slot it set it in).
 
 Put back: `discs` with no arguments, and with the rest. An unload refuses while
 the scanner's text or the pause screen's branch is still the helper's, or the pause menu's way

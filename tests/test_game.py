@@ -124,9 +124,9 @@ def refusal(**header) -> str:
     return refused.value.player
 
 
-def test_120_is_told_it_needs_121_or_the_release_that_supports_it() -> None:
+def test_120_is_told_it_needs_122_or_the_release_that_supports_it() -> None:
     line = refusal(stamp=0x6A3F82DE, size_of_image=0x1204000)
-    assert "needs Zexion 1.21, and this is Zexion 1.20" in line
+    assert "needs Zexion 1.22, and this is Zexion 1.20" in line
     assert "Zexion AP 2.0.0, its APWorld included, for 1.20" in line and "0x" not in line
 
 
@@ -138,7 +138,7 @@ def test_a_build_newer_than_the_known_ones_is_a_game_update() -> None:
 def test_an_older_build_nobody_knows_is_told_which_version_is_needed() -> None:
     line = refusal(stamp=0x60000000, size_of_image=0x1200000)
     assert line == (
-        "This version of Zexion isn't supported: this client needs the latest Zexion 1.21. "
+        "This version of Zexion isn't supported: this client needs the latest Zexion 1.22. "
         "Let Steam update the game, then try again."
     )
 

@@ -7,17 +7,19 @@ and translations only, and build B1 does not read the sprite ones
 ([`docs/re/builds.md`](docs/re/builds.md)).
 Everything here comes from reverse engineering, hence the evidence rules below.
 
-**Status:** played in game on build B1 (Zexion 1.20) only; the Windows game is now 1.21 (the Linux
-build is not checked), and the released mod supports 1.20 only. 3.0.0, for 1.21 only, is in
-progress: on `develop` the world's data and logic, the client's and the Windows helper's known
-build and their byte patterns are 1.21's (B4), with Scavenger Mode as a Custom option, and the
-Windows helper hooks `SDL3.dll`; its code patches are in B4's bytes
+**Status:** the released mod has been played on build B1 (Zexion 1.20) and supports it alone; the
+Windows game is now 1.22 (the Linux build is not checked). 3.0.0, for 1.22 only, is in progress
+and unreleased: on `develop` the world's data and logic, the client's and the Windows helper's
+known build and their byte patterns are 1.22's (B4), with Scavenger Mode as a Custom option, and
+the Windows helper hooks `SDL3.dll`; its code patches are in B4's bytes
 ([`docs/re/memory.md`](docs/re/memory.md), "The helper's patches on B4"), and the Linux helper is
-still B1's. Everything on B4 was read offline and **nothing has run on 1.21**, so `develop` is not
-ready to release. Releases (the version: "Releases and versions") are
+still B1's. B4 was first played on 2026-12-31: what that run covered and what it did not is in
+[`docs/re/builds.md`](docs/re/builds.md), "B4 in the game". The rest on B4 was read offline.
+Releases (the version: "Releases and versions") are
 published from `main` on GitHub's
-[Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
-`world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only
+[Releases page](https://github.com/mcawful/zexion-ap/releases); the version in the repo is
+`world_version` in `worlds/zexion/archipelago.json` (3.0.0, unreleased; the last release is
+2.0.0). 1.2.0 (2026-11-16) was the Windows-only
 mod; 2.0.0, released 2026-12-05, added Linux and the Steam Deck, the Windows helper's own scan,
 the seed copies for Steam Cloud, the Linux helper's self-configure and an archive for each system,
 each with what has run in the game (2.0.0's test build on a Steam Deck, 2026-12-05; Windows on a
@@ -346,7 +348,7 @@ rebuild 1.0.0's published message (the later ones carry an install guide that ha
 
 - `native/`: the helper `zexion_ap.dll` (which finds the game's addresses itself at start, so it
   should work with no client on a first launch: `src/findaddr.cpp`; stand-in tests and an offline
-  exe copy only, not yet run in the game) and, in `proxy/`, the proxy
+  exe copy only, until it ran on B4 in the game with no client, 2026-12-31) and, in `proxy/`, the proxy
   `version.dll`; in `linux/`, the Linux helper `libzexion_ap.so`, which also builds the sources of
   `src/` it shares (`Game`, through `src/platform.h`) and configures itself from the game's own
   symbols at every start, like the Windows helper from its scan (stand-in tests only, not yet run

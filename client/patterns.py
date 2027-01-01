@@ -50,7 +50,7 @@ KNOWN_BUILDS = (
         "ddf529305701ef3f90c9aeeaf02ee46676841202f7800c5853e6f7da79a9afdc",
         0x6B35C4BF,
         0x1291000,
-        "1.21",
+        "1.22",
     ),
 )
 
@@ -80,8 +80,8 @@ class LinuxBuild:
 
 
 # Linux binaries docs/re/linux.md maps (docs/re/builds.md, "B1 on Linux"). Their addresses come
-# from the binary's own symbol table, never from here (CLAUDE.md, "Rules"). 1.21 has no Linux
-# binary here yet.
+# from the binary's own symbol table, never from here (CLAUDE.md, "Rules"). No version newer than
+# 1.20 has a Linux binary here yet.
 KNOWN_LINUX_BUILDS = (
     LinuxBuild(
         "B1",

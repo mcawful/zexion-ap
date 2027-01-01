@@ -15,8 +15,9 @@ own world: "What do Area Maps and Intel Chips do?").
 You need the Zexion Archipelago mod and the Zexion Client: see the setup guide
 (`zexion-setup-guide.md` in the release's archive).
 
-This release works with Zexion 1.20 (Steam build 23943567) only. Zexion 1.21 isn't supported yet;
-a later release will add it.
+This release works with Zexion 1.22 (Steam build 27802344) on Windows only. Linux and the Steam
+Deck aren't supported by it yet: release 2.0.0 is the one for Zexion 1.20. What this page says
+was seen or checked in the game was on 1.20 unless it says otherwise.
 
 ## What is the goal?
 
@@ -127,9 +128,10 @@ for combat is still judged on everything you hold. A location that needs more is
 Shuffle's 155th, whose ways ask for at least ten Missile Containers, and with some items excluded
 in `custom_items`, others (without the Arc Plasma and the Plasma Burst, Guardia 29,9).
 
-With Scavenger Mode, each Missile Container, Mega Bomb or box fills you by what it adds, once.
-Beyond those, Scrap is almost the only refill, and each Scrap works once: don't waste your
-missiles and Mega Bombs. The seed keeps at least 10 Scrap among your items (some may be in other
+With Scavenger Mode, enemies drop no missiles or Mega Bombs. Saving tops you up to 1 missile (5
+with the X-Missile) and 1 Mega Bomb. Each Missile Container, Mega Bomb or box fills you by what
+it adds, once; the X-Missile and Javelin Missiles add a few when you get them; and a Scrap
+Metal sent to you gives 5 missiles. Each Scrap works once. The seed keeps at least 10 Scrap among your items (some may be in other
 players' worlds; Scrap sent to you drops what the game's own does). In your own world a Scrap
 Energy or Scrap Chunk is a Scrap Metal, so it gives no Mega Bomb. Your OS Install Disks take your
 Area Maps (Intel Chips) first, then your Energy Shields. With 12 or more disks, the default 16
@@ -372,6 +374,14 @@ drop at Kresezoa 5,23 as Scrap Metal; enemy drops; the hidden item in an upside-
 checked in the game: a death, another save of your seed, `!release`, a save played against a new
 room of the same seed or an older server state, seeing an item for a second after a reload beside
 it, and no Scrap Metal for one lost to a death or picked up in another save.
+
+## What do the map's green and yellow pings mean?
+
+With Show Obtainable on (every preset has it), the map pings items you can get. A green ping is
+in logic with your Safety setting. A yellow ping can be reached only by ignoring Safety: the
+seed does not expect you to get that item yet. With Gates Open, a green ping can be ahead of
+the seed's logic: the game counts on the gate travel once you can reach R'Talva's gate, but that
+gate appears only after a boss, and the seed does not count on it.
 
 ## What do Area Maps and Intel Chips do?
 
