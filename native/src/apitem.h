@@ -53,7 +53,7 @@ constexpr int font_x(uint8_t code) { return (code % 16) * 8; }
 constexpr int font_y(uint8_t code) { return 976 + (code / 16) * 8; }
 
 // Whether the game replaces its sprite texture while it runs: B4 makes it anew for a custom sprite
-// or without one, often under the GL name it had (docs/re/memory.md, "The sprite texture's free
+// or without one, maybe under the GL name it had (docs/re/memory.md, "The sprite texture's free
 // places"). Not B1, the Linux helper's build.
 #ifdef _WIN32
 constexpr bool kTextureRebuilt = true;
