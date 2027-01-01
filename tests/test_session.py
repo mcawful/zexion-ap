@@ -119,7 +119,7 @@ class FakeGame:
 
     def set_supplies(self, expected, new) -> None:
         if tuple(self.sup) != tuple(expected):
-            raise game.GameError("not the expected supplies")
+            raise game.SuppliesChanged("not the expected supplies")
         self.sup = list(new)
 
     def collect(self, i: int) -> None:
@@ -435,6 +435,41 @@ def test_what_was_given_before_a_write_failed_still_refills(setup) -> None:
 
     g.set_item = the_second_fails
     assert give(session, g, [ids.X_MISSILE, ids.JAVELIN_MISSILES + 1]) == {ids.X_MISSILE: 1}
+    assert g.sup[2] == 13
+
+
+@pytest.mark.parametrize("shots", [1, 99])
+def test_a_refill_is_tried_again_when_the_numbers_changed(setup, shots) -> None:
+    session, g = setup
+    g.sup = [32, 32, 5, 13, 0, 0]
+    real, fired = g.set_supplies, []
+
+    def the_player_fires(expected, new):
+        if len(fired) < shots:
+            fired.append(1)
+            g.sup[2] -= 1 if g.sup[2] else -1
+        real(expected, new)
+
+    g.set_supplies = the_player_fires
+    give(session, g, [ids.X_MISSILE])
+    # One shot: the next try fills. Never a still moment: given up, the item given all the same.
+    assert (g.sup[2] == 13) == (shots == 1) and g.inv[ids.X_MISSILE] == 1
+
+
+def test_no_refill_for_an_item_a_load_took_back(setup) -> None:
+    session, g = setup
+    g.sup = [32, 32, 1, 13, 0, 0]
+    real = g.set_item
+
+    def a_load_follows(item, expected, value):
+        real(item, expected, value)
+        g.inv[item] = expected
+
+    g.set_item = a_load_follows
+    give(session, g, [ids.X_MISSILE])
+    assert g.sup[2] == 1
+    g.set_item = real  # the next poll gives it again, with its refill
+    session.step(g, [ids.X_MISSILE], gap=0)
     assert g.sup[2] == 13
 
 
