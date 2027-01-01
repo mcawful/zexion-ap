@@ -374,6 +374,12 @@ checked in the game: a death, another save of your seed, `!release`, a save play
 room of the same seed or an older server state, seeing an item for a second after a reload beside
 it, and no Scrap Metal for one lost to a death or picked up in another save.
 
+## What do the map's green and yellow pings mean?
+
+With Show Obtainable on (every preset has it), the map pings items you can get. A green ping is
+in logic with your Safety setting. A yellow ping can be reached only by ignoring Safety: the
+seed does not expect you to get that item yet.
+
 ## What do Area Maps and Intel Chips do?
 
 With the Area Map Hints option (on by default), Area Maps become **Intel Chips**. Each Intel
