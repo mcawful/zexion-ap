@@ -53,6 +53,9 @@ inline constexpr char kTrapWaitingRefusal[] = "a trap is waiting to go off";
 // take the hold up again.
 inline constexpr char kFeatsHeldRefusal[] =
     "achievements are held: load a save, or restart Zexion";
+// The menu's random-sprite choice is held off until the queued new game has run (newgame.h),
+// under a second: unloaded, no watch would put it back, or back too soon.
+inline constexpr char kNewGameRefusal[] = "a new game is starting";
 
 class Game {
 public:
@@ -127,6 +130,8 @@ public:
     // Game thread: the plan dropped as "refused <why>" (the Linux helper's, when its watch threw).
     void refuse_newgame(const std::string& why);
     void disarm_newgame();
+    // Game thread, as the helper unloads: CHANGE SPRITE's random choice put back, should a new
+    // game's sprite still hold it off (newgame.h; otherwise the watch does).
     // "armed", "idle", or the last outcome: "applied slot N" or "refused ...".
     std::string newgame_status() const;
 
@@ -212,6 +217,7 @@ public:
         if (ailments_patched()) return kTrapRefusal;
         if (trap_waiting()) return kTrapWaitingRefusal;
         if (feats_held()) return kFeatsHeldRefusal;
+        if (newgames_.holding_random()) return kNewGameRefusal;
         return nullptr;
     }
     // Game thread: with no save loaded, Steam held blocked after an AP ending the patch did
@@ -449,6 +455,7 @@ public:
         // each frame, and false after the unload frame's put-back, as nothing queues one then.
         if (trap_waiting()) return kTrapWaitingRefusal;
         if (feats_held()) return kFeatsHeldRefusal;  // for an unload no frame came for
+        if (newgames_.holding_random()) return kNewGameRefusal;  // and this
         if (popup_areas_.in_use()) return "a popup still shows the helper's translated text";
         // Entry 70 still pointing into the run: put back by the unload's frame, so only an unload
         // no frame came for is refused (the next helper would take it for the game's).

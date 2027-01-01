@@ -45,6 +45,7 @@ offsets (section `+…`) are what the code and `memory.md` use.
 | `0x12ED4` (`+0x6C0`) | the amounts | The randomizer section holds the seed's settings |
 | `0x12EE0` (`+0x6CC`) | the second teleport target | The continue point and the seed's start |
 | `0x12EE6` (`+0x6D2`) | the second target's flag | `memory.md`, "The game-mode panel: NORMAL / RANDOMIZER" |
+| `0x13078` (`+0x864`) | the player's sprite: 33 bytes, a NUL-terminated name or a Workshop sprite's `0x0A` and 8-byte id; zeros are the default character | `memory.md`, "The player's sprite" |
 | `0x1308F + t` (`+0x87B + t`) | setting *t* | The randomizer section holds the seed's settings |
 
 ## Steam Cloud syncs the save folder

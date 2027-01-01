@@ -75,10 +75,17 @@ def start_with(start_items: dict[int, int]) -> tuple[bytes, dict[int, int]]:
     return bytes(array), {**amounts, "keys": len(keys)}
 
 
-def plan_text(plan: sp.SeedPlan, build_sha256: str = "", offer_choice: bool = True) -> str:
+def plan_text(
+    plan: sp.SeedPlan,
+    build_sha256: str = "",
+    offer_choice: bool = True,
+    sprite: bytes | None = None,
+) -> str:
     """The helper's ``ap_newgame`` request for this seed, in the game build whose exe has the
     SHA-256 ``build_sha256``. With ``offer_choice`` ARCHIPELAGO is offered too; without, the
-    seed is started from RANDOMIZER only."""
+    seed is started from RANDOMIZER only. ``sprite``: the bytes the game stores for the sprite
+    the new game starts with (client/sprites.py), which the helper sets before the game makes
+    it; None leaves the sprite to the game."""
     wrong = plan.check_size()
     if wrong:
         raise NewGameError(wrong)
@@ -125,6 +132,8 @@ def plan_text(plan: sp.SeedPlan, build_sha256: str = "", offer_choice: bool = Tr
     for bit, t in enumerate(START_KEY_OPTIONS):
         lines.append(f"write {section(sp.OPTIONS + t):#x} {(start['keys'] >> bit) & 1:02x}")
     lines += menu_lines(plan, table if offer_choice else None, need_table=offer_choice)
+    if sprite is not None:
+        lines.append(f"sprite {sprite.hex()}")
     if offer_choice:
         lines.append("choice")
     return "\n".join(lines)

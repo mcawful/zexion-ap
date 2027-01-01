@@ -37,6 +37,7 @@ from . import (
     patterns,
     reconcile,
     shields,
+    sprites,
     state,
 )
 from .ids import ITEM_ID_BASE, LOCATION_ID_BASE
@@ -612,6 +613,45 @@ async def deathlink_tick(ctx: ZexionContext, step: session.Step) -> None:
     seed.death_retry_at = time.monotonic() + DEATH_RETRY_SECONDS
 
 
+NO_LINUX_SPRITES = (
+    "This seed names a Player Sprite, which the game's Linux build can't set: the option does "
+    "nothing there."
+)
+
+
+def sprite_folders(g) -> tuple[Path | None, Path | None]:
+    """The running game's folder and its saves' folder, where sprites are looked for
+    (client/sprites.py)."""
+    handle = None if g is None else getattr(g.pm, "process_handle", None)
+    folder = None if handle is None else native.game_folder(handle)
+    return folder, sprites.save_folder()
+
+
+def seed_sprite(g, conn: state.Connection) -> bytes | None:
+    """The bytes the game stores for the seed's Player Sprite, looked for among the installed
+    ones at each arm; None for a seed without one, or where it can't be set, which is to be
+    told once a connection (Connection.sprite_line)."""
+    name = conn.plan.player_sprite
+    if not name:
+        return None
+    try:
+        stored = sprites.find(name, *sprite_folders(g))
+    except sprites.SpritesUnreadable as exc:
+        why = f"The installed sprites couldn't be read ({exc}), so"
+    else:
+        if stored is not None:
+            conn.sprite_line = ""
+            return stored
+        why = "No installed sprite has the name CHANGE SPRITE would show for it, so"
+    if not conn.sprite_said:
+        conn.sprite_said = True
+        conn.sprite_line = (
+            f'{why} a new game starts without the Player Sprite "{name}". To use it, add the '
+            "sprite, then connect again before starting the new game."
+        )
+    return None
+
+
 NO_ARCHIPELAGO = (
     "This seed can't be started with ARCHIPELAGO, so start it from RANDOMIZER (see below)."
 )
@@ -634,9 +674,14 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         run.disarm_pending = False
         await asyncio.to_thread(helper.request, "disarm")
     conn = ctx.conn
-    if conn is None or conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
+    if conn is None:
         return
     g = ctx.game_conn
+    if conn.plan.player_sprite and game.on_linux(g) and not conn.sprite_said:
+        conn.sprite_said = True
+        logger.warning(NO_LINUX_SPRITES)
+    if conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
+        return
     if g is not None and not patterns.same_data(conn.data_build, g.build):
         return  # another version's map: never a new game (state.seed_build_line, said by poll)
     if conn.newgame is None:
@@ -645,10 +690,13 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         plan = conn.plan
         build = start_table_build(ctx.game_conn)
         choice = offer_choice and not ctx.keep_randomizer and not conn.choice_refused
+        sprite = None
+        if not game.on_linux(g):
+            sprite = await asyncio.to_thread(seed_sprite, g, conn)
         text = None
         for offer in (True, False) if choice else (False,):  # ARCHIPELAGO, else RANDOMIZER
             try:
-                text = newgame.plan_text(plan, build, offer)
+                text = newgame.plan_text(plan, build, offer, sprite)
                 break
             except newgame.NewGameError as exc:
                 log.info(f"No new game plan (ARCHIPELAGO: {offer}): {exc}")
@@ -951,20 +999,24 @@ def linux_mod_lost(ctx: ZexionContext, exc: Exception) -> None:
 
 
 def how_to_play(ctx: ZexionContext, step: session.Step) -> None:
-    """The arm's lines on how to start the seed (newgame_tick), said once a connection by the
-    first poll after them that finds no save of this seed loaded (the title, the file select,
-    another save): not while this seed's save is played, nor on the poll after a connect that
-    has not read the game yet. A player who connects in this seed's save gets them on leaving
-    it. Held while no helper holds the plan (lost, or the game restarted): they'd send the player
-    to an ARCHIPELAGO that isn't there, and a re-arm doesn't make them again."""
+    """The arm's lines on how to start the seed, and its word on a Player Sprite it couldn't
+    set up (newgame_tick), said once a connection by the first poll after them that finds no
+    save of this seed loaded (the title, the file select, another save): not while this seed's
+    save is played, nor on the poll after a connect that has not read the game yet. A player who
+    connects in this seed's save gets them on leaving it. Held while no helper holds the plan
+    (lost, or the game restarted): they'd send the player to an ARCHIPELAGO that isn't there,
+    and a re-arm doesn't make them again."""
     conn = ctx.conn
-    if conn is None or not conn.newgame_lines or not step.left_seed:
+    if conn is None or not (conn.newgame_lines or conn.sprite_line) or not step.left_seed:
         return
     if (ctx.helper is None and ctx.linux_mod is None) or conn.newgame is not state.NewGame.ARMED:
         return
     for line in conn.newgame_lines:
         logger.info(line)
     conn.newgame_lines = ()
+    if conn.sprite_line:
+        logger.warning(conn.sprite_line)
+        conn.sprite_line = ""
 
 
 async def other_save_tick(

@@ -158,6 +158,9 @@ inline void reset_sprites() {
 // The game-mode panel's surroundings: the current menu, the randomizer menu, the menu functions.
 inline BYTE* g_current_menu = nullptr;
 inline BYTE g_randomizer_menu[0x114];
+// The menu's character loadout and CHANGE SPRITE's random choice (newgame.h).
+inline BYTE g_sprite_loadout[0x50];
+inline BYTE g_sprite_random = 0;
 inline void widget_handler_fn() {}
 inline void panel_handler_fn() {}
 inline void rando_menu_fn(void*, int) {}
@@ -731,6 +734,8 @@ inline std::map<std::string, uint64_t> stand_in_config() {
         {"keys_branch", rva(g_keys_branch)},
         {"options_back_fn", rva(reinterpret_cast<void*>(&options_back_fn))},
         {"pickup_list", rva(g_pickups)},
+        {"sprite_loadout", rva(g_sprite_loadout)},
+        {"sprite_random", rva(&g_sprite_random)},
         {"file_panel_fn", rva(reinterpret_cast<void*>(&file_panel_fn))},
         {"file_entry_fn", rva(reinterpret_cast<void*>(&file_entry_fn))},
         {"copy_entry_fn", rva(reinterpret_cast<void*>(&copy_entry_fn))},

@@ -84,6 +84,8 @@ def test_plan_from_slot_data() -> None:
         "0123456789ABCDEF", bytes(27), bytes([1] * 27), settings, (0, 20, 509)
     )
     assert p.second_start is None and p.cells == tuple(CELLS) and p.guns_first
+    assert p.player_sprite == "", "a seed from before the option lacks it"
+    assert sp.plan_from_slot_data(slot_data(player_sprite="Space Cat")).player_sprite == "Space Cat"
     menu = {**slot_data()["menu"], "second_target": None}
     slot = slot_data(
         start_items={"0": 3, "3": 1},

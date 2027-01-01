@@ -20,9 +20,11 @@ from Options import (
     DefaultOnToggle,
     NamedRange,
     OptionDict,
+    OptionError,
     PerGameCommonOptions,
     Range,
     StartInventoryPool,
+    TextChoice,
     Toggle,
 )
 
@@ -560,6 +562,62 @@ class DisorientTrapWeight(Range):
     default = 50
 
 
+# The sprites that come with the game (its Files/Alt Sprites folders), as CHANGE SPRITE names
+# them, by the option's value.
+BUILT_IN_SPRITES = {1: "Nyatu", 2: "Hunter X"}
+# The save holds the chosen sprite's name in 33 bytes, NUL-terminated (docs/re/memory.md,
+# "The player's sprite"). A local sprite's folder ends in _Project, which its name does not.
+SPRITE_NAME_BYTES = 32
+SPRITE_FOLDER_SUFFIX = "_project"
+
+
+class PlayerSprite(TextChoice):
+    """Your character's sprite, set once: when your Archipelago game is started in a new save.
+    Cosmetic: no effect on logic or on where items are. default: the mod changes nothing, so you
+    get the default character, or what CHANGE SPRITE in the RANDOMIZER menu has chosen. nyatu or
+    hunter_x: the sprites that come with the game. Any other text is a sprite you have added
+    (from the Steam Workshop, or your own), by the name CHANGE SPRITE shows for it, 32 characters
+    at most (a character outside plain English letters counts for more). Generation can't know
+    which sprites you have: where none installed on the PC you play on has this name, you get
+    the same as default and the client says so. CHANGE SPRITE works as ever in the game, but a
+    change made there is currently lost at the next save, teleport or load, which put back the
+    save's first sprite (the game's own bug, with the mod or without)."""
+
+    display_name = "Player Sprite"
+    option_default = 0
+    option_nyatu = 1
+    option_hunter_x = 2
+    alias_natu = 0  # what CHANGE SPRITE calls the default character
+    default = 0
+
+    @classmethod
+    def from_any(cls, data: Any) -> PlayerSprite:
+        # A YAML name that is all digits arrives as a number: it is a name all the same.
+        if not isinstance(data, str) and data in cls.name_lookup:
+            return cls(data)
+        return cls.from_text(str(data))
+
+    @classmethod
+    def validate_text(cls, value: str) -> None:
+        name = value.strip()
+        if name.casefold().endswith(SPRITE_FOLDER_SUFFIX):
+            name = name[: -len(SPRITE_FOLDER_SUFFIX)]
+        if not name.isprintable():
+            raise OptionError(f"Player Sprite: {value!r} holds a character no sprite name can")
+        if len(name.encode("utf-8", "replace")) > SPRITE_NAME_BYTES:
+            raise OptionError(
+                f"Player Sprite: {value!r} is longer than the {SPRITE_NAME_BYTES} characters "
+                "a sprite's name can be"
+            )
+
+    @property
+    def sprite_name(self) -> str:
+        """The name the client looks for among the installed sprites, "" for none."""
+        if isinstance(self.value, str):
+            return self.value.strip()
+        return BUILT_IN_SPRITES.get(self.value, "")
+
+
 @dataclass
 class ZexionOptions(PerGameCommonOptions):
     mode: Mode
@@ -600,6 +658,7 @@ class ZexionOptions(PerGameCommonOptions):
     trap_percentage: TrapPercentage
     disruption_trap_weight: DisruptionTrapWeight
     disorient_trap_weight: DisorientTrapWeight
+    player_sprite: PlayerSprite
     # Archipelago takes these out of the item pool after create_items, as the game's randomizer
     # takes a starting item out of its pool (worlds/zexion/starting.py).
     start_inventory_from_pool: StartInventoryPool

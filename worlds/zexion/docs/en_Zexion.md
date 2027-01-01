@@ -275,6 +275,26 @@ locations.
 Plando connections, bosses and texts don't apply: Zexion has no entrances to shuffle (choose the
 start with `start_room`), its randomizer doesn't move bosses, and it has no hint texts.
 
+## Can I choose the player's sprite?
+
+Yes. Set `player_sprite` to the name CHANGE SPRITE shows for it: the game's own `Nyatu` or
+`Hunter X`, or a sprite you added yourself or from the Steam Workshop. Capital letters and
+spaces at the ends don't matter. At `default` the mod changes nothing: a new game gets the
+sprite the game itself would give it, its own character or CHANGE SPRITE's choice in the
+RANDOMIZER menu. The game keeps a sprite it has just loaded as that choice, so after a game
+with a sprite, the next new one can start with it too.
+
+The sprite is set once, when a new save of the seed starts, and it has to be installed on the PC
+you play on. If no sprite there has that name, you get what `default` gives and the client says
+so: add the sprite, connect again, then start the new game. Colors and render style aren't set.
+
+CHANGE SPRITE still works in the game. Until a game update fixes it, though, a sprite you change
+in game goes back, at the next save, teleport or load, to the one the save started with. That's
+the game's own bug, there with the mod off too.
+
+The Linux version of the game that the mod supports (1.20, Linux and the Steam Deck) has no
+character sprites, so the option does nothing there.
+
 ## What do other players' items look like?
 
 - A location holding another player's item shows the Archipelago logo, with a flashing up arrow

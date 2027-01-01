@@ -7,7 +7,8 @@ its targets were found by byte pattern. Every address on this page is a link add
 Linux binary, which is where it is at run time (it is `ET_EXEC`; seen in the game: "Read from
 the running game").
 
-Every target of `client/patterns.py` is mapped. Most facts here are from the binary on disk;
+Every target of `client/patterns.py` is mapped but the two of a new game's sprite, which 1.20
+has no use for. Most facts here are from the binary on disk;
 "Read from the running game" records what has been read from the game itself on 2026-11-18 (through
 the Linux helper, `native/README.md`), "Seen in the running game, 2026-11-19" and "…, 2026-11-20"
 what the owner saw on the 19th and the 20th, "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test
@@ -126,8 +127,11 @@ address less `0x3CF6A0`, plus `gGameState`'s address ("`gGameState` has the Wind
 | `hd_text_fn` | `+0x1870A0` | `0x637EFD`, `createTranslationGameMessage(wchar_t const*, int×6, short, short, SpriteRec*)` | "Mapped by disassembly: translations" | measured (by disassembly) |
 | `hd_build_fn` | `+0x88480` | `0x54DA05`, `generateText(float, float, std::wstring, GameFont*, SpriteString*, bool)` | "Mapped by disassembly: translations" | measured (by disassembly) |
 | `wstring_new_fn` | `+0x17BD0` | `0x492582`, `std::__cxx11::wstring::basic_string<std::allocator<wchar_t>>(wchar_t const*, std::allocator<wchar_t> const&)` (weak); destructor `0x492556` | "Mapped by disassembly: translations" | measured (by disassembly) as the role; **not the same function** |
+| `sprite_loadout` | none (B4: `+0xD27010`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; the B1 Windows exe holds neither `CHANGE SPRITE` nor `Alt Sprites`). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20) |
+| `sprite_random` | none (B4: `+0xDFFF01`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; the B1 Windows exe holds neither `CHANGE SPRITE` nor `Alt Sprites`). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20) |
 
-Every target in `client/patterns.py` now has a Linux counterpart: the first rows from `LoadGame`,
+Every target in `client/patterns.py` but `sprite_loadout` and `sprite_random` has a Linux
+counterpart: the first rows from `LoadGame`,
 the live reads and the shift (the sections below the Lookup), the rest by group (the first four
 "Mapped by disassembly" sections; the fifth maps the item looks' fields, not targets, the sixth
 what the traps write and patch, the seventh the map's layout the cursor's names read, the eighth

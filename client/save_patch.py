@@ -81,6 +81,9 @@ class SeedPlan:
     options: dict[int, int]  # settings the logic depends on: option index -> value
     menu: MenuSetup
     cells: tuple[tuple[int, int], ...]  # the locations' cells by location index ("locations")
+    # The sprite a new game starts with, by the name the player gave; "" leaves it to the game
+    # (client/sprites.py).
+    player_sprite: str = ""
 
     @property
     def list_size(self) -> int:
@@ -137,6 +140,8 @@ def plan_from_slot_data(slot: dict) -> SeedPlan:
             table_build=menu.get("table_build", ""),
         ),
         cells=tuple(tuple(c) for c in slot["locations"]),
+        # Seeds from before the option lack it.
+        player_sprite=str(slot.get("player_sprite", "")),
     )
 
 

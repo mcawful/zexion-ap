@@ -245,10 +245,11 @@ def test_no_token_says_where_it_looked_and_what_to_do(tmp_path: Path) -> None:
 def test_the_linux_config_leaves_null_only_what_the_windows_build_alone_reads() -> None:
     # The helper's watch_* calls reach Game's addresses without a check of their own once
     # configured (helper.cpp's frame checks configured() first), so an address the Linux config
-    # leaves null must be one nothing reads on Linux. Read by hand, 2026-11-19: these five are read
-    # only inside `#ifdef _WIN32` (equip.cpp's malloc and free slots, feats.cpp's patch_ending
-    # check, check_steam and hook_steam, translation.cpp's build); the Linux build has the
-    # helper's own malloc and free, the export for the Steam call, and its own string.
+    # leaves null must be one nothing reads on Linux, or one whose reader skips a null one: the
+    # two of a new game's sprite (newgame.cpp, set_sprite). Read by hand, 2026-11-19: the others
+    # are read only inside `#ifdef _WIN32` (equip.cpp's malloc and free slots, feats.cpp's
+    # patch_ending check, check_steam and hook_steam, translation.cpp's build); the Linux build
+    # has the helper's own malloc and free, the export for the Steam call, and its own string.
     root = Path(__file__).resolve().parent.parent
     fields = set(
         re.findall(
@@ -262,6 +263,8 @@ def test_the_linux_config_leaves_null_only_what_the_windows_build_alone_reads() 
         "stats_context",
         "context_init_slot",
         "wstring_new_fn",
+        "sprite_loadout",
+        "sprite_random",
     }
     assert keys <= fields
 

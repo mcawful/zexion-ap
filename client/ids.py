@@ -7,8 +7,10 @@ the TRAPS, which are the world's own. No Archipelago imports.
 
 from __future__ import annotations
 
+STEAM_APP_ID = 3392510  # Zexion's
+
 # Archipelago's ids: the world's item code + ITEM_ID_BASE, its location index + LOCATION_ID_BASE.
-ITEM_ID_BASE = 3392510_000  # Steam app ID x 1000 (worlds/zexion/items.py)
+ITEM_ID_BASE = STEAM_APP_ID * 1000  # worlds/zexion/items.py
 LOCATION_ID_BASE = ITEM_ID_BASE + 500  # worlds/zexion/locations.py
 
 GAME_ITEMS = range(0, 51)  # the codes that are the game's own inventory bytes

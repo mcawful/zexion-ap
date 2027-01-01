@@ -26,6 +26,10 @@ struct NewGameAddresses {
     uint8_t* start_count = nullptr;       // int16: rooms in the start table
     uint8_t* start_cells = nullptr;       // int16 x, int16 y each
     uint8_t* start_flags = nullptr;       // a byte each
+    // The new game's sprite (NewGamePlan::player_sprite). Null where the helper has no such
+    // address (the Linux build): the sprite is then left to the game.
+    uint8_t* sprite_loadout = nullptr;  // the randomizer menu's character loadout
+    uint8_t* sprite_random = nullptr;   // a byte: CHANGE SPRITE's random choice is on
 };
 
 // The offset of the first of `edits` that `block` does not hold, or -1.
@@ -51,10 +55,14 @@ public:
     // Whether the game has queued its new-game routine.
     static bool queued(const NewGameAddresses& a);
 
-    // Game thread, each frame while armed: a queued randomizer new game is placed as the seed
-    // (from RANDOMIZER: if it holds the seed's text) and gets the seed's edits; anything else
-    // drops the plan with nothing written.
+    // Game thread, each frame (it does nothing once no plan is armed and no sprite is being set
+    // up): a queued randomizer new game is placed as the seed (from RANDOMIZER: if it holds the
+    // seed's text) and gets the seed's edits and sprite; anything else drops the plan with
+    // nothing written.
     void watch(const NewGameAddresses& a);
+    // Whether the random sprite choice is held off, for a queued new game with the seed's
+    // sprite; watch puts it back once the game has run.
+    bool holding_random() const { return random_held_ != nullptr; }
 
     // The seed's placement over the section: the start table checked (or filled for
     // ARCHIPELAGO), the menu set to the seed's settings and the plan written, the game's
@@ -65,7 +73,13 @@ public:
 
 private:
     std::string ensure_start_table(const NewGameAddresses& a);
+    // The plan's sprite chosen as CHANGE SPRITE would have it, for the queued new-game routine
+    // to take into the save.
+    void set_sprite(const NewGameAddresses& a);
+    void release_random();
 
+    uint8_t* random_held_ = nullptr;  // the random choice's byte while it is held off
+    uint8_t random_was_ = 0;
     bool armed_ = false;
     NewGamePlan plan_;
     std::string status_ = "idle";

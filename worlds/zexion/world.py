@@ -1049,6 +1049,10 @@ class ZexionWorld(World):
             # The item each Zexion trap in this world's locations is shown as (client/
             # aplabels.py, trap_label). Older seeds lack it.
             "trap_looks": self.trap_looks(),
+            # The sprite a new game starts with, by the name the player gave (client/
+            # sprites.py finds it among the installed ones), "" for the option's default.
+            # Older seeds lack it.
+            "player_sprite": self.options.player_sprite.sprite_name,
         }
 
     def disc_locations(self) -> list[int]:

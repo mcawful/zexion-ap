@@ -134,6 +134,18 @@ constexpr ptrdiff_t kColumns = 0x1DC;  // 32-bit
 constexpr ptrdiff_t kGlyphs = 0x228;
 }  // namespace label
 
+// The randomizer menu's character loadout (docs/re/memory.md, "The player's sprite"): the
+// sprite's name at +0, NUL-terminated or, for a Workshop one, 0x0A and its 64-bit item id;
+// whether one is chosen at +0x38; whether its pictures are loaded at +0x48.
+namespace loadout {
+constexpr size_t kNameBytes = 33;
+constexpr ptrdiff_t kChosen = 0x38;
+constexpr ptrdiff_t kLoaded = 0x48;
+constexpr size_t kSize = 0x50;
+constexpr uint8_t kWorkshopMark = 0x0A;
+constexpr size_t kWorkshopName = 9;  // the mark and the id
+}  // namespace loadout
+
 // The fields every drawn object shares: glyphs, widgets, item objects (docs/re/memory.md, "The
 // game-mode panel", "Live item objects").
 namespace sprite {
