@@ -1168,6 +1168,7 @@ void Game::watch_mission() {
         if (mission_save_ != -1) {
             mission_.cancel(at_);
             mission_.left_save();  // offered again after an ending started in the last one
+            equip_status_ = "not shown yet";  // the last save's count is not this one's
         }
         mission_save_ = save;
     }

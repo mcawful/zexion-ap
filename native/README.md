@@ -1793,9 +1793,9 @@ only while the loaded save is the look's own (`Game::seed_look_loaded`, "Intel C
 another save or none the game's own are back whatever the client last sent (stand-in tests only,
 not run in game). The scanner's text is looked at every 30th frame call (`kScanFrames`), so its
 line follows the save up to 30 frame calls late; the rest follow it in the same frame call.
-`discs_status` describes the last equipment screen built in such a save, so it is not updated
-while another save's screen is up. Another slot of the same seed loaded during a drop shows the
-last slot's count (the client's, for the slot it set it in).
+`discs_status` describes the last equipment screen built in such a save since it was loaded
+(`not shown yet` once a save is loaded or closed). Another slot of the same seed loaded during
+a drop shows the last slot's count (the client's, for the slot it set it in).
 
 Put back: `discs` with no arguments, and with the rest. An unload refuses while
 the scanner's text or the pause screen's branch is still the helper's, or the pause menu's way

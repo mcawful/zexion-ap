@@ -3710,6 +3710,11 @@ void test_the_disk_screens_follow_the_save() {
           "the seed's save: the disk row with the count, the EQUIPMENT wrapper");
     game.equipment_built();
     check(game.equipment_status() != "not shown yet", "and the disk added to the screen");
+    g_save_loaded = 0xFF;  // quit to the title: the count shown was that save's
+    game.watch_all(&chosen);
+    check(game.equipment_status() == "not shown yet", "another save: no count shown yet");
+    g_save_loaded = 3;
+    game.watch_all(&chosen);
     g_rando_marker = 0;  // a normal save: the next pause screen is the game's
     stand_in::PauseScreen q(reinterpret_cast<void*>(&equipment_fn), nullptr,
                             reinterpret_cast<void*>(&widget_handler_fn));
