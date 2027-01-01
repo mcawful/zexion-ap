@@ -228,11 +228,11 @@ How the helper works: [`native/README.md`](../native/README.md).
   (48), or one of this world's own traps (48). The helper restyles them.
 - **Frame call**: one call the game makes, once per frame, through the hooked import; the
   helper runs its frame function in it. The Windows helper's is `SDL_GL_SwapWindow` as the game
-  imports it from `SDL3.dll` (1.21; up to 2.0.0, B1's `SDL2.dll`). The Linux helper's is the
+  imports it from `SDL3.dll` (the game's since 1.21; up to 2.0.0, B1's `SDL2.dll`). The Linux helper's is the
   game's `SDL_GL_SwapWindow` call from `SWHardwareEnd`, which the preloaded library defines in
   SDL's place.
 - **B1**: Zexion 1.20 (Steam build 23943567), the build the released mod supports and every
-  in-game run so far was on. **B4**: Zexion 1.21 (Steam build 27802344), the build the
+  in-game run so far was on. **B4**: Zexion 1.22 (Steam build 27802344), the build the
   sources know on Windows; nothing has run on it ([`docs/re/builds.md`](re/builds.md)).
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right
   thing ([`docs/re/README.md`](re/README.md) defines it). A test on synthetic data is not that.

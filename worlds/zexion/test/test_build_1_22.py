@@ -1,4 +1,4 @@
-"""1.21's logic (build B4) where it differs from 1.20's (docs/re/randocells.md): code 69's tier
+"""1.22's logic (build B4) where it differs from 1.20's (docs/re/randocells.md): code 69's tier
 16 in Safety Light and Off, Scavenger Mode's caps, the last column's east neighbor, and the two
 map changes a location depends on."""
 
@@ -151,7 +151,7 @@ class TestTheLastColumnsEastNeighbor(unittest.TestCase):
 
 
 class TestThe44x47Item(unittest.TestCase):
-    """1.21 moved the combat tier 4 of the west passage of X47 Y44 to the item there."""
+    """1.22 moved the combat tier 4 of the west passage of X47 Y44 to the item there."""
 
     def test_the_item_needs_combat_tier_4_and_the_passage_nothing(self) -> None:
         i = data.LOCATIONS.index((44, 47))

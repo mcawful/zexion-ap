@@ -4,7 +4,7 @@ Pure Python with no Archipelago imports, so ``tools/randocells.py`` uses it too.
 the game's own, from disassembly (docs/re/randocells.md): a list of (code, tier) entries is
 checked against a table of 64 counts, where codes 0-49 are item counts, 50-63 are derived from
 them (``derive``), and 64-69 depend on where the check happens, the seed's options and energy
-(``cell_code``). They are 1.21's (build B4), by emulating its code: build B1's (the RVAs below
+(``cell_code``). They are 1.22's (build B4), by emulating its code: build B1's (the RVAs below
 are B1's) with its two changes, code 69's tier 16 and Scavenger Mode, and its last column's
 east neighbor. Grid positions are this repo's (x, y) order (docs/re/randocells.md, "Grid
 order").

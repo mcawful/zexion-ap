@@ -19,7 +19,7 @@ played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game
 own; it calls the game's and adds the helper's part.
 
 **Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
-helper knows B4 (Zexion 1.21) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
+helper knows B4 (Zexion 1.22) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
 the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **Nothing has run on B4.** The bytes of five code patches are
 B4's own (the pause screen's KEYS branch, the map's on-screen item square, the two AILMENTS tests
 and the ending's Feats guard), each compared with its B1 site and tried on a copy of B4's exe
@@ -70,7 +70,7 @@ mutex `Local\zexion-ap-load-<pid>`, which the proxy takes too.
 
 `proxy/`, built as `build/proxy/Release/version.dll`. The player copies it into the game's
 folder with the helper (the setup guide has the steps; our tools never write there). Zexion
-1.21's `SDL3.dll` imports `VERSION.dll`, as B1's `SDL2.dll` did, and `VERSION` is not a
+1.22's `SDL3.dll` imports `VERSION.dll`, as B1's `SDL2.dll` did, and `VERSION` is not a
 KnownDLL, so Windows takes the one in the game's folder first (`docs/re/memory.md`, "Loading
 with the game"; on 1.21 the import is measured offline and the load assumed).
 
@@ -194,7 +194,7 @@ checks `hello`'s fields).
 The game calls `SDL_GL_SwapWindow` only through its import-table slot, once per frame, on its
 main thread (`docs/re/memory.md`, "The per-frame call"; on 1.21 once per frame and the thread
 are assumed, from the code). The helper finds that slot by the DLL's and the function's names
-(`src/iat.cpp`; the DLL is `SDL3.dll`, Zexion 1.21's: `ZAP_TARGET_DLL`, `src/dllmain.cpp`)
+(`src/iat.cpp`; the DLL is `SDL3.dll`, the game's since Zexion 1.21: `ZAP_TARGET_DLL`, `src/dllmain.cpp`)
 and, only if it still points at SDL, points it at a trampoline that is never freed. The
 trampoline counts the call, runs the helper's frame function, calls SDL and uncounts; SDL3's
 `bool` comes back to the game through both. It is registered with unwind information, so an

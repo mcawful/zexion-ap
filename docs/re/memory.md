@@ -7,7 +7,7 @@ these numbers. Map cells are this repo's (x, y), or
 as the game shows them (X37 Y18, "Pulsava 37,18"); axes and directions per `randocells.md`,
 "Grid order". Format and statuses per [`README.md`](README.md).
 
-**B4 (Zexion 1.21)** is the build the client and the Windows helper support. Each target's
+**B4 (Zexion 1.22)** is the build the client and the Windows helper support. Each target's
 address on it is in "Lookup: targets", its patterns' sources in "Pattern sources on B4", and
 the code the helper writes over in "The helper's patches on B4". All of it was read offline
 from a copy of the exe (2026-12-31); **nothing has run in the game on B4**. The entries below
@@ -492,8 +492,8 @@ have each effect.
 | Build | B1 |
 | Evidence | `lab/data/6d8a94bd4d64/Zexion.exe` (a copy), 2026-10-22; the live run: `tools/helper.py status` output and `lab/helper.jsonl`, 2026-10-22. |
 
-B4 (Steam build 27802344, `Zexion.exe` SHA-256 `ddf529305701…`: Zexion 1.21 after another hotfix,
-the number assumed, [`builds.md`](builds.md), "B4"), where the function is SDL3's. The helper's
+B4 (Steam build 27802344, `Zexion.exe` SHA-256 `ddf529305701…`: Zexion 1.22,
+[`builds.md`](builds.md), "B4"), where the function is SDL3's. The helper's
 hook names `SDL3.dll` (`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`); it has not run on this build.
 
 | Field | |

@@ -98,7 +98,7 @@ the same heading with the new build, beside the old one, never in its place.
    `logic-reviewer` subagent check the world.
 9. **The proxy and the frame hook.** The Windows helper hooks the exe's import of
    `SDL_GL_SwapWindow` from the DLL `ZAP_TARGET_DLL` names (`native/src/dllmain.cpp`):
-   `SDL3.dll`, Zexion 1.21's (B1 ships `SDL2.dll`, which the helper no longer hooks). On a copy
+   `SDL3.dll`, the game's since Zexion 1.21 (B1 ships `SDL2.dll`, which the helper no longer hooks). On a copy
    of the new exe, check that it still imports that function by name from that DLL, and where it
    calls it (`memory.md`, "The per-frame call"). If the DLL changed, check that it still imports
    from `VERSION.dll` by name, with no delay-load, only functions the proxy exports
