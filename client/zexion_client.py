@@ -16,6 +16,7 @@ import os
 import sys
 import time
 from collections.abc import Awaitable, Callable, Iterable
+from concurrent.futures import Future
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -165,6 +166,9 @@ class ZexionContext(CommonContext):
         self.said = state.SayOnce()
         # The offline config file, built once per attach to the game: (the game, its text).
         self.offline_config: tuple[game.Game, str] | None = None
+        # The last look among the installed sprites (ticks.look_for_sprite). Kept across
+        # connections and games: one that has had no answer is not joined by another.
+        self.sprite_look: Future | None = None
 
     async def server_auth(self, password_requested: bool = False) -> None:
         if password_requested and not self.password:

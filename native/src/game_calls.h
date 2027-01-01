@@ -53,7 +53,7 @@ inline constexpr char kTrapWaitingRefusal[] = "a trap is waiting to go off";
 // take the hold up again.
 inline constexpr char kFeatsHeldRefusal[] =
     "achievements are held: load a save, or restart Zexion";
-// The menu's random-sprite choice is held off until the queued new game has run (newgame.h),
+// CHANGE SPRITE's random choice is held off until the queued new game has run (newgame.h),
 // under a second: unloaded, no watch would put it back, or back too soon.
 inline constexpr char kNewGameRefusal[] = "a new game is starting";
 

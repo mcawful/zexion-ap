@@ -382,7 +382,7 @@ older helper tries again, and gets there once a save is loaded. Stand-in tests
 (`tests/feats_tests.cpp`).
 
 It refuses (`error a new game is starting; not unloading`), with or without a frame, while it
-holds the menu's random-sprite choice off for a queued new game ("New games"), under a second.
+holds CHANGE SPRITE's random choice off for a queued new game ("New games"), under a second.
 Stand-in tests.
 
 It refuses (`error a trap is running; not unloading`), before putting anything back, while a trap's
@@ -1118,19 +1118,19 @@ While a plan is armed (`ap_newgame`), each frame call:
 - **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
   the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
   standard look, at the option's default and for a name it does not find). In the frame that
-  writes the edits, by either route, the helper sets the RANDOMIZER menu's chosen character
-  (`sprite_loadout`) to it, its pictures marked not loaded, and turns the menu's random choice
-  (`sprite_random`) off: the game's new-game routine copies that name into the save and loads
-  its look. The random choice goes back once the routine has run; an unload is refused until
+  writes the edits, by either route, the helper sets the character loadout in use
+  (`sprite_loadout`) to it, its pictures marked not loaded, and turns CHANGE SPRITE's random
+  choice (`sprite_random`) off: the game's new-game routine copies that name into the save and
+  loads its look. The random choice goes back once the routine has run; an unload is refused until
   then (`a new game is starting`). The game saves that choice with its sprite settings
-  (`ColorLoadouts.sav`), at a save and as it closes: closing the game during the new game's
-  fade, under a second, saves it as off, and the player turns it on again. That goes for every
-  seed with the option, at its default too. The save's name is the game's own write; the helper writes it at no other time, so a change made in game
-  is left to the game (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back
-  (the game's own loads fill it too); the player's saved CHANGE SPRITE choice, a preference, is
-  not touched. Stand-in tests only, **not
-  run in the game**. Without the two addresses nothing is written; the Linux helper has neither
-  (1.20 has no character sprites).
+  (`ColorLoadouts.sav`), at a save and as it closes: closing the game during the new game's fade,
+  under a second, saves it as off, and the player turns it on again. That goes for every seed with
+  the option, at its default too. The save's name is the game's own write; the helper writes it at
+  no other time, so a change made in game is left to the game (`docs/re/memory.md`, "The player's
+  sprite"). The loadout is not put back (the game's own loads fill it too); the player's saved
+  CHANGE SPRITE choice, a preference, is not touched. Stand-in tests only, **not run in the
+  game**. Without the two addresses nothing is written; the Linux helper has neither (1.20 has no
+  character sprites).
 
 Working in game: 2026-10-22, Standard and Easy; 2026-10-23, OHKO and the label through the fade
 ("Starting a new game", "The game-mode panel"); 2026-10-29, a Custom seed with Secret Shuffle

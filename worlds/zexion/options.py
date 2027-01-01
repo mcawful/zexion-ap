@@ -577,18 +577,19 @@ class PlayerSprite(TextChoice):
     Cosmetic: no effect on logic or on where items are. default: the game's standard character,
     whatever sprite you used last. nyatu or hunter_x: the sprites that come with the game. Any
     other text is a sprite you have added (from the Steam Workshop, or your own), by the name
-    CHANGE SPRITE shows for it: in the game, on a save, in the RANDO SETTINGS menu. At most 32
-    bytes: 32 plain English letters, digits, spaces or brackets; accented and non-Latin
-    characters count for more. Generation can't know which sprites you have: where none
-    installed on the PC you play on has the name, the new save gets the default look and the
-    client says so. Capital letters and spaces at the ends don't matter. random is Archipelago's
-    own and draws among default, nyatu and hunter_x; Random, Default, Natu and Nyatu are
-    reserved, never a sprite of your own. Put a name of only digits, or yes, no, on or off, in
-    quotes. CHANGE SPRITE's random choice is passed over for the new save and stays on after it.
-    CHANGE SPRITE works as ever in the game, but a change made there is currently lost at the
-    next save, teleport or load, which put back the save's first sprite (the game's own bug, with
-    the mod or without). Does nothing on Linux or the Steam Deck, where the game has no sprites
-    to choose."""
+    CHANGE SPRITE shows for it. CHANGE SPRITE is in the game's RANDOMIZER menu; in an
+    Archipelago or randomizer save it is under pause, OPTION MENU, RANDO, RANDO SETTINGS. A
+    name is at most 32 bytes: 32 plain English letters, digits, spaces or brackets; accented and
+    non-Latin characters count for more. Generation can't know which sprites you have: where
+    none installed on the PC you play on has the name, the new save gets the default look and
+    the client says so. Capital letters and spaces at the ends don't matter. random is
+    Archipelago's own and draws among default, nyatu and hunter_x; Random, Default, Natu, Nyatu
+    and Hunter X are reserved: they can't be used to ask for a sprite of your own. Put a name of
+    only digits, or yes, no, on, off, true or false, in quotes. CHANGE SPRITE's random choice is
+    passed over for the new save and stays on after it. CHANGE SPRITE works as ever in the game,
+    but a change made there is currently lost at the next save, teleport or load, which put back
+    the save's first sprite (the game's own bug, with the mod or without). Does nothing on Linux
+    or the Steam Deck, where the game has no sprites to choose."""
 
     display_name = "Player Sprite"
     option_default = 0
@@ -604,7 +605,7 @@ class PlayerSprite(TextChoice):
         if isinstance(data, bool):  # YAML's true, yes, on and their opposites
             raise OptionError(
                 "Player Sprite: YAML reads yes, no, true, false, on and off as a switch. Put a "
-                "sprite's name in quotes."
+                'sprite\'s name in quotes: player_sprite: "on".'
             )
         if type(data) is int and data in cls.name_lookup:
             return cls(data)
@@ -631,7 +632,8 @@ class PlayerSprite(TextChoice):
 
     @property
     def sprite_name(self) -> str:
-        """The name the client looks for among the installed sprites, "" for none."""
+        """The name the client looks for among the installed sprites, "" for the default, the
+        game's standard look."""
         if isinstance(self.value, str):
             return self.value.strip()
         return BUILT_IN_SPRITES.get(self.value, "")

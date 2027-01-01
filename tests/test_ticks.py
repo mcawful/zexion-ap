@@ -8,6 +8,7 @@ import logging
 import struct
 import threading
 import types
+from time import monotonic
 from typing import NamedTuple
 
 import pytest
@@ -1318,35 +1319,35 @@ def test_sprites_that_cannot_be_read_are_said_as_such(monkeypatch, caplog) -> No
     assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
 
 
-def test_sprites_on_a_drive_that_does_not_answer_do_not_hold_up_the_poll(
-    monkeypatch, caplog
+def test_a_sprite_drive_that_does_not_answer_holds_up_neither_poll_nor_exit(
+    monkeypatch, tmp_path, caplog
 ) -> None:
+    installed = Installed(tmp_path)
     answer = threading.Event()
+    looks: list[threading.Thread] = []
 
     def hang(g):
-        answer.wait(10)
-        return None, None
+        looks.append(threading.current_thread())
+        answer.wait(30)
+        return installed.game, installed.save
 
     monkeypatch.setattr(ticks, "sprite_folders", hang)
     monkeypatch.setattr(ticks, "SPRITE_LOOK_SECONDS", 0.05)
     ctx = arming_ctx(player_sprite="Nyatu")
-
-    took = []
-
-    async def arm() -> None:
-        clock = asyncio.get_running_loop()
-        started = clock.time()
-        await ticks.newgame_tick(ctx, ctx.helper)
-        took.append(clock.time() - started)
-        answer.set()  # else the loop's close waits for the thread
-
     with caplog.at_level(logging.INFO, logger="Client"):
-        run(arm())
-        assert took[0] < 5
-        ticks.how_to_play(ctx, LEFT)
-    (line,) = [x for x in said(caplog) if "Sprite" in x]
+        started = monotonic()
+        # asyncio.run, which at its end waits for the threads of asyncio's own pool.
+        run(ticks.newgame_tick(ctx, ctx.helper))
+        assert monotonic() - started < 10
+        assert looks[0].is_alive() and looks[0].daemon, "nor does the interpreter wait for it"
+        (line,) = arm_and_say(ctx, caplog)
     assert "no answer in 0.05 s" in line
+    assert len(looks) == 1, "no second look while the first has had no answer"
     assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
+    answer.set()
+    looks[0].join(10)
+    arm_and_say(ctx, caplog)
+    assert len(looks) == 2 and sprite_lines(ctx) == [f"sprite {b'Nyatu'.hex()}"]
 
 
 def looked_for_none(g):

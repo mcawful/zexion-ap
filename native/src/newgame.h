@@ -28,7 +28,7 @@ struct NewGameAddresses {
     uint8_t* start_flags = nullptr;       // a byte each
     // The new game's sprite (NewGamePlan::player_sprite). Null where the helper has no such
     // address (the Linux build): the sprite is then left to the game.
-    uint8_t* sprite_loadout = nullptr;  // the randomizer menu's character loadout
+    uint8_t* sprite_loadout = nullptr;  // the character loadout in use
     uint8_t* sprite_random = nullptr;   // a byte: CHANGE SPRITE's random choice is on
 };
 

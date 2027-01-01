@@ -20,7 +20,9 @@ import asyncio
 import logging
 import os
 import stat
+import threading
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -628,31 +630,55 @@ def sprite_folders(g) -> tuple[Path | None, Path | None]:
     return folder, sprites.save_folder()
 
 
-async def seed_sprite(g, conn: state.Connection) -> bytes | None:
+def look_for_sprite(g, name: str) -> Future:
+    """sprites.find for the running game, on a daemon thread of its own: a drive that doesn't
+    answer then holds up neither asyncio's threads, which the helper's requests use, nor the
+    client's exit."""
+    look: Future = Future()
+    look.set_running_or_notify_cancel()  # giving up waiting must not cancel it: it still runs
+
+    def work() -> None:
+        try:
+            look.set_result(sprites.find(name, *sprite_folders(g)))
+        except BaseException as exc:  # raised again where the look is awaited
+            look.set_exception(exc)
+
+    threading.Thread(target=work, name="sprite-look", daemon=True).start()
+    return look
+
+
+async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
     """The bytes to send for the seed's Player Sprite, None for a seed made before the option.
     At the option's default, the standard look's (sprites.DEFAULT_LOOK). A named sprite is
     looked for among the installed ones at each arm: its bytes, or where none has the name, or
     the lists can't be read in time, the standard look's, which is then to be told once a
-    connection (Connection.sprite_line)."""
+    connection (Connection.sprite_line). One look at a time: while one has had no answer
+    (ZexionContext.sprite_look), no other is started."""
+    conn = ctx.conn
     name = conn.plan.player_sprite
     if name is None:
         return None
     if not name:
         return sprites.DEFAULT_LOOK
-    # In a thread, with a limit: a drive that doesn't answer would else hold up the poll, its
-    # checks and items with it.
-    look = asyncio.to_thread(lambda: sprites.find(name, *sprite_folders(g)))
-    try:
-        stored = await asyncio.wait_for(look, SPRITE_LOOK_SECONDS)
-    except TimeoutError:
-        why = f"The installed sprites couldn't be read (no answer in {SPRITE_LOOK_SECONDS:g} s)"
-    except sprites.SpritesUnreadable as exc:
-        why = f"The installed sprites couldn't be read ({exc})"
+    if ctx.sprite_look is not None and not ctx.sprite_look.done():
+        why = "The installed sprites couldn't be read (an earlier look has had no answer)"
     else:
-        if stored is not None:
-            conn.sprite_line = ""
-            return stored
-        why = "No installed sprite has the name CHANGE SPRITE would show for it"
+        ctx.sprite_look = look_for_sprite(g, name)
+        # With a limit: a drive that doesn't answer would else hold up the poll, its checks and
+        # items with it.
+        try:
+            stored = await asyncio.wait_for(
+                asyncio.wrap_future(ctx.sprite_look), SPRITE_LOOK_SECONDS
+            )
+        except TimeoutError:
+            why = f"The installed sprites couldn't be read (no answer in {SPRITE_LOOK_SECONDS:g} s)"
+        except sprites.SpritesUnreadable as exc:
+            why = f"The installed sprites couldn't be read ({exc})"
+        else:
+            if stored is not None:
+                conn.sprite_line = ""
+                return stored
+            why = "No installed sprite has the name CHANGE SPRITE would show for it"
     if not conn.sprite_said:
         conn.sprite_said = True
         conn.sprite_line = (
@@ -703,7 +729,7 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         choice = offer_choice and not ctx.keep_randomizer and not conn.choice_refused
         sprite = None
         if not game.on_linux(g):
-            sprite = await seed_sprite(g, conn)
+            sprite = await seed_sprite(ctx, g)
         text = None
         for offer in (True, False) if choice else (False,):  # ARCHIPELAGO, else RANDOMIZER
             try:

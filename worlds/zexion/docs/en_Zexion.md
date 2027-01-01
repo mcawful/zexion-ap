@@ -282,9 +282,9 @@ Yes. Set `player_sprite` to the name CHANGE SPRITE shows for it: the game's own 
 spaces at the ends don't matter. At `default`, a new save of the seed gets the game's standard
 character, whatever sprite you used last.
 
-To read the names: while the client is connected, the title offers ARCHIPELAGO in place of
-RANDOMIZER, so look in the game instead, on a save: RANDO SETTINGS, then CHANGE SPRITE. Without
-the client, the RANDOMIZER menu has it too.
+To read the names: CHANGE SPRITE is in the game's RANDOMIZER menu. While the client is
+connected, an empty slot offers ARCHIPELAGO in place of RANDOMIZER, so look in an Archipelago or
+randomizer save instead: pause, OPTION MENU, RANDO, RANDO SETTINGS, then CHANGE SPRITE.
 
 - The sprite is set once, when a new save of the seed starts, and it has to be installed on the
   PC you play on. If no sprite there has the name, the new save gets the default look and the
@@ -292,8 +292,8 @@ the client, the RANDOMIZER menu has it too.
 - With CHANGE SPRITE's random choice on, the new save still gets the sprite you set (the
   standard one at `default`), and the choice stays on.
 - `random` is Archipelago's own and draws among `default`, `nyatu` and `hunter_x`. Random,
-  Default, Natu and Nyatu are reserved names, never a sprite of your own. Put a name of only
-  digits, or yes, no, on or off, in quotes.
+  Default, Natu, Nyatu and Hunter X are reserved names: they can't be used to ask for a sprite
+  of your own. Put a name of only digits, or yes, no, on, off, true or false, in quotes.
 - A local sprite of yours with the name of one of the game's own may be loaded in its place.
 - A seed made before this option existed leaves the sprite alone.
 - Colors and render style aren't set.

@@ -574,7 +574,7 @@ TARGETS = (
         rip("E8 ?? ?? ?? ?? 48 8B 86 F0 01 00 00 4C 8D 0D ?? ?? ?? ?? F3 0F 10 84 24 A0 00 00 00", 1, 5),
         at("40 56 41 56 41 57 48 83 EC 30 48 B8 FE FF FF FF FF FF FF 7F"),
     )),
-    Target("sprite_loadout", "the randomizer menu's character loadout: the chosen sprite's name, whether one is chosen (+0x38) and whether its pictures are loaded (+0x48); the new-game routine takes the save's sprite from it", {"B4": 0xD27010}, (
+    Target("sprite_loadout", "the character loadout in use: the chosen sprite's name, whether one is chosen (+0x38) and whether its pictures are loaded (+0x48); the new-game routine takes the save's sprite from it", {"B4": 0xD27010}, (
         rip("0F B6 1D ?? ?? ?? ?? 80 FB 0A 75 16 48 8B 05 ?? ?? ?? ?? 48 89 05", 3, 7),
         rip("48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 83 F8 20 0F 83 ?? ?? ?? ?? 66 FF C0 33 C9", 3, 7),
         rip("44 89 05 ?? ?? ?? ?? 48 83 7E 38 07 76 06 48 8B 4E 20 EB 04 48 8D 4E 20 48 8B 46 30 4C 8D 1C 41 49 8B D3 E8 ?? ?? ?? ?? 49 3B C3 74 3C", 3, 7, -0x24),

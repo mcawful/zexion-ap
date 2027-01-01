@@ -92,7 +92,7 @@ struct GameAddresses {
     BYTE* fade = nullptr;             // the global level's fade (mission.h, fade_state)
     BYTE* fade_level = nullptr;       // the global level, a signed byte
     // A new game's sprite (newgame.h). Optional: null in a config without them.
-    BYTE* sprite_loadout = nullptr;  // the randomizer menu's character loadout
+    BYTE* sprite_loadout = nullptr;  // the character loadout in use
     BYTE* sprite_random = nullptr;   // a byte: CHANGE SPRITE's random choice is on
     BYTE* keys_branch = nullptr;      // the `jne` (75 35 on B4) to the pause screen's KEYS row
     BYTE* options_back_fn = nullptr;  // OPTION MENU's way back (pause.h)
