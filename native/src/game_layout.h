@@ -156,12 +156,12 @@ constexpr uint8_t kWorkshopMark = 0x0A;
 constexpr size_t kWorkshopName = 9;  // the mark and the id
 }  // namespace loadout
 
-// The 16 color numbers the character is drawn with (docs/re/memory.md, "The player's sprite"):
-// palette indexes 0 to 63, three Normal, three Magnus, then two for each of five weapons.
 // In the sprite data (`sprite_texture` holds its address): the character sheet's texture object,
 // null where the game could not load the picture.
 constexpr ptrdiff_t kSpritesTexture = 0x40;
 
+// The 16 color numbers the character is drawn with (docs/re/memory.md, "The player's sprite"):
+// palette indexes 0 to 63, three Normal, three Magnus, then two for each of five weapons.
 namespace colors {
 constexpr size_t kCount = 16;
 constexpr uint8_t kMax = 63;

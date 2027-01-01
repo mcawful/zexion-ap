@@ -285,11 +285,11 @@ spaces at the ends don't matter. At `default`, a new save of the seed gets the g
 character in its standard colors, whatever sprite and colors you used last.
 
 A sprite you name starts in its own colors, or, where you have changed them in CHANGE SPRITE,
-in yours. Whichever look a new save gets, the default included, its colors also become the
-game's current colors, as when you pick a sprite in CHANGE SPRITE: a later new game, a normal one
-too, can start in them until you change them, the game puts on another look (loading a save with
-another sprite, say) or you restart the game, which goes back to your own Natu colors. Your
-existing saves keep the colors they have.
+in yours. As when you pick a sprite in CHANGE SPRITE, those also become the game's current colors:
+a later new game, a normal one too, can start in them until you change them, the game puts on
+another look (loading a save with another sprite, say) or you restart the game, which goes back to
+your own Natu colors. The standard colors of the default look go into the new save only, so your
+own colors stay as they are. Your existing saves keep the colors they have.
 
 To read the names: CHANGE SPRITE is in the game's RANDOMIZER menu. While the client is
 connected, an empty slot offers ARCHIPELAGO in place of RANDOMIZER, so look in an Archipelago or

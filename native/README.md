@@ -1131,23 +1131,28 @@ While a plan is armed (`ap_newgame`), each frame call:
   loaded and colored again. The pick puts the sprite on and its colors into the saved color
   preference (`sprite_colors`): the player's own stored colors for that sprite where there are
   some, else its `coloring.txt`'s. Where it puts no sprite on (`DEFAULT`, or a `coloring.txt`
-  the game can't parse), or leaves a color over 63 there (the game does not check), the helper
-  writes Natu's 16 standard colors instead. Where the
-  pick can't load `normal.png` it stores a null sheet, still says it put the sprite on, and a
-  later draw reads through it: on finding no texture behind `sprite_texture`, the helper calls
-  the pick with `DEFAULT`, which loads the standard sheet again (a pick that threw would be
-  handled the same way; none is known to). The game's new-game routine then copies the colors
-  and the sprite's name into the save and draws with them. **This changes the game's saved color
-  preference,** as picking a sprite in the menu does: new saves, normal ones too, can start in
-  those colors until they are changed, another look is put on, or the game is restarted, which
-  copies the player's own Natu colors over them (the preference's sprite name is left as it
-  was). The random
+  the game can't parse), the helper writes Natu's 16 standard colors there instead. Where the pick
+  leaves a sprite that must not stay, the helper first calls it with `DEFAULT`, which loads the
+  standard sheet again: a sprite with a color over 63 (the game does not check), or one whose
+  `normal.png` it can't load, for which the pick stores a null sheet that a later draw reads
+  through, while still saying it put the sprite on (no texture behind `sprite_texture`; a pick
+  that threw would be handled the same way, and none is known to). The game's new-game routine
+  then copies the colors and the sprite's name into the save and draws with them. **For a sprite
+  that goes on, this changes the game's saved color preference,** as picking it in the menu does:
+  new saves, normal ones too, can start in those colors until they are changed, another look is
+  put on, or the game is restarted, which copies the player's own Natu colors over them (the
+  preference's sprite name is left as it was). **The standard colors are there only until the
+  routine has run:** the helper keeps the preference's 16 and puts them back, where the standard
+  ones are still there. Left in, they would go into the player's stored Natu colors at the next
+  visit to the game's color screen with no save loaded, which writes the preference into the
+  stored set of the look on (`docs/re/memory.md`, "The player's sprite"). The random
   choice goes back once the routine has run; an unload is refused until then (`a new game is
   starting`). The game saves that choice with its sprite settings (`ColorLoadouts.sav`), at a
   save and as it closes: closing the game during the new game's fade, under a second, saves it as
   off, and the player turns it on again. That goes for every seed with the option, at its default
-  too. The save's name and colors are the game's own writes; the helper writes them at no other
-  time, so a change made in game is left to the game, and loading a save changes nothing
+  too. The save's name and colors are the game's own writes, and the helper writes
+  nothing of them later, so a change made in game is left to the game, and loading a save changes
+  nothing
   (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back (the game's own loads
   fill it too). Without those four addresses and
   `sprite_texture` nothing is written; the Linux helper has none of the four (1.20 has no

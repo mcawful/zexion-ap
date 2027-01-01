@@ -577,11 +577,11 @@ SPRITE_FOLDER_SUFFIX = "_project"
 class PlayerSprite(TextChoice):
     """Your character's sprite, set once: when your Archipelago game is started in a new save.
     Cosmetic: no effect on logic or on where items are. default: the game's standard character in
-    its standard colors, whatever you used last. A named sprite starts in its own colors, or in
-    those you gave it in CHANGE SPRITE. Whichever look the new save gets, the default included, its
-    colors also become the game's current ones, as when you pick a sprite there: later new games can
-    start in them until another look is put on or you restart the game. nyatu or hunter_x: the
-    sprites that come with the game. Any other text is a sprite you have added (from the Steam
+    its standard colors, whatever you used last; only the new save gets them, and your own colors
+    stay as they are. A named sprite starts in its own colors, or in those you gave it in CHANGE
+    SPRITE. As when you pick it there, its colors also become the game's current ones: later new
+    games can start in them until another look is put on or you restart the game. nyatu or hunter_x:
+    the sprites that come with the game. Any other text is a sprite you have added (from the Steam
     Workshop, or your own), by the name CHANGE SPRITE shows for it. CHANGE SPRITE is in the game's
     RANDOMIZER menu; in an Archipelago or randomizer save it is under pause, OPTION MENU, RANDO,
     RANDO SETTINGS. A name is at most 32 bytes: 32 plain English letters, digits, spaces or

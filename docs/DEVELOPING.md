@@ -142,7 +142,8 @@ worlds/zexion/ → generation → slot data → client
   Workshop's, matched with what CHANGE SPRITE shows, ignoring case and outer spaces) and sends
   the helper the bytes the game stores for it. Just before the game builds the new save, the
   helper has the game's own pick put the sprite and its colors on (the standard look gets the
-  standard colors), and nothing writes either after that
+  standard colors, in the new save only: the player's saved color preference is put back once
+  the game has built the save), and nothing writes either in the save after that
   ([`native/README.md`](../native/README.md), "New games"). At the default, with no match, with
   a sprite without its `normal.png` or whose `coloring.txt` holds a color the game can't draw,
   or with lists it can't read (within 5 s; no second look is started while one has had no answer),

@@ -513,7 +513,12 @@ void test_newgame_sprite() {
         std::memset(g_randomizer_menu, 0, sizeof(g_randomizer_menu));
         g_randomizer_menu[0x88] = 3;
     };
-    // The queued new game of a fresh helper (a plan is applied once) with `plan`.
+    // The colors the new-game routine would copy: those in the preference while it is queued.
+    uint8_t taken[16] = {};
+    auto taken_are = [&](const uint8_t* wanted) {
+        return std::memcmp(taken, wanted, sizeof(taken)) == 0;
+    };
+    // The queued new game of a fresh helper (a plan is applied once) with `plan`, then run.
     auto start = [&](const zap::NewGamePlan& plan) {
         zap::Game other;
         check(other.configure(GetModuleHandleW(nullptr), stand_in_config(), true).empty(),
@@ -523,6 +528,7 @@ void test_newgame_sprite() {
         queue_new_game(1, 39);
         other.watch_newgame();
         check(g_sprite_random == 0, "the random choice off");
+        std::memcpy(taken, g_sprite_colors, sizeof(taken));
         g_transition_timer = 0;
         other.watch_newgame();
         check(g_sprite_random == 1, "and on again once the game has run");
@@ -547,20 +553,24 @@ void test_newgame_sprite() {
     std::memcpy(g_sprite_loadout, name, sizeof(name));
     g_sprite_loadout[0x48] = 1;
     start(sprite);
-    check(g_sprite_picks == 1 && colors_are(pack), "the sprite on already: its colors all the same");
+    check(g_sprite_picks == 1 && taken_are(pack) && colors_are(pack),
+          "the sprite on already: its colors all the same, and they stay");
 
     // The standard look ("default" in the YAML, or a name that matched nothing), after a save
     // with another sprite: the standard colors, not the player's own Natu colors or the last
     // sprite's.
     zap::NewGamePlan unmatched = plain;
     unmatched.player_sprite = {'D', 'E', 'F', 'A', 'U', 'L', 'T'};
+    // The preference it had comes back after: with a sprite on, the pick makes it Natu's own
+    // stored colors; with none, the pick leaves it as it was.
     for (const uint8_t on : {uint8_t{1}, uint8_t{0}}) {
         choose(1, on);
         start(unmatched);
         check(g_sprite_picks == 1 && std::memcmp(g_sprite_pick_name, "DEFAULT", 8) == 0,
               "the game's pick, called with DEFAULT");
-        check(g_sprite_loadout[0x38] == 0 && colors_are(standard),
+        check(g_sprite_loadout[0x38] == 0 && taken_are(standard),
               "the standard look in the standard colors");
+        check(colors_are(on != 0 ? natu : last), "and the player's colors back after");
     }
 
     // A pick the game could not make (a coloring.txt it can't parse): its standard look, in the
@@ -568,7 +578,8 @@ void test_newgame_sprite() {
     choose(1, 1);
     g_sprite_pick_fails = true;
     start(sprite);
-    check(g_sprite_loadout[0x38] == 0 && colors_are(standard), "a failed pick: the standard look");
+    check(g_sprite_loadout[0x38] == 0 && taken_are(standard) && colors_are(natu),
+          "a failed pick: the standard look");
 
     // A pick that leaves no sheet (a normal.png the game can't load), or that throws: the
     // standard look, its sheet back, in the standard colors.
@@ -579,18 +590,59 @@ void test_newgame_sprite() {
         start(sprite);
         check(g_sprite_picks == 2 && std::memcmp(g_sprite_pick_name, "DEFAULT", 8) == 0,
               "a sprite half on: DEFAULT asked for");
-        check(g_sprite_loadout[0x38] == 0 && sheet() == g_texture_object && colors_are(standard),
+        check(g_sprite_loadout[0x38] == 0 && sheet() == g_texture_object && taken_are(standard) &&
+                  colors_are(natu),
               "the standard look, its sheet there");
     }
 
     // A color number past the palette's 63 (the game doesn't check a coloring.txt's): the
-    // standard colors instead, whatever the sprite.
+    // standard look, so that no bad number is put back as the preference.
     for (const size_t at : {size_t{0}, size_t{15}}) {
         choose(1);
         g_sprite_pack_colors[at] = 64;
         start(sprite);
-        check(g_sprite_loadout[0x38] == 1 && colors_are(standard), "a bad color is never kept");
+        check(g_sprite_picks == 2 && g_sprite_loadout[0x38] == 0 && taken_are(standard) &&
+                  colors_are(natu),
+              "a bad color is never kept");
     }
+
+    // The new game gone before it ran (queued no more): the colors back all the same.
+    auto queue = [&](const zap::NewGamePlan& plan) {
+        started();
+        game.arm_newgame(plan);
+        queue_new_game(1, 39);
+        game.watch_newgame();
+    };
+    choose(1);
+    queue(unmatched);
+    check(colors_are(standard), "the standard colors while it is queued");
+    g_transition_fn = nullptr;
+    game.watch_newgame();
+    check(colors_are(last), "and the player's once it is queued no more");
+
+    // A plan applied again to the queued game: what was there first is what comes back.
+    choose(1);
+    queue(unmatched);
+    queue(unmatched);
+    g_transition_timer = 0;
+    game.watch_newgame();
+    check(colors_are(last), "two applies: the first colors back");
+
+    // A named sprite applied over the standard look: its colors, which stay.
+    choose(1);
+    queue(unmatched);
+    queue(sprite);
+    g_transition_timer = 0;
+    game.watch_newgame();
+    check(colors_are(pack), "a named sprite's colors are never put back over");
+
+    // Other colors in the preference by then (a look put on): left as they are.
+    choose(1);
+    queue(unmatched);
+    std::memcpy(g_sprite_colors, pack, sizeof(g_sprite_colors));
+    g_transition_timer = 0;
+    game.watch_newgame();
+    check(colors_are(pack), "a look put on since keeps its colors");
 
     started();
     choose(1);

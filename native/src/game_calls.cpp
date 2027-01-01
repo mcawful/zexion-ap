@@ -303,7 +303,7 @@ std::string Game::use(const GameAddresses& found, bool active) {
                    .sprite_random = at_.sprite_random,
                    .sprite_apply_fn = at_.sprite_apply_fn,
                    .sprite_colors = at_.sprite_colors,
-                  .sprite_texture = at_.sprite_texture};
+                   .sprite_texture = at_.sprite_texture};
     configured_ = true;
     active_ = active;
     return "";
