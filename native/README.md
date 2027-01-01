@@ -1158,8 +1158,10 @@ While a plan is armed (`ap_newgame`), each frame call:
   `sprite_texture` nothing is written; the Linux helper has none of the four (1.20 has no
   character sprites). The first build, which wrote the name into the loadout and
   left the colors alone, ran on 2027-01-01 and drew Hunter X in the colors used last
-  (`docs/re/builds.md`, "B4 in the game"). The call of the pick and the colors are stand-in tests
-  only, **not run in the game**.
+  (`docs/re/builds.md`, "B4 in the game"). The call of the pick and the colors ran later that
+  day (the same section): new saves as Nyatu, as Hunter X and with the default look started in
+  their own. **Not run in the game**, stand-in tests only: putting back a preference that differs
+  from the standard colors, and a sprite with a missing or broken picture or bad colors.
 
 Working in game: 2026-10-22, Standard and Easy; 2026-10-23, OHKO and the label through the fade
 ("Starting a new game", "The game-mode panel"); 2026-10-29, a Custom seed with Secret Shuffle

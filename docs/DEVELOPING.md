@@ -152,8 +152,11 @@ worlds/zexion/ → generation → slot data → client
   not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
   once. The Linux build (1.20) has no character sprites: nothing is set, and a seed that names
   one is told so once. The first build, which wrote the name into the game's loadout itself, ran
-  in the game on 2027-01-01 and drew Hunter X in the wrong colors; the call of the game's pick
-  and the colors have not run ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
+  in the game on 2027-01-01 and drew Hunter X in the wrong colors. With the call of the game's
+  pick, new saves as Nyatu, as Hunter X and with the default look started in their own colors
+  later that day ([`docs/re/builds.md`](re/builds.md), "B4 in the game"). Not run: putting back
+  colors of the player's own that differ from the standard ones, and a sprite with broken files
+  ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own

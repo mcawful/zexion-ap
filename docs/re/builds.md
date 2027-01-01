@@ -196,14 +196,29 @@ The second run, 2027-01-01, on the Player Sprite option and the refills added af
 |---|---|
 | Value | **The run.** The owner at the PC, with CI's build of `develop` at caa5598 (3.0.0) and the client from the source at the same commit. No client error was logged. |
 | | **Seen: the sprite.** `player_sprite` as `Nyatu`, as `Hunter X`, as the Workshop sprite `GameBoy`, as a name no sprite has (the client warned) and not set: every new save started with the sprite asked for, the standard character for the last two. Nyatu, the Workshop sprite and both standard starts were still there after a save was loaded again (Hunter X after a load: not noted). The save held `Nyatu` for Nyatu, `DEFAULT` for the standard character, and `0x0A` then the item's id, little-endian, for the Workshop sprite. |
-| | **Seen: the sprite's colors were wrong.** A new Hunter X save was drawn in Natu's colors (the owner's report; the loadout held Hunter X's own, which nothing drew with). Seen on Hunter X only: the owner thinks Nyatu had them too, and GameBoy's colors, as far as seen the standard ones, could not show it. The mod wrote the name alone, not the colors (`memory.md`, "The player's sprite"). Picking a sprite in CHANGE SPRITE set its colors, which stayed after a save. The mod has set them since; **that has not run in the game**. CHANGE SPRITE's random choice did not stay on (the owner's report: the game's own fault), so a new game with it on was not tried. |
+| | **Seen: the sprite's colors were wrong.** A new Hunter X save was drawn in Natu's colors (the owner's report; the loadout held Hunter X's own, which nothing drew with). Seen on Hunter X only: the owner thinks Nyatu had them too, and GameBoy's colors, as far as seen the standard ones, could not show it. The mod wrote the name alone, not the colors (`memory.md`, "The player's sprite"). Picking a sprite in CHANGE SPRITE set its colors, which stayed after a save. The mod has set them since (seen in the third run, below). CHANGE SPRITE's random choice did not stay on (the owner's report: the game's own fault), so a new game with it on was not tried. |
 | | **Seen: the refills of received weapons.** In a normal seed, received X-Missile and Javelin Missiles each took the missiles from 0/3 to 3/3 (the X-Missile's bomb refill there was not tried). In Scavenger Mode, X-Missile took 0/7 missiles and 0/1 bombs to 5/7 and 1/1, and Javelin Missiles took 0/7 missiles to 3/7 with the bombs unchanged. One rise from 1/3 to 3/3 in a normal seed is not explained. It was not the mod's refill, which comes as a weapon's byte goes from 0 to 1, and neither changed; the owner takes it for a quit without saving, which a check then showed does put the saved count back. |
 | | **Seen: also.** TELEPORT to the start in a save whose seed starts in a chosen room works. |
-| | **Not covered:** whether a broken missile block stays broken after a save; refill stations; the passage at X6 Y23 and the item at X47 Y44; a plain randomizer ending's Feats; a core-goal ending; Linux. |
+| | **Not covered:** whether a broken missile block stays broken after a save (seen in the third run, below); refill stations; the passage at X6 Y23 and the item at X47 Y44; a plain randomizer ending's Feats; a core-goal ending; Linux. |
 | Status | working in game (2027-01-01, B4), for what is named as seen; the colors measured wrong |
 | Method | the owner's play and reports; reads of the running game, of the client's logs and of the save files by the session that ran the test |
 | Build | B4; the mod: CI run 53087231280's build of `develop` at caa5598 (`zexion_ap.dll` SHA-256 `f76344b9f258…`, `version.dll` `7552db265cd7…`) |
 | Evidence | 2027-01-01: `lab/v3/live2/` (local): the notes, checklist, logs and scripts; the save folder's backup `lab/backups/20270101-001939` (before). |
+
+The third run, 2027-01-01, on the colors a new save's sprite starts in.
+
+| Field | |
+|---|---|
+| Value | **The run.** The owner at the PC, with CI's build of f5935c6 (3.0.0) and the client from the source at the same commit. No error in the three client logs; asked, the owner reported no freeze or flicker at the start of a new save. |
+| | **Seen: a named sprite's colors.** New saves with `player_sprite` as `Nyatu` and as `Hunter X` each started in the sprite's own colors: the saved preference and the save's 16 bytes (file `0x92E3`) both held its `coloring.txt`'s. Both looked the same after a save and a load from the title, CHANGE SPRITE not opened. |
+| | **Seen: the default look**, right after the Hunter X save: as the new game started, the preference went from Hunter X's colors to the standard 16, and the save holds the standard 16. That save was not loaded again. The owner's stored Natu colors are the standard ones, so the preference the helper puts back holds the same bytes: that it is put back was not seen. |
+| | **Seen: older saves.** Two of the owner's older saves looked as they were left. Against the backup made before the run, only the test slot and the two preferences files changed; `ColorLoadouts.sav` did not. |
+| | **Seen: Scavenger Mode.** With the X-Missile, a save topped 0/7 missiles and 0/1 bombs up to 5/7 and 1/1. A missile block broken with one missile near X41 Y19 was still broken after a save and a load from the title. |
+| | **Not covered:** a player's own Natu colors kept after a default start; a sprite with a missing or broken picture or bad colors; a new game with no client; refill stations; the passage at X6 Y23 and the item at X47 Y44; a plain randomizer ending's Feats; a core-goal ending; Linux. |
+| Status | working in game (2027-01-01, B4), for what is named as seen |
+| Method | the owner's play and reports; reads of the running game, of the client's logs and of the save files by the session that ran the test |
+| Build | B4; the mod: CI run 53101793931's build of f5935c6 (`zexion_ap.dll` SHA-256 `93b466616f6c…`, `version.dll` `10aa0cdd38d6…`) |
+| Evidence | 2027-01-01: `lab/v3/live3/` (local): the notes, checklist, logs and scripts; the save folder's backup `lab/backups/20270101-090916` (before). |
 
 ## Older builds
 
