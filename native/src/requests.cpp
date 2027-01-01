@@ -38,6 +38,19 @@ std::string first_wrapped(const std::string& text, size_t width) {
     return wrapped.empty() ? std::string() : wrapped.front();
 }
 
+// A sprite's name as the save holds it (game_layout.h, loadout): text with room for its NUL, or
+// a Workshop item's 9 bytes, whose id may hold zeros.
+bool sprite_name(const std::vector<uint8_t>& raw) {
+    if (!raw.empty() && raw[0] == loadout::kWorkshopMark) {
+        return raw.size() == loadout::kWorkshopName;
+    }
+    if (raw.empty() || raw.size() >= loadout::kNameBytes) return false;
+    for (uint8_t c : raw) {
+        if (c < 0x20) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 bool parse_hex(const std::string& text, std::vector<uint8_t>& out) {
@@ -158,6 +171,16 @@ std::string parse_newgame(const std::string& request, NewGamePlan& out) {
                 }
                 out.start_table.push_back(room);
             }
+            continue;
+        }
+        if (op == "sprite") {
+            std::vector<uint8_t> raw;
+            std::string extra;
+            if (!(words >> hex) || !parse_hex(hex, raw) || (words >> extra) ||
+                !out.player_sprite.empty() || !sprite_name(raw)) {
+                return "bad line " + line;
+            }
+            out.player_sprite = std::move(raw);
             continue;
         }
         if (op == "choice") {

@@ -62,6 +62,29 @@ def test_a_new_game_the_helper_made_is_this_seeds_save_to_the_client() -> None:
     assert sp.section_matches(loaded, p)
 
 
+def test_the_sprite_is_one_line_of_its_stored_bytes() -> None:
+    lines = ng.plan_text(plan(), sprite=b"Hunter X").splitlines()
+    assert lines[-2:] == [f"sprite {b'Hunter X'.hex()}", "choice"]
+    assert not any(line.startswith("sprite") for line in ng.plan_text(plan()).splitlines())
+
+
+def test_the_saves_sprite_is_no_part_of_what_makes_it_this_seeds() -> None:
+    # The sprite's name in the section (docs/re/memory.md, "The player's sprite"): the plan
+    # neither reads nor writes it, so a change made in game never makes the save another seed's.
+    name_at, name_size = 0x864, 33
+    text = ng.plan_text(plan(), sprite=b"Nyatu")
+    for op, offset, data in (x.split() for x in text.splitlines()[1:] if x.count(" ") == 2):
+        if op in ("identify", "expect", "write"):
+            at = int(offset, 0)
+            assert at + len(data) // 2 <= name_at or at >= name_at + name_size, (op, offset)
+    p = plan()
+    save = fresh()
+    assert apply_text(ng.plan_text(p), save) == []
+    loaded = bytearray(save[sp.SECTION : sp.SECTION + ids.SECTION_SIZE])
+    loaded[name_at : name_at + name_size] = b"Another".ljust(name_size, bytes(1))
+    assert sp.section_matches(bytes(loaded), p)
+
+
 def test_a_secret_shuffle_seed_writes_its_155_in_the_games_order() -> None:
     p = secret_plan()
     save = fresh(cells=SECRET_LIST, secret=True)  # the placement ran with Secret Shuffle on

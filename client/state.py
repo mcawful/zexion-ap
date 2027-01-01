@@ -102,6 +102,10 @@ class Connection:
     # those not said yet: held until a poll finds no save of this seed loaded (how_to_play).
     newgame_said: bool | None = None
     newgame_lines: tuple[str, ...] = ()
+    # The seed's Player Sprite wasn't set up: what to tell the player, said with newgame_lines,
+    # and whether it was made already (ticks.seed_sprite: once a connection).
+    sprite_line: str = ""
+    sprite_said: bool = False
     newgame_polled_at: float = 0.0
     newgame_retry_at: float = 0.0  # when to arm again after the helper refused (newgame_tick)
     warned: set[int] = field(default_factory=set)  # received items said to be no Zexion item

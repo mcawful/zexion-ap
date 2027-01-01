@@ -6,7 +6,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import struct
+import threading
 import types
+from time import monotonic
 from typing import NamedTuple
 
 import pytest
@@ -14,6 +16,7 @@ from fakes import (
     SECRET_LIST,
     Answering,
     FakeProcess,
+    Installed,
     LinuxPm,
     connection,
     context,
@@ -580,8 +583,8 @@ def test_a_reconnect_to_another_seed_takes_the_save_back() -> None:
 # --- the new game ------------------------------------------------------------------------------
 
 
-def arming_ctx(keep_randomizer: bool = False) -> zc.ZexionContext:
-    ctx = ticks_ctx(connection())
+def arming_ctx(keep_randomizer: bool = False, **seed) -> zc.ZexionContext:
+    ctx = ticks_ctx(connection(**seed))
     ctx.helper = Answering({"ap_newgame": "armed"})
     ctx.game_conn, ctx.keep_randomizer, ctx.run.disarm_pending = None, keep_randomizer, False
     return ctx
@@ -626,10 +629,10 @@ def test_a_seed_archipelago_cannot_start_says_randomizers_route_with_why(
 ) -> None:
     plan_text = newgame.plan_text
 
-    def no_choice(plan, build="", offer_choice=True) -> str:
+    def no_choice(plan, build="", offer_choice=True, sprite=None) -> str:
         if offer_choice:
             raise newgame.NewGameError("no start table for this build")
-        return plan_text(plan, build, offer_choice)
+        return plan_text(plan, build, offer_choice, sprite)
 
     monkeypatch.setattr(newgame, "plan_text", no_choice)
     ctx = arming_ctx()
@@ -1232,3 +1235,149 @@ def test_on_linux_a_death_dealt_with_the_reply_lost_is_never_dealt_twice(
         clock.now += deathlink.DEALT_SECONDS
         deal(ctx, in_play_at(3))
         assert ctx.linux_mod.pm.requests == ["die"] and deaths.owed == 1  # none came: asked again
+
+
+# --- the player's sprite -------------------------------------------------------------------------
+
+
+def sprite_ctx(monkeypatch, tmp_path, name: str) -> tuple[zc.ZexionContext, Installed]:
+    """Arming, for a seed whose Player Sprite is ``name``, the installed sprites in fake folders."""
+    installed = Installed(tmp_path)
+    monkeypatch.setattr(ticks, "sprite_folders", lambda g: (installed.game, installed.save))
+    return arming_ctx(player_sprite=name), installed
+
+
+def sprite_lines(ctx: zc.ZexionContext) -> list[str]:
+    """The sprite lines of the last new game's plan sent."""
+    return [x for x in ctx.helper.requests[-1].splitlines() if x.startswith("sprite")]
+
+
+def arm_and_say(ctx: zc.ZexionContext, caplog) -> list[str]:
+    ctx.conn.newgame = None
+    run(ticks.newgame_tick(ctx, ctx.helper))
+    ticks.how_to_play(ctx, LEFT)
+    return [x for x in said(caplog) if "Sprite" in x]
+
+
+def test_an_installed_sprite_goes_with_the_new_games_plan(monkeypatch, tmp_path, caplog) -> None:
+    ctx, _ = sprite_ctx(monkeypatch, tmp_path, "  hunter x ")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        assert arm_and_say(ctx, caplog) == []
+    assert sprite_lines(ctx) == [f"sprite {b'Hunter X'.hex()}"]
+    assert ctx.helper.requests[-1].splitlines()[-1] == "choice"
+
+
+# The line for the default look, which the game's own check of the name leaves it on.
+DEFAULT_LOOK = f"sprite {b'DEFAULT'.hex()}"
+
+
+def test_a_sprite_not_installed_gets_the_default_look_said_once(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    ctx, _ = sprite_ctx(monkeypatch, tmp_path, "Space Cat")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        lines = arm_and_say(ctx, caplog)
+        assert len(lines) == 1 and '"Space Cat"' in lines[0] and "connect again" in lines[0]
+        assert "default look" in lines[0]
+        assert arm_and_say(ctx, caplog) == lines, "armed again: not said again"
+    # Sent at each arm: without a line the new game would take the last sprite the game had on.
+    assert sprite_lines(ctx) == [DEFAULT_LOOK]
+    assert [x for x in ctx.helper.requests if DEFAULT_LOOK in x.splitlines()] == [
+        x for x in ctx.helper.requests if x.startswith("ap_newgame")
+    ]
+
+
+def test_a_sprite_added_after_connecting_goes_with_the_next_plan(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    ctx, installed = sprite_ctx(monkeypatch, tmp_path, "Space Cat")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        run(ticks.newgame_tick(ctx, ctx.helper))
+        installed.local("Space Cat_Project")
+        assert arm_and_say(ctx, caplog) == [], "the warning not yet said is dropped"
+    assert sprite_lines(ctx) == [f"sprite {b'Space Cat'.hex()}"]
+
+
+def test_the_sprite_warning_waits_while_this_seeds_save_is_loaded(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    ctx, _ = sprite_ctx(monkeypatch, tmp_path, "Space Cat")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        run(ticks.newgame_tick(ctx, ctx.helper))
+        ticks.how_to_play(ctx, IN_SEED)
+        assert said(caplog) == []
+        ticks.how_to_play(ctx, LEFT)
+    assert [x for x in said(caplog) if "Space Cat" in x]
+
+
+def test_sprites_that_cannot_be_read_are_said_as_such(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(ticks, "sprite_folders", lambda g: (None, None))
+    ctx = arming_ctx(player_sprite="Nyatu")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        (line,) = arm_and_say(ctx, caplog)
+    assert "couldn't be read" in line and '"Nyatu"' in line and "default look" in line
+    assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
+
+
+def test_a_sprite_drive_that_does_not_answer_holds_up_neither_poll_nor_exit(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    installed = Installed(tmp_path)
+    answer = threading.Event()
+    looks: list[threading.Thread] = []
+
+    def hang(g):
+        looks.append(threading.current_thread())
+        answer.wait(30)
+        return installed.game, installed.save
+
+    monkeypatch.setattr(ticks, "sprite_folders", hang)
+    monkeypatch.setattr(ticks, "SPRITE_LOOK_SECONDS", 0.05)
+    ctx = arming_ctx(player_sprite="Nyatu")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        started = monotonic()
+        # asyncio.run, which at its end waits for the threads of asyncio's own pool.
+        run(ticks.newgame_tick(ctx, ctx.helper))
+        assert monotonic() - started < 10
+        assert looks[0].is_alive() and looks[0].daemon, "nor does the interpreter wait for it"
+        (line,) = arm_and_say(ctx, caplog)
+    assert "no answer in 0.05 s" in line
+    assert len(looks) == 1, "no second look while the first has had no answer"
+    assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
+    answer.set()
+    looks[0].join(10)
+    arm_and_say(ctx, caplog)
+    assert len(looks) == 2 and sprite_lines(ctx) == [f"sprite {b'Nyatu'.hex()}"]
+
+
+def looked_for_none(g):
+    raise AssertionError("no sprite to look for")
+
+
+def test_a_seed_from_before_the_option_sets_no_sprite(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(ticks, "sprite_folders", looked_for_none)
+    ctx = arming_ctx()
+    assert ctx.conn.plan.player_sprite is None
+    with caplog.at_level(logging.INFO, logger="Client"):
+        assert arm_and_say(ctx, caplog) == []
+    assert sprite_lines(ctx) == []
+
+
+def test_the_options_default_is_the_standard_look_with_no_word(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(ticks, "sprite_folders", looked_for_none)
+    ctx = arming_ctx(player_sprite="")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        assert arm_and_say(ctx, caplog) == []
+    assert sprite_lines(ctx) == [DEFAULT_LOOK]
+
+
+def test_once_the_new_game_is_made_the_sprite_is_sent_no_more(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    ctx, _ = sprite_ctx(monkeypatch, tmp_path, "Nyatu")
+    run(ticks.newgame_tick(ctx, ctx.helper))
+    ctx.conn.newgame = state.NewGame.DONE
+    sent = len(ctx.helper.requests)
+    for _ in range(3):
+        run(ticks.newgame_tick(ctx, ctx.helper))
+    assert len(ctx.helper.requests) == sent

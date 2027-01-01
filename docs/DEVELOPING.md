@@ -131,6 +131,21 @@ worlds/zexion/ → generation → slot data → client
   seed already made goes on as before, checks sent and items given, since holding them back would
   strand it. 2.0.0's client does not read the field: with a seed from a newer APWorld on 1.20 it
   starts a new game with no warning (from the code, not run).
+- **The player's sprite.** A YAML's `player_sprite` reaches the client as a name in the slot
+  data, `""` for the option's default, the game's standard look; a seed made before the option
+  has no such key, and gets no sprite set. Each time the client arms a new game it looks a name
+  up among the installed sprites (`client/sprites.py`: the game's two, the local ones and the
+  Workshop's, matched with what CHANGE SPRITE shows, ignoring case and outer spaces) and sends
+  the helper the bytes the game stores for it. The helper sets the game's character loadout
+  just before the game builds the new save, and nothing writes the sprite after that
+  ([`native/README.md`](../native/README.md), "New games"). At the default, with no match, or
+  with lists it can't read (within 5 s; no second look is started while one has had no answer),
+  the client sends `DEFAULT`, the game's name for its standard look: with no line the new game
+  would take the sprite the game last had on, which for ARCHIPELAGO is the last loaded save's,
+  not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
+  once. The Linux build (1.20) has no character sprites: nothing is set, and a seed that names
+  one is told so once. **Not run in the game** ([`docs/re/memory.md`](re/memory.md), "The
+  player's sprite").
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own
@@ -363,7 +378,8 @@ evidence are in the part of [`native/README.md`](../native/README.md) or the
 ## Platforms
 
 The mod is for both of the game's builds: Windows, and the native Linux build (below), with a
-helper of its own that runs every part of the Windows helper's but unloading, run in the game on
+helper of its own that runs every part of the Windows helper's but unloading and a new game's
+sprite (1.20 has none), run in the game on
 2026-11-18 and 2026-11-19 (what ran, and what has not yet: below; run 3 (2026-11-20) then checked,
 in the game, the attach with the socket's token, the look's gate on the client's seed (#162), the
 file select's fixes, DeathLink's death count and the client's seed file and labels, and a release's
@@ -426,7 +442,8 @@ there is:
   the client's items with their popups, scrap's drops and Energy Shields, deals DeathLink's
   deaths, names Intel Chips, locks ASSIST, with the Windows helper's own `Game`
   (`native/src/game_calls.h`, built for both through `native/src/platform.h` and the Linux parts
-  of the memory layer; it runs every part but unloading), shows other players' items as
+  of the memory layer; it runs every part but unloading and a new game's sprite), shows other
+  players' items as
   Archipelago items (on the map too), sets off traps, shows its text in a translation's font, and
   runs the OS Install Disks goal (its count, this world's own disks counted at their pickup with
   no client, and RETURN HOME); it keeps the seeds' files (under `$XDG_DATA_HOME`) and, with no

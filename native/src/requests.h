@@ -79,6 +79,9 @@ struct NewGamePlan {
     // The menu's start table as it builds it on opening, which Double Teleport's placement
     // reads; filled in before the placement if the menu has not built it.
     std::vector<StartRoom> start_table;
+    // The sprite the new game starts with, as the game stores its name (loadout in
+    // game_layout.h); empty to leave the sprite to the game.
+    std::vector<uint8_t> player_sprite;
 };
 
 constexpr size_t kStartTableMax = 64;  // the rooms the menu's builder allows
@@ -90,7 +93,9 @@ constexpr size_t kMenuSize = 0x114;  // the randomizer menu's state, as the game
 // HEX" (in the section) and "menu OFFSET HEX" (in the menu's state); OFFSET decimal or 0x hex,
 // HEX an even number of hex digits; every range must lie inside its block. Also "start_table
 // HEX": 5 bytes per room (x and y, 16-bit, and the flag), at most 64 rooms, cells on the 54 x
-// 54 map, flags 0 or 1; and "choice" alone. A plan needs write, menu and identify lines.
+// 54 map, flags 0 or 1; "choice" alone; and "sprite HEX": the name the game stores for the
+// new game's sprite, 1 to 32 bytes of text, or 0x0A and a 64-bit Workshop item id. A plan needs
+// write, menu and identify lines.
 std::string parse_newgame(const std::string& request, NewGamePlan& out);
 
 // "ap_labels" followed by lines "label X Y HEX": the name, as hex bytes, for the stand-in

@@ -20,7 +20,9 @@ import asyncio
 import logging
 import os
 import stat
+import threading
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -37,6 +39,7 @@ from . import (
     patterns,
     reconcile,
     shields,
+    sprites,
     state,
 )
 from .ids import ITEM_ID_BASE, LOCATION_ID_BASE
@@ -75,6 +78,7 @@ NEWGAME_POLL_SECONDS = 1.0
 REFUSED_RETRY_SECONDS = 5.0  # before asking the helper again after it refused a request
 OFFLINE_WRITE_SECONDS = 5.0  # between looks at what the helper needs without the client
 DEATH_RETRY_SECONDS = 1.0  # before asking the helper again to deal a received death
+SPRITE_LOOK_SECONDS = 5.0  # for the installed sprites' folders (seed_sprite)
 # How long a helper dropped may be attached again after, and how long a step is held back for one
 # lost or let go: the Windows helper until it attaches (poll), the Linux helper until it is
 # configured (linux_mod_lost, plan_give), as most failures pass (no frame while the game is in
@@ -612,6 +616,79 @@ async def deathlink_tick(ctx: ZexionContext, step: session.Step) -> None:
     seed.death_retry_at = time.monotonic() + DEATH_RETRY_SECONDS
 
 
+NO_LINUX_SPRITES = (
+    "This seed names a Player Sprite, which the game's Linux build can't set: the option does "
+    "nothing there."
+)
+
+
+def sprite_folders(g) -> tuple[Path | None, Path | None]:
+    """The running game's folder and its saves' folder, where sprites are looked for
+    (client/sprites.py)."""
+    handle = None if g is None else getattr(g.pm, "process_handle", None)
+    folder = None if handle is None else native.game_folder(handle)
+    return folder, sprites.save_folder()
+
+
+def look_for_sprite(g, name: str) -> Future:
+    """sprites.find for the running game, on a daemon thread of its own: a drive that doesn't
+    answer then holds up neither asyncio's threads, which the helper's requests use, nor the
+    client's exit."""
+    look: Future = Future()
+    look.set_running_or_notify_cancel()  # giving up waiting must not cancel it: it still runs
+
+    def work() -> None:
+        try:
+            look.set_result(sprites.find(name, *sprite_folders(g)))
+        except BaseException as exc:  # raised again where the look is awaited
+            look.set_exception(exc)
+
+    threading.Thread(target=work, name="sprite-look", daemon=True).start()
+    return look
+
+
+async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
+    """The bytes to send for the seed's Player Sprite, None for a seed made before the option.
+    At the option's default, the standard look's (sprites.DEFAULT_LOOK). A named sprite is
+    looked for among the installed ones at each arm: its bytes, or where none has the name, or
+    the lists can't be read in time, the standard look's, which is then to be told once a
+    connection (Connection.sprite_line). One look at a time: while one has had no answer
+    (ZexionContext.sprite_look), no other is started."""
+    conn = ctx.conn
+    name = conn.plan.player_sprite
+    if name is None:
+        return None
+    if not name:
+        return sprites.DEFAULT_LOOK
+    if ctx.sprite_look is not None and not ctx.sprite_look.done():
+        why = "The installed sprites couldn't be read (an earlier look has had no answer)"
+    else:
+        ctx.sprite_look = look_for_sprite(g, name)
+        # With a limit: a drive that doesn't answer would else hold up the poll, its checks and
+        # items with it.
+        try:
+            stored = await asyncio.wait_for(
+                asyncio.wrap_future(ctx.sprite_look), SPRITE_LOOK_SECONDS
+            )
+        except TimeoutError:
+            why = f"The installed sprites couldn't be read (no answer in {SPRITE_LOOK_SECONDS:g} s)"
+        except sprites.SpritesUnreadable as exc:
+            why = f"The installed sprites couldn't be read ({exc})"
+        else:
+            if stored is not None:
+                conn.sprite_line = ""
+                return stored
+            why = "No installed sprite has the name CHANGE SPRITE would show for it"
+    if not conn.sprite_said:
+        conn.sprite_said = True
+        conn.sprite_line = (
+            f"{why}, so a new game starts with the default look instead of the Player Sprite "
+            f'"{name}". To use it, make sure the sprite is installed, then connect again before '
+            "starting the new game."
+        )
+    return sprites.DEFAULT_LOOK
+
+
 NO_ARCHIPELAGO = (
     "This seed can't be started with ARCHIPELAGO, so start it from RANDOMIZER (see below)."
 )
@@ -634,9 +711,14 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         run.disarm_pending = False
         await asyncio.to_thread(helper.request, "disarm")
     conn = ctx.conn
-    if conn is None or conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
+    if conn is None:
         return
     g = ctx.game_conn
+    if conn.plan.player_sprite and game.on_linux(g) and not conn.sprite_said:
+        conn.sprite_said = True
+        logger.warning(NO_LINUX_SPRITES)
+    if conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
+        return
     if g is not None and not patterns.same_data(conn.data_build, g.build):
         return  # another version's map: never a new game (state.seed_build_line, said by poll)
     if conn.newgame is None:
@@ -645,10 +727,13 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         plan = conn.plan
         build = start_table_build(ctx.game_conn)
         choice = offer_choice and not ctx.keep_randomizer and not conn.choice_refused
+        sprite = None
+        if not game.on_linux(g):
+            sprite = await seed_sprite(ctx, g)
         text = None
         for offer in (True, False) if choice else (False,):  # ARCHIPELAGO, else RANDOMIZER
             try:
-                text = newgame.plan_text(plan, build, offer)
+                text = newgame.plan_text(plan, build, offer, sprite)
                 break
             except newgame.NewGameError as exc:
                 log.info(f"No new game plan (ARCHIPELAGO: {offer}): {exc}")
@@ -951,20 +1036,24 @@ def linux_mod_lost(ctx: ZexionContext, exc: Exception) -> None:
 
 
 def how_to_play(ctx: ZexionContext, step: session.Step) -> None:
-    """The arm's lines on how to start the seed (newgame_tick), said once a connection by the
-    first poll after them that finds no save of this seed loaded (the title, the file select,
-    another save): not while this seed's save is played, nor on the poll after a connect that
-    has not read the game yet. A player who connects in this seed's save gets them on leaving
-    it. Held while no helper holds the plan (lost, or the game restarted): they'd send the player
-    to an ARCHIPELAGO that isn't there, and a re-arm doesn't make them again."""
+    """The arm's lines on how to start the seed, and its word on a Player Sprite it couldn't
+    set up (newgame_tick), said once a connection by the first poll after them that finds no
+    save of this seed loaded (the title, the file select, another save): not while this seed's
+    save is played, nor on the poll after a connect that has not read the game yet. A player who
+    connects in this seed's save gets them on leaving it. Held while no helper holds the plan
+    (lost, or the game restarted): they'd send the player to an ARCHIPELAGO that isn't there,
+    and a re-arm doesn't make them again."""
     conn = ctx.conn
-    if conn is None or not conn.newgame_lines or not step.left_seed:
+    if conn is None or not (conn.newgame_lines or conn.sprite_line) or not step.left_seed:
         return
     if (ctx.helper is None and ctx.linux_mod is None) or conn.newgame is not state.NewGame.ARMED:
         return
     for line in conn.newgame_lines:
         logger.info(line)
     conn.newgame_lines = ()
+    if conn.sprite_line:
+        logger.warning(conn.sprite_line)
+        conn.sprite_line = ""
 
 
 async def other_save_tick(

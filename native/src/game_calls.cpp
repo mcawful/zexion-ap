@@ -208,6 +208,9 @@ constexpr ConfigKey kConfigKeys[] = {
     // LargeText's count, for the Feats screen's title (feats.h).
     data("large_count", &G::large_count), code("options_back_fn", &G::options_back_fn),
     data("pickup_list", &G::pickup_list, pickups::kSize),
+    // A new game's sprite (newgame.h), both optional: without them it is left to the game.
+    data("sprite_loadout", &G::sprite_loadout, loadout::kSize, 0, kOptional),
+    data("sprite_random", &G::sprite_random, 0, 0, kOptional),
 };
 
 // "" if `rva` is where `key` can be in `image` (kConfigKeys), else what is wrong.
@@ -292,7 +295,9 @@ std::string Game::use(const GameAddresses& found, bool active) {
                    .current_slot = at_.current_slot,
                    .start_count = at_.start_count,
                    .start_cells = at_.start_cells,
-                   .start_flags = at_.start_flags};
+                   .start_flags = at_.start_flags,
+                   .sprite_loadout = at_.sprite_loadout,
+                   .sprite_random = at_.sprite_random};
     configured_ = true;
     active_ = active;
     return "";

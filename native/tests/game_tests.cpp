@@ -60,11 +60,15 @@ void test_configure() {
     zap::Game game;
     HMODULE self = GetModuleHandleW(nullptr);
     auto config = stand_in_config();
-    // Every key but the optional text_cut_code (offline_look_tests.cpp) and the three AILMENTS keys
-    // (the traps run without them) is required, from a client's config and from the helper's own
+    // Every key but the optional text_cut_code (offline_look_tests.cpp), the three AILMENTS keys
+    // (the traps run without them) and the two of a new game's sprite (left to the game without
+    // them) is required, from a client's config and from the helper's own
     // (active false): one missing refuses, and leaves it unconfigured.
     for (const auto& [key, rva] : config) {
-        if (key == "text_cut_code" || key.rfind("ailments", 0) == 0) continue;  // optional
+        if (key == "text_cut_code" || key.rfind("ailments", 0) == 0 ||
+            key == "sprite_loadout" || key == "sprite_random") {
+            continue;  // optional
+        }
         auto missing = config;
         missing.erase(key);
         for (const bool active : {true, false}) {
@@ -390,6 +394,176 @@ void test_randomizer_by_seed() {
     g_start_count = 0;
     g_transition_fn = nullptr;
     g_rando_marker = 0;
+}
+
+// The seed's sprite is chosen for the queued new game, as CHANGE SPRITE would have it, and the
+// random choice held off until the new-game routine has run. Nothing is written otherwise: not
+// for a plan without one, a game that isn't the seed's, or on any later frame.
+void test_newgame_sprite() {
+    zap::Game game;
+    ready(game);
+    const std::string request =
+        "ap_newgame\nidentify 0x658 4142\nexpect 0x6C0 0300\nwrite 0x26C 2E1B\n"
+        "write 0x310 110022\nmenu 0x88 0300";
+    zap::NewGamePlan plain, sprite;
+    zap::parse_newgame(request, plain);
+    check(zap::parse_newgame(request + "\nsprite 4e79617475", sprite).empty() &&
+              sprite.player_sprite == std::vector<uint8_t>{'N', 'y', 'a', 't', 'u'},
+          "parses the sprite's line");
+    // Another sprite's name, chosen no more, its pictures loaded, the random choice on.
+    BYTE before[sizeof(g_sprite_loadout)];
+    auto choose = [&before](uint8_t random) {
+        std::memset(g_sprite_loadout, 0xCC, sizeof(g_sprite_loadout));
+        g_sprite_loadout[0x38] = 0;
+        g_sprite_loadout[0x48] = 1;
+        g_sprite_random = random;
+        std::memcpy(before, g_sprite_loadout, sizeof(before));
+    };
+    auto untouched = [&before](uint8_t random) {
+        return std::memcmp(g_sprite_loadout, before, sizeof(before)) == 0 &&
+               g_sprite_random == random;
+    };
+    auto started = [] {
+        std::memset(g_section, 0, sizeof(g_section));
+        std::memcpy(g_section + 0x658, "AB", 2);
+        g_section[0x6C0] = 3;
+        std::memset(g_randomizer_menu, 0, sizeof(g_randomizer_menu));
+        g_randomizer_menu[0x88] = 3;
+    };
+
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    char name[33] = "Nyatu";
+    check(std::memcmp(g_sprite_loadout, name, sizeof(name)) == 0, "the name, NUL-padded");
+    check(g_sprite_loadout[0x38] == 1 && g_sprite_loadout[0x48] == 0,
+          "chosen, its pictures to be loaded");
+    check(std::memcmp(g_sprite_loadout + 33, before + 33, 0x38 - 33) == 0 &&
+              std::memcmp(g_sprite_loadout + 0x49, before + 0x49, sizeof(before) - 0x49) == 0,
+          "the loadout's other bytes left");
+    check(g_sprite_random == 0, "the random choice off");
+    // A name that matched nothing, after a save with a sprite filled the loadout: DEFAULT over
+    // it, as chosen, so that the game puts its own look back.
+    {
+        zap::NewGamePlan unmatched = plain;
+        unmatched.player_sprite = {'D', 'E', 'F', 'A', 'U', 'L', 'T'};
+        zap::Game other;
+        check(other.configure(GetModuleHandleW(nullptr), stand_in_config(), true).empty(), "another helper's config");
+        started();
+        std::memset(g_sprite_loadout, 0, sizeof(g_sprite_loadout));
+        std::memcpy(g_sprite_loadout, "Hunter X", 9);
+        g_sprite_loadout[0x38] = 1;
+        g_sprite_loadout[0x48] = 1;
+        g_sprite_random = 1;  // skipped for this new game, and on again after it
+        other.arm_newgame(unmatched);
+        queue_new_game(1, 39);
+        other.watch_newgame();
+        check(g_sprite_random == 0, "the default look: the random choice off too");
+        g_transition_timer = 0;
+        other.watch_newgame();
+        check(g_sprite_random == 1, "and on again once the game has run");
+        char fallback[33] = "DEFAULT";
+        check(std::memcmp(g_sprite_loadout, fallback, sizeof(fallback)) == 0 &&
+                  g_sprite_loadout[0x38] == 1 && g_sprite_loadout[0x48] == 0,
+              "the default look's name, chosen, over the last sprite's");
+    }
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    g_transition_timer = 1;
+    game.watch_newgame();
+    check(g_sprite_random == 0, "still off while the new game is queued");
+    g_transition_timer = 0;  // the routine has run
+    game.watch_newgame();
+    check(g_sprite_random == 1, "and back once it has run");
+
+    // Nothing more, whatever the game does after: idle, a load, another new game.
+    choose(0);
+    game.watch_newgame();
+    g_transition_fn = nullptr;
+    game.watch_newgame();
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    check(untouched(0), "no later frame writes the sprite");
+
+    // The routine no longer queued (another took its place): the random choice back.
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    g_transition_fn = nullptr;
+    game.watch_newgame();
+    check(g_sprite_random == 1, "back once the new game is queued no more");
+
+    // A disarm (the client gone) during the fade leaves it to the watch.
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    game.disarm_newgame();
+    check(g_sprite_random == 0, "a disarm puts nothing back early");
+    g_transition_timer = 0;
+    game.watch_newgame();
+    check(g_sprite_random == 1, "the watch does");
+
+    // An unload waits while the choice is held off, frames coming or not.
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    const auto refused = [&] {
+        const char* refusal = game.unload_refusal();
+        const char* blocker = game.unload_blocker();
+        return std::string(refusal ? refusal : "") == zap::kNewGameRefusal &&
+               std::string(blocker ? blocker : "") == zap::kNewGameRefusal;
+    };
+    check(refused(), "an unload waits");
+    g_transition_timer = 0;
+    game.watch_newgame();
+    check(g_sprite_random == 1 && game.unload_refusal() == nullptr &&
+              game.unload_blocker() == nullptr,
+          "and goes on once the game has run");
+
+    started();
+    choose(1);
+    game.arm_newgame(plain);
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    check(untouched(1), "a plan without a sprite leaves it to the game");
+
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(0, 39);
+    game.watch_newgame();
+    check(untouched(1), "a normal new game keeps the player's");
+    g_section[0x658] = 'X';
+    queue_new_game(1, 39);
+    game.watch_newgame();
+    check(untouched(1), "as does another seed's");
+
+    // A config without the two addresses: the seed's new game all the same.
+    zap::Game without;
+    auto config = stand_in_config();
+    config.erase("sprite_loadout");
+    config.erase("sprite_random");
+    check(without.configure(GetModuleHandleW(nullptr), config, true).empty(), "configures");
+    started();
+    choose(1);
+    without.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    without.watch_newgame();
+    check(without.newgame_status() == "applied slot 7" && untouched(1), "with no sprite set");
+    g_transition_fn = nullptr;
+    g_rando_marker = 0;
+    g_transition_timer = 0;
 }
 
 zap::Game* g_choice_game = nullptr;
@@ -4340,6 +4514,7 @@ int main() {
     test_received_things_wait_out_a_teleport();
     test_assist_watch();
     test_newgame_watch();
+    test_newgame_sprite();
     test_randomizer_by_seed();
     test_archipelago_choice();
     test_scanner_line();

@@ -11,6 +11,7 @@ has it.
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,9 +21,11 @@ from Options import (
     DefaultOnToggle,
     NamedRange,
     OptionDict,
+    OptionError,
     PerGameCommonOptions,
     Range,
     StartInventoryPool,
+    TextChoice,
     Toggle,
 )
 
@@ -560,6 +563,82 @@ class DisorientTrapWeight(Range):
     default = 50
 
 
+# The sprites that come with the game (its Files/Alt Sprites folders), as CHANGE SPRITE names
+# them, by the option's value.
+BUILT_IN_SPRITES = {1: "Nyatu", 2: "Hunter X"}
+# The save holds the chosen sprite's name in 33 bytes, NUL-terminated (docs/re/memory.md,
+# "The player's sprite"). A local sprite's folder ends in _Project, which its name does not.
+SPRITE_NAME_BYTES = 32
+SPRITE_FOLDER_SUFFIX = "_project"
+
+
+class PlayerSprite(TextChoice):
+    """Your character's sprite, set once: when your Archipelago game is started in a new save.
+    Cosmetic: no effect on logic or on where items are. default: the game's standard character,
+    whatever sprite you used last. nyatu or hunter_x: the sprites that come with the game. Any
+    other text is a sprite you have added (from the Steam Workshop, or your own), by the name
+    CHANGE SPRITE shows for it. CHANGE SPRITE is in the game's RANDOMIZER menu; in an
+    Archipelago or randomizer save it is under pause, OPTION MENU, RANDO, RANDO SETTINGS. A
+    name is at most 32 bytes: 32 plain English letters, digits, spaces or brackets; accented and
+    non-Latin characters count for more. Generation can't know which sprites you have: where
+    none installed on the PC you play on has the name, the new save gets the default look and
+    the client says so. Capital letters and spaces at the ends don't matter. random is
+    Archipelago's own and draws among default, nyatu and hunter_x; Random, Default, Natu, Nyatu
+    and Hunter X are reserved: they can't be used to ask for a sprite of your own. Put a name of
+    only digits, or yes, no, on, off, true or false, in quotes. CHANGE SPRITE's random choice is
+    passed over for the new save and stays on after it. CHANGE SPRITE works as ever in the game,
+    but a change made there is currently lost at the next save, teleport or load, which put back
+    the save's first sprite (the game's own bug, with the mod or without). Does nothing on Linux
+    or the Steam Deck, where the game has no sprites to choose."""
+
+    display_name = "Player Sprite"
+    option_default = 0
+    option_nyatu = 1
+    option_hunter_x = 2
+    alias_natu = 0  # what CHANGE SPRITE calls the default character
+    default = 0
+
+    @classmethod
+    def from_any(cls, data: Any) -> PlayerSprite:
+        if data is None:  # a YAML value left blank, or null
+            return cls(cls.default)
+        if isinstance(data, bool):  # YAML's true, yes, on and their opposites
+            raise OptionError(
+                "Player Sprite: YAML reads yes, no, true, false, on and off as a switch. Put a "
+                'sprite\'s name in quotes: player_sprite: "on".'
+            )
+        if type(data) is int and data in cls.name_lookup:
+            return cls(data)
+        # Anything else is a name, a number too (a YAML name of only digits).
+        name = str(data).strip()
+        return cls.from_text(name) if name else cls(cls.default)
+
+    @classmethod
+    def validate_text(cls, value: str) -> None:
+        name = value
+        if name.casefold().endswith(SPRITE_FOLDER_SUFFIX):
+            name = name[: -len(SPRITE_FOLDER_SUFFIX)]
+        shown = value if len(value) <= 40 else value[:37] + "..."
+        # Control characters, line and paragraph separators and lone surrogates. The rest are
+        # real names' characters: the ideographic and no-break spaces and the joiners among them.
+        if any(unicodedata.category(c) in ("Cc", "Zl", "Zp", "Cs") for c in name):
+            raise OptionError(f"Player Sprite: {shown!r} holds a character no sprite name can")
+        if len(name.encode("utf-8")) > SPRITE_NAME_BYTES:
+            raise OptionError(
+                f"Player Sprite: {shown!r} is too long. A sprite's name is at most "
+                f"{SPRITE_NAME_BYTES} bytes: {SPRITE_NAME_BYTES} plain English letters, or 10 "
+                "Chinese or Japanese characters."
+            )
+
+    @property
+    def sprite_name(self) -> str:
+        """The name the client looks for among the installed sprites, "" for the default, the
+        game's standard look."""
+        if isinstance(self.value, str):
+            return self.value.strip()
+        return BUILT_IN_SPRITES.get(self.value, "")
+
+
 @dataclass
 class ZexionOptions(PerGameCommonOptions):
     mode: Mode
@@ -600,6 +679,7 @@ class ZexionOptions(PerGameCommonOptions):
     trap_percentage: TrapPercentage
     disruption_trap_weight: DisruptionTrapWeight
     disorient_trap_weight: DisorientTrapWeight
+    player_sprite: PlayerSprite
     # Archipelago takes these out of the item pool after create_items, as the game's randomizer
     # takes a starting item out of its pool (worlds/zexion/starting.py).
     start_inventory_from_pool: StartInventoryPool

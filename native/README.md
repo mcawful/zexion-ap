@@ -1,7 +1,7 @@
 # The native helper
 
 `zexion_ap.dll`, **the helper**, runs inside Zexion (its Windows build; the Linux build's helper
-runs every part of it but unloading: "The Linux helper", below) and does what the client cannot from
+runs every part of it but unloading and a new game's sprite: "The Linux helper", below) and does what the client cannot from
 outside: work on the game's own thread, between frames. It gets in two ways: **the proxy**
 `version.dll` in the game's folder loads it as the game starts, or the client loads it on
 attaching (`client/native.py`; `tools/helper.py` too, for tests). The client talks to it over a
@@ -131,8 +131,8 @@ know where the game's state and functions are.
   having matched the code itself. A scan that missed a required key,
   or whose addresses fail those checks, configures nothing: the helper then tries the offline
   cache ("AP saves without the client", "The pipe"), and then waits for a client. Missing only
-  an optional key (`text_cut_code`, the AILMENTS keys) it configures without it, as the cache
-  did.
+  an optional key (`text_cut_code`, the AILMENTS keys, `sprite_loadout` and `sprite_random`) it
+  configures without it, as the cache did.
 - **A client's `config` still takes over,** with its own addresses, as before. If they differ
   from the scan's for any key (or the scan lacks one the client sent, or the reverse), the reply
   is `ok differs KEY,KEY…` instead of `ok`: the helper took them all the same, and the client
@@ -180,7 +180,7 @@ know where the game's state and functions are.
 Evidence, offline on B4 (2026-12-31) and, with B1's patterns, on B1: the helper's scanner, run in `tests/findaddr_tests.cpp` on a copy of
 the exe's `.text`, and through `find_in_image` on that copy mapped as an image (`SEC_IMAGE`: the
 known-build check, the section walk over the in-memory headers and the fault-safe copy), finds all
-95 addresses, at the RVAs the client's `locate_all` finds
+the addresses (97 on B4, 95 on B1), at the RVAs the client's `locate_all` finds
 (`tests/test_native_scan.py`, with `ZEXION_EXE` naming the copy: skipped where there is none, so
 never in CI), and the rules' cases run on synthetic code in CI: exactly once, none, overlapping
 matches, wildcards, both kinds, the addend, disagreeing patterns, the ends of the code, texts the
@@ -225,7 +225,7 @@ The requests (`src/requests.cpp` parses them; `src/game_requests.cpp` is their t
 | `config name=rva …` (frame) | `ok`, `ok differs KEY,KEY…` (taken; the helper's own scan found other addresses for those keys), or `error <why>` | below; "Finding its own addresses" |
 | `offline_put config` or `offline_put seed NAME`, a newline, the file | `stored`, `unchanged`, `error <why>` | AP saves without the client |
 | `apply` and lines `cas ITEM EXPECTED VALUE` (inventory bytes 0 to 49), `refresh`, `intel`, `popup ITEM SUFFIX` (ITEM a record, 0 to 50, or a trap, 102 or 103), `notice ITEM TEXT` (frame) | `applied`, or `refused <why>` with nothing written | Grants; Popups; Traps |
-| `ap_newgame` and lines `identify`, `expect`, `write` or `menu OFFSET HEX`, `start_table HEX`, `choice` (frame; a plan needs `write`, `menu` and `identify` lines) | `armed`, `refused <why>`, `error <why>` | New games |
+| `ap_newgame` and lines `identify`, `expect`, `write` or `menu OFFSET HEX`, `start_table HEX`, `sprite HEX`, `choice` (frame; a plan needs `write`, `menu` and `identify` lines) | `armed`, `refused <why>`, `error <why>` | New games |
 | `newgame_status`, `disarm` (frame) | `armed`, `idle`, `applied slot N`, `refused <why>`; `disarmed` | New games |
 | `ap_labels` and lines `label X Y HEX` (frame) | `labeled N`, `refused <why>` | Other players' items |
 | `shield`, `die` (frame) | `spawned`, `died`, `refused <why>` | Received Energy Shields; DeathLink |
@@ -262,7 +262,7 @@ The requests (`src/requests.cpp` parses them; `src/game_requests.cpp` is their t
 
 - every name is there, from a client's `config`, from the helper's own scan ("Finding its own
   addresses"), or from the offline cache a client wrote ("AP saves without the client"), which
-  holds them all, but `text_cut_code` and the three AILMENTS keys (below). A cache lacking one is
+  holds them all, but `text_cut_code`, the three AILMENTS keys and the two sprite keys (below). A cache lacking one is
   refused (`read_error=cache:_missing_NAME`) until a client has run once and rewritten it; that
   matters only when the scan found nothing, since the scan holds every key of this release. A
   release that adds a key adds its patterns to `client/patterns.py` and regenerates the header, and
@@ -380,6 +380,10 @@ the helper's hold keeps that run's achievements from Steam, and the next helper 
 it up ("Feats and achievements in AP saves"). `/reload_mod` says so; a client replacing an
 older helper tries again, and gets there once a save is loaded. Stand-in tests
 (`tests/feats_tests.cpp`).
+
+It refuses (`error a new game is starting; not unloading`), with or without a frame, while it
+holds CHANGE SPRITE's random choice off for a queued new game ("New games"), under a second.
+Stand-in tests.
 
 It refuses (`error a trap is running; not unloading`), before putting anything back, while a trap's
 AILMENTS patch is held ("Traps"): putting it back would let AILMENTS end or shorten the trap. That
@@ -1110,6 +1114,23 @@ While a plan is armed (`ap_newgame`), each frame call:
   the helper's callback (and the handler only over the helper's own): the hover border too,
   which the panel's wrapper fits inside the game's frame, where a menu closed and built again
   since the frame call could have put another choice in its place.
+
+- **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
+  the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
+  standard look, at the option's default and for a name it does not find). In the frame that
+  writes the edits, by either route, the helper sets the character loadout in use
+  (`sprite_loadout`) to it, its pictures marked not loaded, and turns CHANGE SPRITE's random
+  choice (`sprite_random`) off: the game's new-game routine copies that name into the save and
+  loads its look. The random choice goes back once the routine has run; an unload is refused until
+  then (`a new game is starting`). The game saves that choice with its sprite settings
+  (`ColorLoadouts.sav`), at a save and as it closes: closing the game during the new game's fade,
+  under a second, saves it as off, and the player turns it on again. That goes for every seed with
+  the option, at its default too. The save's name is the game's own write; the helper writes it at
+  no other time, so a change made in game is left to the game (`docs/re/memory.md`, "The player's
+  sprite"). The loadout is not put back (the game's own loads fill it too); the player's saved
+  CHANGE SPRITE choice, a preference, is not touched. Stand-in tests only, **not run in the
+  game**. Without the two addresses nothing is written; the Linux helper has neither (1.20 has no
+  character sprites).
 
 Working in game: 2026-10-22, Standard and Easy; 2026-10-23, OHKO and the label through the fade
 ("Starting a new game", "The game-mode panel"); 2026-10-29, a Custom seed with Secret Shuffle
@@ -2627,7 +2648,7 @@ counts", below), fills the major-item list the file select's ITEMS row draws ("T
 list", below), shows the title screen's lines ("The title screen's lines"), keeps Feats and Steam
 achievements out of AP saves ("Feats and achievements in AP saves"), and repairs tall popups' text
 ("Popups", "Tall text"). It holds the Windows helper's `Game` (`src/game_calls.h`) and runs every
-part of it but unloading (it stays for the game's run): below. The client reads and writes the
+part of it but unloading (it stays for the game's run) and a new game's sprite ("New games"): below. The client reads and writes the
 game through it (`game.Game.attach_linux`), gives its items, labels, seed, shields, deaths, Intel
 Chips, the ASSIST lock, the disks' count, the finds' follow-ups and the Landing Pod's prompt
 through it and asks it the language (`client/linux_helper.py`'s `LinuxMod`), and otherwise runs as
@@ -3647,7 +3668,7 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
   so `src/text.cpp` builds its own patch there: the edge less the row's top, as the Windows
   patch's. The cut's second branch, for a glyph whose `+0x38` reads `0x5A` (cut mod 9), is left
   alone (what those glyphs are, and whether popups draw them: not traced). The client no longer
-  says a part is missing on Linux: the Linux helper runs every part (`ticks.attach_helper` does
+  says this part is missing on Linux: the Linux helper runs it (`ticks.attach_helper` does
   not try the Windows helper there, says nothing of it, and the client goes on with the Linux
   helper). Tested beside the game's bytes (`linux/tests/patch_tests.cpp`: for rows 0 to 31
   and every edge the cut is taken at, the game's gives the edge mod 8 and ours the edge less the

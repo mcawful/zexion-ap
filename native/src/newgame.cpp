@@ -4,6 +4,8 @@
 #include <cstring>
 #include <vector>
 
+#include "game_layout.h"  // loadout
+
 namespace zap {
 
 namespace {
@@ -63,7 +65,36 @@ bool NewGames::queued(const NewGameAddresses& a) {
     return get<uint8_t*>(a.transition_fn, 0) == a.newgame_fn;
 }
 
+void NewGames::set_sprite(const NewGameAddresses& a) {
+    const std::vector<uint8_t>& sprite = plan_.player_sprite;
+    if (sprite.empty() || a.sprite_loadout == nullptr || a.sprite_random == nullptr) return;
+    // The new-game routine takes a random sprite, if that is on, over the chosen one: off until
+    // it has run.
+    if (random_held_ == nullptr) {
+        random_held_ = a.sprite_random;
+        random_was_ = *a.sprite_random;
+    }
+    *a.sprite_random = 0;
+    // The routine copies the chosen sprite's name into the new game's section, then draws it.
+    // "Pictures loaded" cleared: else a name already set keeps another sprite's pictures.
+    uint8_t name[loadout::kNameBytes] = {};
+    std::memcpy(name, sprite.data(), sprite.size());
+    std::memcpy(a.sprite_loadout, name, sizeof(name));
+    set<uint8_t>(a.sprite_loadout, loadout::kChosen, 1);
+    set<uint8_t>(a.sprite_loadout, loadout::kLoaded, 0);
+}
+
+void NewGames::release_random() {
+    if (random_held_ == nullptr) return;
+    *random_held_ = random_was_;
+    random_held_ = nullptr;
+}
+
 void NewGames::watch(const NewGameAddresses& a) {
+    // The routine has run (its timer at 0), or is queued no more.
+    if (random_held_ != nullptr && (!queued(a) || get<int32_t>(a.transition_timer, 0) <= 0)) {
+        release_random();
+    }
     if (!armed_) return;
     if (!queued(a)) return;
     if (get<int32_t>(a.transition_timer, 0) <= 1) return;  // too close to being built
@@ -93,6 +124,7 @@ void NewGames::watch(const NewGameAddresses& a) {
         }
     }
     write_edits(a.rando_blob, plan_.write);
+    set_sprite(a);
     status_ = "applied slot " + std::to_string(get<int32_t>(a.current_slot, 0) + 1);
     disarm();
 }

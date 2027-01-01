@@ -700,3 +700,40 @@ def scripted_sleep(*steps):
         step()
 
     return sleep
+
+
+# --- installed sprites -----------------------------------------------------------------------
+
+
+def put(folder: Path, *files: str) -> Path:
+    """``folder``, made with ``files`` in it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in files:
+        (folder / name).write_bytes(b"x")
+    return folder
+
+
+class Installed:
+    """A Steam library with the game and its own sprites in it, and the saves' folder beside
+    its local mods, all under ``tmp_path``."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        self.game = tmp_path / "library" / "steamapps" / "common" / "Zexion"
+        self.save = tmp_path / "save"
+        self.workshop_root = tmp_path / "library" / "steamapps" / "workshop" / "content"
+        self.built_in("Nyatu")
+        self.built_in("Hunter X")
+
+    def built_in(self, name: str) -> Path:
+        return put(self.game / "Files" / "Alt Sprites" / name, "coloring.txt", "normal.png")
+
+    def local(self, folder: str, files: tuple[str, ...] = ("coloring.txt",)) -> Path:
+        return put(self.save / "Mods" / "Local" / "Sprites" / folder / "Content", *files)
+
+    def workshop(self, item: int, shown: str | bytes, coloring: bool = True) -> Path:
+        folder = put(self.workshop_root / str(ids.STEAM_APP_ID) / str(item))
+        raw = shown.encode("utf-8") if isinstance(shown, str) else shown
+        (folder / "name.txt").write_bytes(raw)
+        if coloring:
+            (folder / "coloring.txt").write_bytes(b"x")
+        return folder

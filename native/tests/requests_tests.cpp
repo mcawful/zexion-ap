@@ -82,6 +82,25 @@ void test_newgame_parser() {
                .empty(),
           "nothing to write");
     check(!zap::parse_newgame("ap_newgame\npoke 0x10 00", bad).empty(), "unknown lines");
+    const std::string whole = "ap_newgame\nidentify 0x658 41\nwrite 0x10 00\nmenu 0x88 03\n";
+    // A sprite's name as the game stores it: text, or 0x0A and a Workshop item's id.
+    for (const std::string& name : {std::string("41"), std::string(64, '6'), std::string("e29ca8"),
+                                    std::string("0a15cd5b0700000000")}) {
+        zap::NewGamePlan named;
+        check(zap::parse_newgame(whole + "sprite " + name, named).empty() &&
+                  named.player_sprite.size() == name.size() / 2,
+              ("sprite " + name).c_str());
+    }
+    for (const char* line :
+         {"sprite", "sprite ", "sprite 4", "sprite 00", "sprite 4100", "sprite 1f",
+          "sprite 0a", "sprite 0a15cd5b07000000", "sprite 0a15cd5b070000000000", "sprite 41 41",
+          "sprite 41\nsprite 42"}) {
+        zap::NewGamePlan named;
+        check(!zap::parse_newgame(whole + line, named).empty(), line);
+    }
+    zap::NewGamePlan long_name;
+    check(!zap::parse_newgame(whole + "sprite " + std::string(66, '6'), long_name).empty(),
+          "a name with no room for its NUL");
     zap::NewGamePlan full;
     check(zap::parse_newgame("ap_newgame\nidentify 0x658 4142\nwrite 0x10 00\nmenu 0x88 03\nchoice",
                              full)
