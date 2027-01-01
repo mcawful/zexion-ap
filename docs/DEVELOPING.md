@@ -11,8 +11,9 @@ evidence in [`docs/re/`](re/README.md).
 
 ## Status
 
-**Released.** The first release, 1.0.0, was published on 2026-11-05 (UTC), 1.1.0 after it, and 1.2.0
-on 2026-11-16 (the version in the repo is `world_version` in `worlds/zexion/archipelago.json`).
+**Released.** The first release, 1.0.0, was published on 2026-11-05 (UTC), 1.1.0 after it, 1.2.0
+on 2026-11-16 and 2.0.0 on 2026-12-05, the last release so far. The version in the repo
+(`world_version` in `worlds/zexion/archipelago.json`) is 3.0.0, not released.
 1.2.0 is for Windows only, with the two traps, other players' items kept collected and the OS
 Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 

@@ -17,8 +17,9 @@ still B1's. B4 was first played on 2026-12-31: what that run covered and what it
 [`docs/re/builds.md`](docs/re/builds.md), "B4 in the game". The rest on B4 was read offline.
 Releases (the version: "Releases and versions") are
 published from `main` on GitHub's
-[Releases page](https://github.com/mcawful/zexion-ap/releases); the current version is
-`world_version` in `worlds/zexion/archipelago.json`. 1.2.0 (2026-11-16) was the Windows-only
+[Releases page](https://github.com/mcawful/zexion-ap/releases); the version in the repo is
+`world_version` in `worlds/zexion/archipelago.json` (3.0.0, unreleased; the last release is
+2.0.0). 1.2.0 (2026-11-16) was the Windows-only
 mod; 2.0.0, released 2026-12-05, added Linux and the Steam Deck, the Windows helper's own scan,
 the seed copies for Steam Cloud, the Linux helper's self-configure and an archive for each system,
 each with what has run in the game (2.0.0's test build on a Steam Deck, 2026-12-05; Windows on a

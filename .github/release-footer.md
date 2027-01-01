@@ -2,9 +2,10 @@
 
 A quick reminder; the full steps are in the
 [setup guide](https://github.com/mcawful/zexion-ap/blob/v{{VERSION}}/worlds/zexion/docs/setup_en.md),
-also in each archive below as `zexion-setup-guide.md`. You need Zexion 1.20 on Steam (Windows,
-Linux or the Steam Deck), Steam build 23943567, the only version of the game this release supports,
-and Archipelago 0.6.8 or newer.
+also in each archive below as `zexion-setup-guide.md`. You need Zexion 1.22 on Steam on Windows,
+Steam build 27802344, the only version of the game this release supports, and Archipelago 0.6.8
+or newer. **Linux and the Steam Deck aren't supported by this release yet:** use 2.0.0 there, with
+Zexion 1.20.
 
 **Download** the archive for your system, below, and unpack it:
 

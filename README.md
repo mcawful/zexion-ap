@@ -19,9 +19,9 @@ with the install steps. `zexion.apworld` is also on the release on its own, for 
 only the world to generate a game.
 
 Seeds have been played start to finish in testing.
-It supports one version of Zexion, 1.20 (Steam build 23943567), on Windows, Linux and the Steam
-Deck. Zexion 1.21 isn't supported yet; a later release will add it. The client tells you when
-your version isn't supported.
+The last release, 2.0.0, supports one version of Zexion, 1.20 (Steam build 23943567), on
+Windows, Linux and the Steam Deck. 3.0.0, not released yet, is for Zexion 1.22 (Steam build
+27802344) on Windows only. The client tells you when your version isn't supported.
 
 ## Features
 
