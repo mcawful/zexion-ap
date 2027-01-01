@@ -4,12 +4,13 @@
 
 - Zexion 1.22 on Steam, Steam build 27802344, on Windows: the only version of the game this
   release supports. Linux and the Steam Deck aren't supported by it yet (release 2.0.0 is the
-  one for Zexion 1.20). The client tells you if your version isn't supported.
+  one for Zexion 1.20). The client tells you if your version isn't supported. What this guide
+  says was seen or checked in the game was on Zexion 1.20 unless it says otherwise.
 - Archipelago 0.6.8 or newer, for your system.
 - The latest release of this world, from the
   [Releases page](https://github.com/mcawful/zexion-ap/releases): the archive for your system,
   `zexion-ap-<version>-windows.zip` on Windows, or `zexion-ap-<version>-linux.tar.gz` on Linux
-  and the Steam Deck. Unpack it: its folder holds `zexion.apworld`, the mod for your system, this
+  and the Steam Deck (for now, Linux and the Steam Deck use release 2.0.0's). Unpack it: its folder holds `zexion.apworld`, the mod for your system, this
   guide (`zexion-setup-guide.md`), the game page (`zexion-game-page.md`), a sample YAML for each
   mode and a short `README.md`. The release also has `zexion.apworld` on its own, for anyone who
   needs only that (to generate a game with Zexion in it).
@@ -25,8 +26,8 @@ and on Linux or the Steam Deck, use release 2.0.0.
 1. In the Archipelago Launcher, choose **Install APWorld** and pick `zexion.apworld`, from the
    folder you unpacked. The Launcher then lists **Zexion Client**.
 2. Close Zexion. Copy `zexion_ap.dll` and `version.dll` into Zexion's folder (in Steam:
-   right-click Zexion, Manage, Browse local files). On Linux or the Steam Deck, take the release's
-   Linux archive, `zexion-ap-<version>-linux.tar.gz`, instead, and follow the setup guide's
+   right-click Zexion, Manage, Browse local files). On Linux or the Steam Deck, take release
+   2.0.0's Linux archive, `zexion-ap-2.0.0-linux.tar.gz`, instead, and follow the setup guide's
    "Linux and Steam Deck" (also that archive's `README.md`).
 
 Once the mod is in, the title screen shows ARCHIPELAGO MOD and its version. It also says START

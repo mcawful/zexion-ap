@@ -508,7 +508,7 @@ have each effect.
 
 B4 (Steam build 27802344, `Zexion.exe` SHA-256 `ddf529305701…`: Zexion 1.22,
 [`builds.md`](builds.md), "B4"), where the function is SDL3's. The helper's
-hook names `SDL3.dll` (`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`); it has not run on this build.
+hook names `SDL3.dll` (`ZAP_TARGET_DLL`, `native/src/dllmain.cpp`); it ran on this build on 2026-12-31 (`builds.md`, "B4 in the game").
 
 | Field | |
 |---|---|

@@ -10,7 +10,8 @@ Zexion 1.20.
 **Download** the archive for your system, below, and unpack it:
 
 - Windows: `zexion-ap-{{VERSION}}-windows.zip`
-- Linux and the Steam Deck: `zexion-ap-{{VERSION}}-linux.tar.gz`
+- Linux and the Steam Deck: `zexion-ap-{{VERSION}}-linux.tar.gz` (not for this release's seeds
+  yet: take 2.0.0's from the Releases page)
 
 Its folder holds `zexion.apworld`, the mod for your system, the player guides, a sample YAML for
 each mode and a short `README.md`. `zexion.apworld` is also attached on its own, for anyone who
@@ -25,6 +26,7 @@ needs only that (to generate a game with Zexion in it).
    `LD_PRELOAD="./libzexion_ap.so:$LD_PRELOAD" %command%` (if the mod doesn't load, with the
    folder's full path in front of `libzexion_ap.so`: the setup guide, "Linux and Steam Deck").
    Leave Steam's compatibility tool off for Zexion, so it runs the Linux version, not Proton.
+   **For now, on Linux or the Steam Deck, take these files from release 2.0.0, not this one.**
 3. Make your YAML from the sample for your mode (`zexion-standard.yaml` and the others), then
    generate and host as usual.
 4. Start Zexion, open **Zexion Client** from the Launcher and connect.

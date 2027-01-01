@@ -103,7 +103,7 @@ starts, the placement and the winnability check. Format and statuses per
 
 The facts on the rest of this page are B1's. This section records what 1.22 (B4, "B4" in
 [`builds.md`](builds.md)) changed in them; `worlds/zexion/logic.py`, `tools/randocells.py` and
-`worlds/zexion/data.py` follow B4's. None of it has run in the game.
+`worlds/zexion/data.py` follow B4's. None of it has run in the game but what a row says was seen.
 
 | Field | |
 |---|---|

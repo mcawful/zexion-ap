@@ -51,7 +51,7 @@ from client import save_patch as sp  # noqa: E402
 
 OUT = ROOT / "worlds" / "zexion" / "data.py"
 # The backup in lab/backups/ holding each mode's fresh save (``SLOTS``), made at the start of its
-# seed on build B3 (1.21's earlier build, whose menu presets are B4's: docs/re/builds.md);
+# seed on build B3 (Zexion 1.21, whose menu presets are B4's: docs/re/builds.md);
 # docs/re/locations.md names it as the evidence; ``--backup`` takes another with the same slots.
 BACKUP = "20261218-183102"
 SLOTS = {"easy": 7, "standard": 8, "ohko": 9}

@@ -35,7 +35,7 @@ directions per `randocells.md`, "Grid order". Format and statuses per [`README.m
 `worlds/zexion/data.py` and `logic.py` are B4's ([`builds.md`](builds.md)); what changed in the
 game is in [`randocells.md`](randocells.md), "1.22 (B4) against B1". The other facts on this page
 were measured on B1 and name it, its region numbers included. No release of the mod works with
-B4 yet, and nothing here has run in the game on it.
+B4 yet; what has run in the game on it is in [`builds.md`](builds.md), "B4 in the game".
 
 | Field | |
 |---|---|
@@ -498,7 +498,8 @@ where its subject is:
   kept: the default 16 disks fit in all of 400 seeds a base, needing no more compression (at most
   21 did in Easy and Standard and 22 in OHKO without it), and the option's 30 in all of 200 seeds
   a base, at 0 and 100% traps. Scrap received from another world drops as the game's own does,
-  through the helper (`memory.md`, "Received scrap": seen in game on B1, not run on B4).
+  through the helper (`memory.md`, "Received scrap": seen in game on B1; on B4 a received Scrap Metal, 2026-12-31,
+  the other two not).
   Kept Scrap does not make a supply that cannot run out.
   Known limits. Item plando that makes new items can leave fewer than 10 in the seed: Archipelago
   leaves the excess filler out (8 Intel Chips the pool no longer held, with 30 disks: 2 Scrap

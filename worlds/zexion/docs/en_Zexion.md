@@ -16,7 +16,8 @@ You need the Zexion Archipelago mod and the Zexion Client: see the setup guide
 (`zexion-setup-guide.md` in the release's archive).
 
 This release works with Zexion 1.22 (Steam build 27802344) on Windows only. Linux and the Steam
-Deck aren't supported by it yet: release 2.0.0 is the one for Zexion 1.20.
+Deck aren't supported by it yet: release 2.0.0 is the one for Zexion 1.20. What this page says
+was seen or checked in the game was on 1.20 unless it says otherwise.
 
 ## What is the goal?
 
