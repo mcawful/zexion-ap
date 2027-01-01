@@ -12,7 +12,7 @@ import time
 import types
 
 import pytest
-from fakes import LinuxPm, Running, Showing, connection, context, said, stepping, zc
+from fakes import Installed, LinuxPm, Running, Showing, connection, context, said, stepping, zc
 
 from client import (
     discs,
@@ -153,24 +153,64 @@ def test_on_linux_a_120_seed_is_never_armed_on_the_122_game() -> None:
     assert ctx.conn.newgame is None
 
 
-@pytest.mark.parametrize("data_build", [None, "0123456789ab"])
-def test_on_linux_a_player_sprite_does_nothing_and_is_said_once(caplog, data_build) -> None:
-    seed = {} if data_build is None else {"data_build": data_build}
-    ctx = linux_ctx({"ap_newgame": "armed"}, player_sprite="Nyatu", **seed)
-    with caplog.at_level("INFO"):
-        arm(ctx)
-        arm(ctx)
-    assert [x for x in said(caplog) if "Sprite" in x] == [ticks.NO_LINUX_SPRITES]
-    assert not any("sprite" in t for t in ctx.game_conn.pm.sent if t.startswith("ap_newgame"))
+def sprite_lines(ctx: zc.ZexionContext) -> list[str]:
+    """The sprite lines of the new game's plans sent."""
+    plans = [t for t in ctx.game_conn.pm.sent if t.startswith("ap_newgame")]
+    return [x for t in plans for x in t.splitlines() if x.startswith("sprite")]
 
 
-@pytest.mark.parametrize("seed", [{}, {"player_sprite": ""}])
-def test_on_linux_no_named_sprite_says_nothing_of_sprites(caplog, seed) -> None:
-    ctx = linux_ctx({"ap_newgame": "armed"}, **seed)
+@pytest.mark.parametrize(
+    ("asked", "stored"),
+    [
+        ("nyatu", b"Nyatu"),
+        ("my hero", b"My Hero"),  # a local sprite, its folder as the game opens it
+        ("Lower", b"DEFAULT"),  # "Lower_project": the game opens "Lower_Project", so none
+        ("Space Cat", b"DEFAULT"),  # not installed
+    ],
+)
+def test_on_linux_a_player_sprite_is_looked_for_where_the_game_looks(
+    monkeypatch, tmp_path, asked, stored
+) -> None:
+    installed = Installed(tmp_path)
+    installed.save = tmp_path / "data" / "Gallant Leaf" / "Zexion"  # where the game keeps them
+    installed.local("My Hero_Project")
+    installed.local("Lower_project")
+    ctx = linux_ctx({"ap_newgame": "armed"}, player_sprite=asked)
+    # The running game's folder and data folder, as linux_helper.game_folders gives them.
+    ctx.game_conn.pm.folders = (installed.game, tmp_path / "data")
+    monkeypatch.delenv("ZEXION_SAVE_DIR", raising=False)
+    arm(ctx)
+    assert sprite_lines(ctx) == [f"sprite {stored.hex()}"]
+
+
+def test_on_linux_zexion_save_dir_moves_where_local_sprites_are_looked_for(
+    monkeypatch, tmp_path
+) -> None:
+    installed = Installed(tmp_path)
+    installed.local("My Hero_Project")
+    ctx = linux_ctx({"ap_newgame": "armed"}, player_sprite="My Hero")
+    ctx.game_conn.pm.folders = (installed.game, None)  # the game's data folder not known
+    monkeypatch.setenv("ZEXION_SAVE_DIR", str(installed.save))
+    arm(ctx)
+    assert sprite_lines(ctx) == [f"sprite {b'My Hero'.hex()}"]
+
+
+def test_on_linux_sprites_that_cannot_be_read_are_said_as_such(monkeypatch) -> None:
+    ctx = linux_ctx({"ap_newgame": "armed"}, player_sprite="Nyatu")
+    ctx.game_conn.pm.folders = (None, None)
+    monkeypatch.delenv("ZEXION_SAVE_DIR", raising=False)
+    arm(ctx)
+    assert sprite_lines(ctx) == [f"sprite {b'DEFAULT'.hex()}"]
+    assert "couldn't be read" in ctx.conn.sprite_line and '"Nyatu"' in ctx.conn.sprite_line
+
+
+@pytest.mark.parametrize(("seed", "line"), [({}, []), ({"player_sprite": ""}, [b"DEFAULT"])])
+def test_on_linux_a_seed_without_a_named_sprite_looks_for_none(caplog, seed, line) -> None:
+    ctx = linux_ctx({"ap_newgame": "armed"}, **seed)  # its pm has no folders to give
     with caplog.at_level("INFO"):
         arm(ctx)
     assert [x for x in said(caplog) if "Sprite" in x] == []
-    assert not any("sprite" in t for t in ctx.game_conn.pm.sent if t.startswith("ap_newgame"))
+    assert sprite_lines(ctx) == [f"sprite {x.hex()}" for x in line]
 
 
 def test_a_linux_build_takes_the_start_table_of_the_windows_build_whose_data_it_shares() -> None:

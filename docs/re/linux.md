@@ -6,7 +6,7 @@ by its offset from that name; the Windows exe has neither, so its targets were f
 pattern. Every address on this page is a link address of the Linux binary, which is where it is at
 run time (it is `ET_EXEC`; seen in the game on 1.20: "Read from the running game").
 
-The page records two builds. "Lookup: targets" and "Linux 1.22" are of the 1.22 binary (`builds.md`,
+The page records two builds. "Lookup: targets", "Linux 1.22" and "The player's sprite" are of the 1.22 binary (`builds.md`,
 "B4 on Linux"), the one the helper and the client support: **from the binary on disk and stand-in
 tests only, not run in the game**. Everything under "B1's record (1.20)" is of the 1.20 binary
 (`builds.md`, "B1 on Linux"), whose support ended with Zexion AP 2.0.0: there "Read from the running
@@ -127,13 +127,13 @@ client's `TARGETS` (what a client's `config` carries, for the helper to check) a
 | `hd_text_fn` | `+0x1F7970` | `0x6644D3` | `createTranslationGameMessage()` | measured (by disassembly) |
 | `hd_build_fn` | `+0x8AE30` | `0x555679` | `generateText()` | measured (by disassembly) |
 | `wstring_new_fn` | `+0x17E30` | `0x41E592` | `std::wstring(wchar_t const*, ...)` (weak), not the same function as Windows' | measured (by disassembly) as the role; not used on Linux |
-| `sprite_loadout` | `+0xD27010` | `0x12D3D00` | `gCurrentCustomSprite` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
-| `sprite_random` | `+0xDFFF01` | `0x14B3B51` | `gCustomSpritePreferences+0x31` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
-| `sprite_apply_fn` | `+0x94FD0` | `0x56134A` | `loadCustomSprite()` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
-| `sprite_colors` | `+0xC0FFD8` | `0x1315158` | `gPreferences+0x218` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
+| `sprite_loadout` | `+0xD27010` | `0x12D3D00` | `gCurrentCustomSprite` | measured (by disassembly: "The player's sprite"); run on the stand-in game only |
+| `sprite_random` | `+0xDFFF01` | `0x14B3B51` | `gCustomSpritePreferences+0x31` | measured (by disassembly: "The player's sprite"); run on the stand-in game only |
+| `sprite_apply_fn` | `+0x94FD0` | `0x56134A` | `loadCustomSprite()` | measured (by disassembly: "The player's sprite"); run on the stand-in game only |
+| `sprite_colors` | `+0xC0FFD8` | `0x1315158` | `gPreferences+0x218` | measured (by disassembly: "The player's sprite"); run on the stand-in game only |
 
-The four `sprite_*` rows are what a new game's chosen character sprite takes: the Linux helper does
-not use them yet, and gives a new game no sprite (the game keeps the one it has).
+The four `sprite_*` rows are what a new game's chosen character sprite takes ("The player's
+sprite").
 
 ## Linux 1.22 (2027-01-01)
 
@@ -162,12 +162,54 @@ patched bytes against a copy.
 | What the helper may read and write | A data address of the helper's own may lie anywhere in the binary's writable segments (`.data` or `.bss`); a client's `write` is still bounded by the `.bss` (each writable segment's zero-filled part) and the ranges the client writes. This is the helper's rule, not the game's: what the game brings is where its data lies (the two rows above) | the binary's sections and symbols; the rule, on the stand-in game (`test_the_writable_data_the_helpers_own_addresses_lie_in_is_not_written`) | measured (where the data lies, in the binary); assumed (that the helper behaves so in the game, as it does in the stand-in) |
 | The ending's join | `EndingCutscene()+0x47D` (`+0x39C` on B1): the store of flag 250. The jump from `+0x3B` skips what Windows B4's does (`memory.md`, "The ending: flag 250", "What the jump skips"): the 14Victory call, the egg count, the `gGameUnlocks+0x428` store, `setDatabaseUnlock(216)`, each Feat's test and store with flag 251, the randomizer ending's tests, the Data Disc, and the copy of the seed's settings into `gRandoPreferences`. Nothing after the join reads the locals the skipped code sets; the one branch to the join is the Data Disc test's `je`, and none lands inside the 12 patched bytes | disassembly of `EndingCutscene` (`0x568E96`, `0x8CE` bytes) | measured (by disassembly) |
 | The sprite palette table | 68 entries (`gSpriteDrawProcs`, `0x220` bytes; 65 on B1), 65 to 67 appended | symbol size; `setUpInterface` fills it | measured (by disassembly) |
-| The chosen character sprite (not used yet) | `loadCustomSprite`'s second argument is `gCurrentCustomSprite` at each of its 18 calls, and `+0x0` of it is the name `StartNewGameExit` copies to `gCurrentRando+0x864` (`copyItemName`, when `+0x38` is set); `gCustomSpritePreferences+0x31` is the random flag it tests first (`getRandomSprite` when set); `gPreferences+0x218` is what it copies to the slot's `+0x92E1` (`copyPlayerColors`) | disassembly of `StartNewGameExit` (`+0x141` to `+0x19D`) and of every call of `loadCustomSprite` | measured (by disassembly) |
+| The chosen character sprite | `loadCustomSprite`'s second argument is `gCurrentCustomSprite` at each of its 18 calls, and `+0x0` of it is the name `StartNewGameExit` copies to `gCurrentRando+0x864` (`copyItemName`, when `+0x38` is set); `gCustomSpritePreferences+0x31` is the random flag it tests first (`getRandomSprite` when set); `gPreferences+0x218` is what it copies to the slot's `+0x92E1` (`copyPlayerColors`) | disassembly of `StartNewGameExit` (`+0x141` to `+0x19D`) and of every call of `loadCustomSprite` | measured (by disassembly) |
 | Scavenger Mode | setting t44, read at section `+0x8A7`, as on Windows | the sites that read it (`0x44B4F6`, `0x5B9ECB`, `0x5BAB3D`) | measured (by disassembly) |
 | The sprite texture | Made anew, as on Windows B4: `loadCustomSprite` through `specialLoadTextureFromFile`, and without a custom sprite `reloadNormalCharacterTexture` (`glDeleteTextures`, `glGenTextures`, `glTexImage2D`), which `unloadCustomSprite` and `SetUpSpriteWorld` call. So the helper's mark on the texture it painted (`GL_TEXTURE_MAX_LEVEL`) applies to both builds | disassembly of those functions and their calls | measured (by disassembly); not seen in the game |
 | SDL3 | The game names `libSDL3.so.0`; its reference to `SDL_GL_SwapWindow` is versioned (`SDL3_0.0.0`) and SDL3's function returns `bool` (its API). The helper's definition is unversioned and returns the real one's result; the stand-in library's symbol is versioned as SDL3's | `.dynstr`, `.gnu.version_r`; `test_the_helper_takes_the_games_versioned_swap` | measured (the library's name and the versioned reference, in the binary); assumed (that the preload's unversioned definition takes it in the game, as it does for the stand-in library) |
 | The layouts the helper reads | The menu, panel, widget, label and glyph objects; the file select, title lines, ASSIST, pause KEYS row, disk count, map cursor, RETURN HOME fade and prompt, Feats of Natu screen; the translation and message objects; the item records, object pools, sprite fields and templates, area events and their handlers; the player state, trap fields, pickups list, map grid, cell states, flags, save slots, the randomizer section and menu struct, start tables and default colors: **no offset or called function's signature differs** from what the helper assumes of B1, but for the rows above | read in the 1.22 disassembly, function by function; data-file facts relied on the Windows B4 copies, which Linux's files match (`builds.md`) | measured (by disassembly) |
-| Not read | `gCursorMode`'s writers beyond the exit menu's, that `SmallText` 66 to 72 are empty in the translations (the helper checks at run time), trap sound ids and arguments (from `Enemies`), the HD message's `+0x22C`, the item records' `+0x00` and `+0x04` (matched in the data only), which icons the major-item list takes, and the rest of the sprite loadout struct (the helper does not set a sprite yet) | - | assumed (as on B1: not read on 1.22) |
+| Not read | `gCursorMode`'s writers beyond the exit menu's, that `SmallText` 66 to 72 are empty in the translations (the helper checks at run time), trap sound ids and arguments (from `Enemies`), the HD message's `+0x22C`, the item records' `+0x00` and `+0x04` (matched in the data only), which icons the major-item list takes, and the sprite loadout struct past the fields "The player's sprite" names | - | assumed (as on B1: not read on 1.22) |
+
+## The player's sprite
+
+A seed's `player_sprite` on a new game (`native/src/newgame.cpp`, shared with the Windows helper;
+what the game does with a sprite: [`memory.md`](memory.md), "The player's sprite"). Read **from
+the binary on disk** (`lab/data/9bd413a27731/Zexion`, disassembly with symbols, its exception
+tables too), 2027-01-01, as "Linux 1.22". **It has not run in the game**: the helper's part ran
+against a stand-in loader in the stand-in game (`tests/test_native_linux.py`) only.
+
+| What | 1.22 | How established | Status |
+|---|---|---|---|
+| The pick | `loadCustomSprite(char const*, CustomSpriteStruct*, char)` (`0x56134A`, `0x24E9` bytes): name, loadout and magnus, the three the Windows pick takes; each of its 18 calls sets `edx`. The loadout is `gCurrentCustomSprite` (`0x78` bytes) at each | the symbol's mangled name, its prologue, every call of it | measured (by disassembly) |
+| What it returns, with nothing put on (0) | an empty name, or `DEFA`/`DEFAULT`: `unloadCustomSprite()` first. The sprite already on (the name, `+0x38`, `+0x48` and magnus at `+0x49` all as asked): nothing done, which the helper's clearing of `+0x48` avoids. A `coloring.txt` that can't be opened, is empty or isn't UTF-8 (empty: no character before a first NUL, `wcslen` at `0x54D785`): `unloadCustomSprite()` first. A color that doesn't convert: each of the 16 `stod` calls has a catch-all handler, which calls `unloadCustomSprite()`, empties the name and sets `+0x24` to 3, so **no sprite stays chosen or loaded** | disassembly of the loader and `loadTextFile` (`0x54D5CD`), and their exception tables (each `stod` call's action has a catch-all type entry) | measured (by disassembly) |
+| What it returns, with the sprite put on (1) | `+0x38` and `+0x48` set, the name copied into the loadout and `gCustomSpritePreferences+0x0`, the sheet made. A `normal.png` it can't load still returns 1, leaving `[gSpriteWorldP]+0x40` null (`specialLoadTextureFromFile`, `0x4CBF5D`), which the helper's `sheet_missing` reads; a `magnus.png` it can't load leaves the normal one | disassembly | measured (by disassembly) |
+| The colors | the 16 numbers from lines 3, 5, 7, 12, 14, 16, 21, 23, 28, 30, 35, 37, 42, 44, 49 and 51 of `coloring.txt`, its lines split at CR and LF runs as the client splits them (`setupConfigList`, `0x553A44`), no range check; then the saved record's colors for that sprite name in `gColorLoadouts` (`0x86` bytes each) where there is one, else the pack's, into `gPreferences+0x218` | disassembly | measured (by disassembly) |
+| `unloadCustomSprite` (`0x563833`) | acts on `gCurrentCustomSprite` only, and does nothing unless `+0x38`: the standard sheet loaded again, `+0x38`, `+0x48` and `+0x49` cleared, the Natu record's colors into the preference | disassembly | measured (by disassembly) |
+| A new game and a load | `StartNewGameExit` copies `gPreferences+0x218` to the slot's `+0x92E1` (`copyPlayerColors`, the call at `+0x151`), then names the sprite: `getRandomSprite` when `gCustomSpritePreferences+0x31`, else the loadout's name when its `+0x38`, else none. `LoadGame` copies the slot's colors back, then picks the save's name or calls `unloadCustomSprite()` | disassembly; `tests/test_linux_scan.py` repeats the four addresses the new-game routine reads | measured (by disassembly) |
+| The game's folder | its working directory: `SetUpBasePath` (`0x4DA028`) takes as the base the first of `""`, `Files/`, `ZexionSource/Files/`, `../ZexionSource/Files/` and `../../ZexionSource/Files/` under which `MapData` opens, relative paths all; for a Steam install that is `Files/` | disassembly | measured (by disassembly); that Steam starts the game in its install folder: on 1.20 inferred, from the relative `LD_PRELOAD="./libzexion_ap.so:$LD_PRELOAD" %command%` loading the helper on a Steam Deck with the game on an SD card ("Seen on a Steam Deck and a CachyOS PC, 2026-11-20"); on 1.22 assumed |
+| The sprites' files | `findCustomSpritePath` (`0x55BAC5`), case and all: a name starting `0x0A`, the Workshop item's folder from `SteamUGC()->GetItemInstallInfo`; else `<save folder>/Mods/Local/Sprites/<name>_Project/Content/` (the save folder `SDL_GetPrefPath("Gallant Leaf", "Zexion")`) and `<base>Alt Sprites/<name>/`, the second first when `gCustomSpritePreferences+0x3A` is 3. It takes a local or a built-in folder only where its `coloring.txt` opens as `r+b` (`0x6A6341`: read and write): where the last, built-in one fails too (`je` at `0x55BDB4`), `/coloring.txt` stays on the path and the pick appends it again (`0x561534`), so a read-only file of either leaves the standard look. A Workshop folder is not tried so. Each holds `coloring.txt`, `normal.png`, `magnus.png`; a Workshop item's shown name is its `name.txt`. The local list (`UpdateCustomSpriteMenu`, `0x59407C`) takes every entry of `Sprites/` without its last 8 characters, so a folder whose suffix isn't spelled `_Project` is listed and can't load | disassembly, the path and mode strings at `0x6A6341`, `0x6A6363`, `0x6A6371` and `0x6A704C` | measured (by disassembly) |
+
+**Calling it from the helper's frame call**, as the Windows helper does:
+
+- The game's one call of `SDL_GL_SwapWindow` is `SWHardwareEnd`'s, on its main thread, which has
+  the one GL context the binary creates. The helper's frame work runs before the real swap, after
+  the frame's draws are issued. (measured, by disassembly)
+- The pick frees and makes the sprite texture (`glDeleteTextures`, `glGenTextures`,
+  `glTexImage2D`) and composes it from surfaces it caches in the loadout (`+0x50`, `+0x60`).
+  Deleting a texture after draws that used it is safe by OpenGL's rules (assumed: not tested
+  here), and the game makes the same call mid-frame from its menus and `LoadGame`. The helper reads the texture through
+  `[gSpriteWorldP]+0x40` each time and keeps no pointer to the old one; it marks the new one
+  when a painter next asks for it (`TextureCheck`, `native/src/apitem.h`), in that frame or a
+  later one. (measured, by disassembly and the helper's source, but for OpenGL's rule)
+- A Workshop sprite's folder is asked of `SteamUGC()`, through `SteamInternal_ContextInit`, which
+  the helper exports and passes on for every context but the stats one. (measured, by
+  disassembly and the helper's source)
+- No exception from the files or their numbers leaves the pick: each `stod` has its own catch-all
+  and `loadTextFile` catches the UTF-8 conversion's `std::range_error`. Its other landing pads
+  only clean up, so a failed allocation would pass up to `set_sprite`'s `catch (...)`. The game
+  throws with the shared `libstdc++` and the helper has its own linked in: that the helper's
+  catch takes such an exception is assumed. (the handlers measured, by disassembly)
+- Unproven until a live run: that a sprite put on from the frame call draws as one chosen in the
+  menu does, under SDL3 and the game's GL. Nothing here was tried in the game.
 
 ## B1's record (1.20)
 
@@ -280,10 +322,10 @@ address less `0x3CF6A0`, plus `gGameState`'s address ("`gGameState` has the Wind
 | `hd_text_fn` | `+0x1870A0` | `0x637EFD`, `createTranslationGameMessage(wchar_t const*, int×6, short, short, SpriteRec*)` | "Mapped by disassembly: translations" | measured (by disassembly) |
 | `hd_build_fn` | `+0x88480` | `0x54DA05`, `generateText(float, float, std::wstring, GameFont*, SpriteString*, bool)` | "Mapped by disassembly: translations" | measured (by disassembly) |
 | `wstring_new_fn` | `+0x17BD0` | `0x492582`, `std::__cxx11::wstring::basic_string<std::allocator<wchar_t>>(wchar_t const*, std::allocator<wchar_t> const&)` (weak); destructor `0x492556` | "Mapped by disassembly: translations" | measured (by disassembly) as the role; **not the same function** |
-| `sprite_loadout` | none (B4: `+0xD27010`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
-| `sprite_random` | none (B4: `+0xDFFF01`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
-| `sprite_apply_fn` | none (B4: `+0x94FD0`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
-| `sprite_colors` | none (B4: `+0xC0FFD8`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). The Linux helper leaves it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
+| `sprite_loadout` | none (B4: `+0xD27010`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). 1.20's helper left it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
+| `sprite_random` | none (B4: `+0xDFFF01`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). 1.20's helper left it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
+| `sprite_apply_fn` | none (B4: `+0x94FD0`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). 1.20's helper left it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
+| `sprite_colors` | none (B4: `+0xC0FFD8`) | none | No counterpart looked for: the randomizer of 1.20 offers no character sprite (B1 reads no sprite mods: `docs/re/builds.md`; a text search of the B1 Windows exe copy, 2026-12-31, found neither `CHANGE SPRITE` nor `Alt Sprites`; that the Linux binary has none either is inferred, not searched). 1.20's helper left it null, and a new game's sprite to the game | not applicable (1.20, inferred) |
 
 Every target in `client/patterns.py` but `sprite_loadout`, `sprite_random`, `sprite_apply_fn`
 and `sprite_colors` has a Linux counterpart: the first rows from `LoadGame`,

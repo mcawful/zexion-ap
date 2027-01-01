@@ -233,7 +233,7 @@ def token_paths(
     found: list[Path] = []
     inner = _data_home(_game_environment(game.pid, proc))
     if inner is not None:
-        found.append(proc / str(game.pid) / "root" / str(inner).lstrip("/") / TOKEN_FILE)
+        found.append(_as_the_game_sees(game.pid, inner, proc) / TOKEN_FILE)
     own = _data_home(environ)
     if own is not None:
         found.append(own / TOKEN_FILE)
@@ -241,6 +241,27 @@ def token_paths(
     found.append(home / FLATPAK_STEAM / ".local" / "share" / TOKEN_FILE)
     found.append(home / FLATPAK_STEAM / "data" / TOKEN_FILE)
     return list(dict.fromkeys(found))
+
+
+def _as_the_game_sees(pid: int, path: str | Path, proc: Path) -> Path:
+    """``path``, absolute as process ``pid`` sees it, through its own view of the file system
+    (``/proc/<pid>/root``): under Flatpak's Steam or the Steam Runtime's container that may not be
+    this client's."""
+    return proc / str(pid) / "root" / Path(path).as_posix().lstrip("/")
+
+
+def game_folders(game: LinuxGame, proc: Path = PROC) -> tuple[Path | None, Path | None]:
+    """The running game's folder and its data folder (``$XDG_DATA_HOME``, else
+    ``~/.local/share``, by the game's environment), both as the game sees them, each None where
+    it can't be told. The game's folder is its working directory: the game opens its files by
+    paths relative to it (docs/re/linux.md, "The player's sprite")."""
+    try:
+        cwd = os.readlink(proc / str(game.pid) / "cwd")
+    except OSError:
+        cwd = ""
+    folder = _as_the_game_sees(game.pid, cwd, proc) if cwd.startswith("/") else None
+    data = _data_home(_game_environment(game.pid, proc))
+    return folder, None if data is None else _as_the_game_sees(game.pid, data, proc)
 
 
 def _read_token(path: Path) -> tuple[str, float] | None:
@@ -542,6 +563,10 @@ class LinuxProcess:
         writes)."""
         with self._lock:
             return self._connection().request(text)
+
+    def game_folders(self) -> tuple[Path | None, Path | None]:
+        """The attached game's folder and data folder (``game_folders``)."""
+        return game_folders(self.game, self._proc)
 
     def alive(self) -> bool:
         """The game's pid still names the process attached to, and it has not exited."""

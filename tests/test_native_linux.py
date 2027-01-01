@@ -919,6 +919,67 @@ def test_a_new_game_queued_with_the_seeds_text_gets_the_seed(game: Game) -> None
         assert sock.recv(64) == b"data \x2a"  # the AP table written over the placement
 
 
+STANDARD_COLORS = bytes([40, 34, 14, 20, 61, 42, 57, 54, 26, 18, 16, 15, 37, 39, 30, 31])
+PACK_COLORS = bytes(63 - i for i in range(16))  # the stand-in's (fake_game.cpp, zap_load_sprite)
+NATU_COLORS = bytes(i + 20 for i in range(16))
+LAST_COLORS = bytes(i + 1 for i in range(16))  # in use before the new game
+
+
+@pytest.mark.parametrize("game", [HOOKTEST], indirect=True)
+@pytest.mark.parametrize(
+    "name, on, asked, taken, after",
+    [
+        ("Nyatu", False, [b"Nyatu"], PACK_COLORS, PACK_COLORS),
+        ("Nyatu", True, [b"Nyatu"], PACK_COLORS, PACK_COLORS),  # on already: loaded again
+        ("DEFAULT", True, [b"DEFAULT"], STANDARD_COLORS, NATU_COLORS),
+        ("DEFAULT", False, [b"DEFAULT"], STANDARD_COLORS, LAST_COLORS),
+        ("BrokenColors", True, [b"BrokenColors"], STANDARD_COLORS, NATU_COLORS),
+        ("NoSheet", True, [b"NoSheet", b"DEFAULT"], STANDARD_COLORS, NATU_COLORS),
+    ],
+    ids=["named", "on-already", "default", "default-none-on", "bad-colors", "no-sheet"],
+)
+def test_a_new_game_gets_the_seeds_sprite_and_the_players_choices_come_back(
+    game: Game, name: str, on: bool, asked: list[bytes], taken: bytes, after: bytes
+) -> None:
+    # The seed's sprite goes on for the queued new game by the game's own apply, with CHANGE
+    # SPRITE's RANDOM choice held off until the new-game routine has run; the standard look gets
+    # the standard colors, and the player's preference comes back after.
+    at = config_addresses()
+    loadout = stand_in("gCurrentCustomSprite")
+    random = stand_in("gCustomSpritePreferences") + 0x31
+    colors = stand_in("gPreferences") + 0x218
+    with game.connect() as sock:
+
+        def write(address: int, data: bytes) -> None:
+            assert ask(sock, f"write {address:#x} {data.hex()}") == f"written {len(data)}"
+
+        assert ask(sock, config_request(at)) == "ok"
+        if on:  # a sprite on, of the same name: loaded again all the same
+            write(loadout, name.encode() + b"\0")
+            write(loadout + 0x38, b"\x01")
+            write(loadout + 0x48, b"\x01")
+        write(random, b"\x01")
+        write(colors, LAST_COLORS)
+        assert ask(sock, f"{PLAN}\nsprite {name.encode().hex()}") == "armed"
+        write(at["rando_blob"] + 0x658, b"ABCDEFGH")
+        write(at["rando_marker"], b"\x01\x00")
+        write(at["transition_timer"], b"\x28\0\0\0")
+        write(stand_in("zap_press"), b"\x01")
+        status = wait_for(sock, "newgame_status", lambda r: r != "armed")
+        assert status == "applied slot 1"
+        picks = int.from_bytes(read_at(sock, stand_in("zap_sprite_picks"), 4), "little")
+        names = read_at(sock, stand_in("zap_sprite_names"), 4 * 33)
+        assert [names[33 * i : 33 * i + 33].rstrip(b"\0") for i in range(picks)] == asked
+        assert read_at(sock, stand_in("zap_sprite_magnus"), 4) == bytes(4)
+        assert read_at(sock, random, 1) == b"\0"  # held off while the new game is queued
+        assert read_at(sock, colors, 16) == taken  # what the new game copies into its save
+        assert read_at(sock, loadout + 0x38, 1) == bytes([name == "Nyatu"])
+        write(at["transition_timer"], bytes(4))  # the routine has run
+        frames_pass(sock)
+        assert read_at(sock, random, 1) == b"\x01"
+        assert read_at(sock, colors, 16) == after
+
+
 @pytest.mark.parametrize("game", [HOOKTEST], indirect=True)
 def test_hello_after_the_token_carries_the_language_the_game_shows(game: Game) -> None:
     # As the Windows helper's hello: "?" with nothing to read, "-" the default English, else the

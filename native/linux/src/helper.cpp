@@ -456,6 +456,13 @@ constexpr ConfigKey kConfigKeys[] = {
     // The text window's top cut, patched so tall popups' lines are cut right (text.h, TextCut).
     {"text_cut_code", &G::text_cut_code, 0, "_Z28setGameMessageStringClippingP9SpriteRecii",
      0x661},
+    // A new game's sprite (newgame.h): the loadout CHANGE SPRITE's apply fills, its RANDOM flag,
+    // that apply (name, loadout, magnus) and the color preference a new game copies into its save
+    // (docs/re/linux.md, "The player's sprite").
+    {"sprite_loadout", &G::sprite_loadout, zap::loadout::kSize, "gCurrentCustomSprite", 0},
+    {"sprite_random", &G::sprite_random, 1, "gCustomSpritePreferences", 0x31},
+    {"sprite_apply_fn", &G::sprite_apply_fn, 0, "_Z16loadCustomSpritePKcP18CustomSpriteStructc", 0},
+    {"sprite_colors", &G::sprite_colors, zap::colors::kCount, "gPreferences", 0x218},
 };
 constexpr size_t kConfigKeyCount = sizeof(kConfigKeys) / sizeof(kConfigKeys[0]);
 

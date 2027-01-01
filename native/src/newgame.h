@@ -27,9 +27,9 @@ struct NewGameAddresses {
     uint8_t* start_count = nullptr;       // int16: rooms in the start table
     uint8_t* start_cells = nullptr;       // int16 x, int16 y each
     uint8_t* start_flags = nullptr;       // a byte each
-    // The new game's sprite (NewGamePlan::player_sprite). Null where the helper has no such
-    // address (the Linux build): the sprite and its colors are then left to the game, and so
-    // where any of the four is missing.
+    // The new game's sprite (NewGamePlan::player_sprite). The sprite and its colors are left to
+    // the game where any of these four is missing (the Windows helper's are optional config keys;
+    // the Linux helper has all four by symbol, docs/re/linux.md, "The player's sprite").
     uint8_t* sprite_loadout = nullptr;  // the character loadout in use
     uint8_t* sprite_random = nullptr;   // a byte: CHANGE SPRITE's random choice is on
     // CHANGE SPRITE's pick: bool (*)(const uint8_t* name, uint8_t* loadout, bool magnus). False

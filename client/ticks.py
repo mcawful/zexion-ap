@@ -616,15 +616,13 @@ async def deathlink_tick(ctx: ZexionContext, step: session.Step) -> None:
     seed.death_retry_at = time.monotonic() + DEATH_RETRY_SECONDS
 
 
-NO_LINUX_SPRITES = (
-    "This seed names a Player Sprite, which the game's Linux build can't set: the option does "
-    "nothing there."
-)
-
-
 def sprite_folders(g) -> tuple[Path | None, Path | None]:
     """The running game's folder and its saves' folder, where sprites are looked for
-    (client/sprites.py)."""
+    (client/sprites.py); on Linux both as the game itself sees them (linux_helper.game_folders,
+    but ZEXION_SAVE_DIR for the saves' folder where set)."""
+    if game.on_linux(g):
+        folder, data_home = g.pm.game_folders()
+        return folder, sprites.linux_save_folder(data_home)
     handle = None if g is None else getattr(g.pm, "process_handle", None)
     folder = None if handle is None else native.game_folder(handle)
     return folder, sprites.save_folder()
@@ -639,7 +637,7 @@ def look_for_sprite(g, name: str) -> Future:
 
     def work() -> None:
         try:
-            look.set_result(sprites.find(name, *sprite_folders(g)))
+            look.set_result(sprites.find(name, *sprite_folders(g), linux=game.on_linux(g)))
         except BaseException as exc:  # raised again where the look is awaited
             look.set_exception(exc)
 
@@ -718,9 +716,6 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
     if conn is None:
         return
     g = ctx.game_conn
-    if conn.plan.player_sprite and game.on_linux(g) and not conn.sprite_said:
-        conn.sprite_said = True
-        logger.warning(NO_LINUX_SPRITES)
     if conn.newgame in (state.NewGame.DONE, state.NewGame.UNAVAILABLE):
         return
     if g is not None and not patterns.same_data(conn.data_build, g.build):
@@ -731,9 +726,7 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         plan = conn.plan
         build = start_table_build(ctx.game_conn)
         choice = offer_choice and not ctx.keep_randomizer and not conn.choice_refused
-        sprite = None
-        if not game.on_linux(g):
-            sprite = await seed_sprite(ctx, g)
+        sprite = await seed_sprite(ctx, g)
         text = None
         for offer in (True, False) if choice else (False,):  # ARCHIPELAGO, else RANDOMIZER
             try:

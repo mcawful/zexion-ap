@@ -97,6 +97,28 @@ def test_the_sites_the_helper_patches_hold_the_games_bytes(image: elf.Image) -> 
         assert image.read(at(image, "seen_marker_code") + site, 23) == test
 
 
+def test_a_new_games_sprite_is_where_the_game_reads_it(image: elf.Image) -> None:
+    loader = at(image, "sprite_apply_fn")
+    # Three arguments, as the helper calls it: name (rdi), loadout (rsi), magnus (edx, a byte).
+    assert image.read(loader + 0x10, 7) == b"\x48\x89\xbd\xb8\xfc\xff\xff"  # mov [rbp-0x348], rdi
+    assert image.read(loader + 0x17, 7) == b"\x48\x89\xb5\xb0\xfc\xff\xff"  # mov [rbp-0x350], rsi
+    assert image.read(loader + 0x1E, 8) == b"\x89\xd0\x88\x85\xac\xfc\xff\xff"  # mov al, edx
+
+    def target(site: int, size: int) -> int:
+        """Where the instruction of ``size`` bytes at ``site``, ending in a rip displacement,
+        points."""
+        (displacement,) = struct.unpack_from("<i", image.read(site + size - 4, 4))
+        return site + size + displacement
+
+    # The new-game routine: the color preference copied into the slot, then the sprite's name by
+    # the random choice, else the loadout's if it is chosen.
+    routine = image.symbol("_Z16StartNewGameExitv").value
+    assert target(routine + 0x14A, 7) == at(image, "sprite_colors")
+    assert target(routine + 0x16B, 7) == at(image, "sprite_random")
+    assert target(routine + 0x184, 7) == at(image, "sprite_loadout") + 0x38  # chosen
+    assert target(routine + 0x18F, 7) == at(image, "sprite_loadout")
+
+
 @pytest.mark.parametrize(
     ("key", "declaration"),
     [
