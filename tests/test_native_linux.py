@@ -31,7 +31,7 @@ BUILD = Path(os.environ.get("ZEXION_NATIVE_BUILD", ROOT / "native" / "build"))
 HELPER = BUILD / "libzexion_ap.so"
 HOOKTEST = BUILD / "libzexion_ap_hooktest.so"
 GAME = BUILD / "zap_fake_game"
-GAME_BAD = BUILD / "zap_fake_game_bad"  # one helper address outside the .bss
+GAME_BAD = BUILD / "zap_fake_game_bad"  # one helper address outside the writable data
 WRAPPER = BUILD / "libzap_swap_wrapper.so"  # another library's SDL_GL_SwapWindow, to go first
 MARKER = b"zexion-ap test marker"
 
@@ -143,10 +143,12 @@ class Game:
             self.proc.wait()
 
     def stop(self) -> tuple[int, str, str]:
-        """Its swaps that reached the stand-in SDL, and what it wrote."""
+        """Its swaps that reached the stand-in SDL, and what it wrote. Every swap it made answered
+        true: the helper passes SDL3's bool on."""
         self.proc.send_signal(signal.SIGTERM)
         out, err = self.proc.communicate(timeout=10)
-        match = re.search(r"swaps (\d+)", out)
+        match = re.search(r"swaps (\d+) failed (\d+)", out)
+        assert match is None or match.group(2) == "0", out
         return (int(match.group(1)) if match else -1), out, err
 
 
@@ -197,7 +199,38 @@ def test_the_helper_serves_counts_frames_and_passes_them_on(game: Game) -> None:
     swaps, _, err = game.stop()
     assert swaps >= later  # every frame call reached SDL
     assert "serving build test" in err
-    assert re.search(r"write: \d+ ranges, \d+ bytes allowed", err)  # what write may change
+    # What write may change: the stand-in's .bss (each writable segment's zero-filled part) but
+    # for its 16-byte hole, not a byte of the rest of its writable data.
+    allowed = re.search(r"write: \d+ ranges, (\d+) bytes allowed", err)
+    assert allowed and int(allowed.group(1)) == bss_size(GAME) - 16
+
+
+@pytest.mark.parametrize("game", [HOOKTEST], indirect=True)
+def test_the_helper_takes_the_games_versioned_swap(game: Game) -> None:
+    # 1.22's game references SDL3's SDL_GL_SwapWindow by its version: the stand-in does too, and
+    # the helper's unversioned definition takes that call.
+    assert stand_in_image().version_needs()["libSDL3.so.0"] == {"SDL3_0.0.0"}
+    with game.connect() as sock:
+        wait_for(sock, "ping", lambda r: int(r.split("frames=")[1]) > 5)
+        assert int(ask(sock, "ping").split("frames=")[1]) > 5
+
+
+@pytest.mark.parametrize("game", [HOOKTEST], indirect=True)
+def test_the_writable_data_the_helpers_own_addresses_lie_in_is_not_written(game: Game) -> None:
+    # gGameSoundManager is in .data in 1.22, so the helper's own data addresses may lie anywhere
+    # in the game's writable data. `write` stays bounded by its .bss: .data and the import slots,
+    # which the game calls through, are refused.
+    image = stand_in_image()
+    data = image.section(".data")
+    sounds = stand_in("gGameSoundManager")
+    assert data.addr <= sounds < data.addr + data.size
+    places = [sounds, data.addr, data.addr + data.size - 1]
+    places += [s.addr for s in image.sections if s.name in (".got", ".got.plt") and s.size]
+    with game.connect() as sock:
+        for address in places:
+            reply = ask(sock, f"write {address:#x} 00")
+            assert reply == "error not_in_the_game's_writable_data", (hex(address), reply)
+        assert read_at(sock, sounds, 1) == b"\x01"  # as the stand-in set it
 
 
 @pytest.mark.parametrize("game", [HOOKTEST], indirect=True)
@@ -354,7 +387,7 @@ def test_a_helper_of_another_build_is_not_trusted(game: Game) -> None:
     found = game.as_found()
     game.connect().close()
     other = linux_helper.LinuxGame(
-        found.pid, found.inner_pid, patterns.LinuxBuild("B1", "", "", "", ""), found.image
+        found.pid, found.inner_pid, patterns.LinuxBuild("B4", "", "", "", ""), found.image
     )
     with (
         pytest.raises(linux_helper.LinuxHelperError, match="another build"),
@@ -668,6 +701,22 @@ def stand_in_image(exe: Path = GAME) -> elf.Image:
     return elf.parse(exe.read_bytes())
 
 
+def bss_size(exe: Path) -> int:
+    """The zero-filled bytes of the program's writable segments (its program headers' PT_LOAD
+    with PF_W: p_memsz past p_filesz)."""
+    data = exe.read_bytes()
+    (at,), (entry, count) = (
+        struct.unpack_from("<Q", data, 0x20),
+        struct.unpack_from("<HH", data, 0x36),
+    )
+    total = 0
+    for i in range(count):
+        kind, flags, _, _, _, filed, loaded = struct.unpack_from("<IIQQQQQ", data, at + i * entry)
+        if kind == 1 and flags & 2:
+            total += loaded - filed
+    return total
+
+
 def config_request(at: dict[str, int]) -> str:
     """The ``config`` request for the addresses ``at`` (a stand-in game's, or a doctored copy):
     the client's targets', as the client sends them (client/linux_targets.py)."""
@@ -926,9 +975,10 @@ def test_a_config_that_disagrees_on_a_client_key_is_refused(game: Game) -> None:
 @pytest.mark.skipif(not GAME_BAD.is_file(), reason="no zap_fake_game_bad in the build")
 def test_an_address_that_fails_the_startup_check_configures_nothing(tmp_path: Path) -> None:
     # The helper checks each of its own addresses once, at start-up (read_own_symbols): here
-    # gCurrentRando is in .data, not the game's .bss. A client's config, though it agrees with the
-    # helper's reading, is refused with that reason, and the helper that would configure itself
-    # (the player pointer reads the player state) says so once and stays unconfigured.
+    # gCurrentRando is in .rodata, not in the game's writable data. A client's config, though it
+    # agrees with the helper's reading, is refused with that reason, and the helper that would
+    # configure itself (the player pointer reads the player state) says so once and stays
+    # unconfigured.
     with Game(HOOKTEST, tmp_path / "data", player=True, exe=GAME_BAD) as started:
         at = config_addresses(GAME_BAD)
         with started.connect() as sock:

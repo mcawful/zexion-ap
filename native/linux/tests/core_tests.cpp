@@ -34,10 +34,12 @@ void note(std::vector<unsigned char>& out, const char* name, uint32_t type,
 }
 
 void test_builds() {
-    check(identify_build("4c4416eed9e8a1fa1b373ae3b1badec33510fc90") != nullptr &&
-              std::strcmp(identify_build("4c4416eed9e8a1fa1b373ae3b1badec33510fc90"), "B1") == 0,
-          "B1's Linux binary is B1");
-    check(identify_build("4c4416eed9e8a1fa1b373ae3b1badec33510fc91") == nullptr,
+    check(identify_build("279aad225e9c6a4896d97d4ebccfd47f0515abd9") != nullptr &&
+              std::strcmp(identify_build("279aad225e9c6a4896d97d4ebccfd47f0515abd9"), "B4") == 0,
+          "1.22's Linux binary is B4");
+    check(identify_build("4c4416eed9e8a1fa1b373ae3b1badec33510fc90") == nullptr,
+          "1.20's, which an earlier release supports, is not known");
+    check(identify_build("279aad225e9c6a4896d97d4ebccfd47f0515abda") == nullptr,
           "another build id is not known");
     check(identify_build("") == nullptr, "no build id is not known");
 }
@@ -115,7 +117,7 @@ void test_writes() {
 // The token's gate (core.h): `hello` and the right `auth` pass, nothing else does.
 void test_gate() {
     State s;
-    s.build = "B1";
+    s.build = "B4";
     s.hooked = true;
     const std::string token(2 * kTokenBytes, 'a');
     const unsigned char bytes[3] = {0x00, 0x0f, 0xa5};
@@ -179,17 +181,17 @@ void test_write_ranges() {
 }
 
 // The filter that builds the real list (helper.cpp, set_client_writes) against the layout
-// docs/re/linux.md records for B1: gGameState at 0x9E7840, 0x8CCCF8 bytes, in .bss.
+// docs/re/linux.md records for 1.22: gGameState at 0xA06D00, 0x8CCCF8 bytes, in .bss.
 void test_keeping_ranges() {
-    const SymbolSpan state{0x9E7840, 0x8CCCF8};
+    const SymbolSpan state{0xA06D00, 0x8CCCF8};
     auto in_bss = [](uint64_t at, uint64_t size) {
-        return at >= 0x9E7000 && at + size <= 0x9E7840 + 0x8CCCF8 + 0x1000;
+        return at >= 0xA06000 && at + size <= 0xA06D00 + 0x8CCCF8 + 0x1000;
     };
     std::vector<Range> dropped;
     auto kept = keep_ranges(client_write_ranges(state.value), state, in_bss, dropped);
     check(kept.size() == 5 && dropped.empty(), "the recorded layout keeps all five");
-    check(within_ranges(kept, 0x9E7840 + 0x1CD50 + 0x108E, 1), "an item byte, as B1's address");
-    check(within_ranges(kept, 0x9FC83D, 1) && within_ranges(kept, 0x9FD3A1, 1),
+    check(within_ranges(kept, 0xA06D00 + 0x1CD50 + 0x108E, 1), "an item byte, as 1.22's address");
+    check(within_ranges(kept, 0xA1BCFD, 1) && within_ranges(kept, 0xA1C861, 1),
           "the map grid's and the cell states' first bytes, as the client's targets record them");
     dropped.clear();
     kept = keep_ranges(client_write_ranges(state.value), {state.value, 0x1000}, in_bss,
@@ -209,13 +211,13 @@ void test_replies() {
     check(reply_("hello", s, fake_read) ==
               std::string("zexion-ap ") + kVersion + " build=unknown hooked=0 platform=linux folder=0",
           "hello for an unknown build", reply_("hello", s, fake_read));
-    s.build = "B1";
+    s.build = "B4";
     s.hooked = true;
     s.folder = true;
     s.frames = 1234;
     check(reply_("hello", s, fake_read) ==
-              std::string("zexion-ap ") + kVersion + " build=B1 hooked=1 platform=linux folder=1",
-          "hello for B1", reply_("hello", s, fake_read));
+              std::string("zexion-ap ") + kVersion + " build=B4 hooked=1 platform=linux folder=1",
+          "hello for B4", reply_("hello", s, fake_read));
     check(reply_("ping", s, fake_read) == "pong frames=1234", "ping", reply_("ping", s, fake_read));
     check(reply_("callers", s, fake_read) == "callers", "callers before any frame call",
           reply_("callers", s, fake_read));

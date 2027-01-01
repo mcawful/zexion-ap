@@ -17,7 +17,7 @@ on 2026-11-16 and 2.0.0 on 2026-12-05, the last release so far. The version in t
 1.2.0 is for Windows only, with the two traps, other players' items kept collected and the OS
 Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
-**The Windows game is now 1.22** (the Linux build is not checked). 1.21 reached the owner's install
+**The game is now 1.22**, on Windows and on Linux. 1.21 reached the owner's install
 on 2026-12-11 and 1.22 after it, and the released mod (2.0.0) supports 1.20 (B1) only:
 [`docs/re/builds.md`](re/builds.md), "B2" and "B4". 3.0.0, for 1.22 only, is in progress and
 unreleased. On `develop`, the world's data and logic are 1.22's (build B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option; the client
@@ -27,9 +27,11 @@ Windows helper's code patches are written in B4's own bytes, each compared with 
 offline ([`docs/re/memory.md`](re/memory.md), "The helper's patches on B4"). A
 1.20 game is refused with a message naming 2.0.0. **B4 was first played on 2026-12-31**, and
 again on 2027-01-01 ([`docs/re/builds.md`](re/builds.md), "B4 in the game": what those runs
-covered, and what they did not). On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
-from a seed of `develop`'s, whose map differs, and takes one made by 2.0.0's APWorld as before
-("How it fits together", "The seed's data build").
+covered, and what they did not). On Linux, `develop`'s helper and client know 1.22's build alone
+too (its addresses from its own symbol table), and a 1.20 game is told to update or to use 2.0.0:
+**nothing has run in the game on Linux 1.22** (read from the binary and tried on stand-ins only,
+[`docs/re/linux.md`](re/linux.md), "Linux 1.22"), and a new game there gets no chosen sprite
+yet.
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
@@ -150,8 +152,8 @@ worlds/zexion/ → generation → slot data → client
   the client sends `DEFAULT`, the game's name for its standard look: with no line the new game
   would take the sprite the game last had on, which for ARCHIPELAGO is the last loaded save's,
   not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
-  once. The Linux build (1.20) has no character sprites: nothing is set, and a seed that names
-  one is told so once. The first build, which wrote the name into the game's loadout itself, ran
+  once. The Linux helper sets no sprite yet: nothing is set there, and a seed that names one is
+  told so once. The first build, which wrote the name into the game's loadout itself, ran
   in the game on 2027-01-01 and drew Hunter X in the wrong colors. With the call of the game's
   pick, new saves as Nyatu, as Hunter X and with the default look started in their own colors
   later that day ([`docs/re/builds.md`](re/builds.md), "B4 in the game"). Not run: putting back
@@ -180,8 +182,8 @@ worlds/zexion/ → generation → slot data → client
   Linux helper configures itself from the game's symbols instead (by name, once the binary's build
   id matches), also at every start with no client and no seed file read, so a fresh Linux machine
   or Steam Deck shows the title screen's lines on its first start. Stand-in tests only: neither is
-  run in the game from a first start (the Linux helper's configuring itself with no client ran on
-  a Steam Deck, 2026-12-05, whether as a first start not reported: "Platforms").
+  run in the game from a first start (2.0.0's Linux helper, on 1.20, configured itself with no
+  client on a Steam Deck, 2026-12-05, whether as a first start not reported: "Platforms").
 - **The offline files.** The client sends the helper a small file per seed it connects to (and,
   as a fallback should the helper's own scan fail, the addresses it found for this build); the
   helper keeps them in `%LOCALAPPDATA%\ZexionAP` (the Linux helper the seeds alone, under
@@ -244,8 +246,8 @@ How the helper works: [`native/README.md`](../native/README.md).
   SDL's place.
 - **B1**: Zexion 1.20 (Steam build 23943567), the build the released mod supports and every
   in-game run before 2026-12-31 was on. **B4**: Zexion 1.22 (Steam build 27802344), the build the
-  sources know on Windows, first run in the game on 2026-12-31 ([`docs/re/builds.md`](re/builds.md),
-  "B4 in the game").
+  sources know, on Windows (first run in the game on 2026-12-31: [`docs/re/builds.md`](re/builds.md),
+  "B4 in the game") and on Linux (not run yet: "B4 on Linux").
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right
   thing ([`docs/re/README.md`](re/README.md) defines it). A test on synthetic data is not that.
 
@@ -393,7 +395,7 @@ evidence are in the part of [`native/README.md`](../native/README.md) or the
 
 The mod is for both of the game's builds: Windows, and the native Linux build (below), with a
 helper of its own that runs every part of the Windows helper's but unloading and a new game's
-sprite (1.20 has none), run in the game on
+sprite (not yet), run in the game, on 1.20's Linux build, on
 2026-11-18 and 2026-11-19 (what ran, and what has not yet: below; run 3 (2026-11-20) then checked,
 in the game, the attach with the socket's token, the look's gate on the client's seed (#162), the
 file select's fixes, DeathLink's death count and the client's seed file and labels, and a release's
@@ -429,8 +431,10 @@ shows Linux, read 2026-11-16), which Steam runs by default on Linux and a Steam 
 is forced, in the Steam Linux Runtime 3.0, sniper (read from Steam's own mapping on the test PC,
 2026-11-20, and assumed elsewhere, as `re/builds.md`'s Status has it: a Deck's Properties showed
 "Steam Linux Runtime 3.0", 2026-11-16). Its binary, a fixed-address ELF executable that keeps its
-symbol table, and its data files, B1's, are recorded in `re/builds.md` ("B1 on Linux"), and every
-target of `client/patterns.py` mapped onto it in `re/linux.md`. It is supported: a release carries
+symbol table, and its data files, the Windows build's, are recorded in `re/builds.md` ("B4 on
+Linux"; 1.20's in "B1 on Linux"), and every target of `client/patterns.py` mapped onto it in
+`re/linux.md`. **The sources are for 1.22's build, which the mod has not run in: every in-game
+run named below was on 1.20's** (`re/linux.md`, "Linux 1.22"). It is supported: a release carries
 the Linux helper, built in the Steam Runtime's SDK ("Branches and releases"), and the setup guide
 gives its install ("Linux and Steam Deck"). The owner decided, 2026-11-20, that the guides say the
 mod works on Linux and the Steam Deck, and that problems on other setups are dealt with as players

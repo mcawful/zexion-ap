@@ -184,20 +184,11 @@ def test_a_seed_that_names_no_data_is_120s_and_fits_only_120s_games() -> None:
     del old["data_build"]
     conn = state.Connection.from_slot_data(old, team=0, slot=1)
     assert conn.data_build == patterns.OLD_DATA_BUILD
-    windows, linux = patterns.KNOWN_BUILDS[0], patterns.KNOWN_LINUX_BUILDS[0]
-    assert state.seed_build_line(conn.data_build, linux) is None
-    line = state.seed_build_line(conn.data_build, windows)
-    assert "made for Zexion 1.20 and this game is Zexion 1.22" in line
-    assert "won't be started as a new game" in line and "goes on as before" in line
-    assert "generated again with this release's Zexion APWorld" in line
-
-
-def test_a_122_seed_on_the_120_linux_build_is_not_for_it() -> None:
-    conn = state.Connection.from_slot_data(slot_data(), team=0, slot=1)
-    assert state.seed_build_line(conn.data_build, patterns.KNOWN_BUILDS[0]) is None
-    line = state.seed_build_line(conn.data_build, patterns.KNOWN_LINUX_BUILDS[0])
-    assert "made for Zexion 1.22 and this game is Zexion 1.20" in line
-    assert "Zexion AP 2.0.0's APWorld" in line
+    for build in (patterns.KNOWN_BUILDS[0], patterns.KNOWN_LINUX_BUILDS[0]):
+        line = state.seed_build_line(conn.data_build, build)
+        assert "made for Zexion 1.20 and this game is Zexion 1.22" in line
+        assert "won't be started as a new game" in line and "goes on as before" in line
+        assert "generated again with this release's Zexion APWorld" in line
 
 
 def test_a_seed_of_data_the_client_does_not_know_asks_for_a_newer_client() -> None:

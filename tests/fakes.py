@@ -1,4 +1,4 @@
-"""Stand-ins the tests share: a fake process and game.Game on it, a binary of B1's symbols, a
+"""Stand-ins the tests share: a fake process and game.Game on it, a binary of B4's symbols, a
 ``/proc``, helpers that answer by script and the client's context on Archipelago's stand-ins, and a
 seed's plan with a fresh randomizer save and the loaded section of a save of it (no game, no exe,
 no real save)."""
@@ -78,12 +78,12 @@ def pe_image(
 
 # The symbols ``elf_image`` gives by default: (name, address, size, type, defined).
 ELF_SYMBOLS = [
-    ("gGameState", 0x9E7840, 0x8CCCF8, 1, True),
-    ("gCurrentSaveGame", 0x14945A0, 4, 1, True),
+    ("gGameState", 0xA06D00, 0x8CCCF8, 1, True),
+    ("gCurrentSaveGame", 0x14D5738, 4, 1, True),
     ("_Z10PlaySoundi", 0x412340, 0x80, 2, True),
     ("SDL_GL_SwapWindow", 0, 0, 2, False),
 ]
-ELF_BUILD_ID = bytes.fromhex("4c4416eed9e8a1fa1b373ae3b1badec33510fc90")
+ELF_BUILD_ID = bytes.fromhex("279aad225e9c6a4896d97d4ebccfd47f0515abd9")
 
 
 def elf_image(
@@ -184,113 +184,114 @@ def verneed_image(needs: list[tuple[str, list[str]]], cut: int = 0) -> bytes:
     return bytes(body)
 
 
-# --- a binary of B1's symbols ------------------------------------------------------------------
+# --- a binary of 1.22's symbols (B4) ------------------------------------------------------------
 
-# B1's symbols the targets name: (name, address, size).
-B1_SYMBOLS = [
-    ("gGameState", 0x9E7840, 0x8CCCF8),
-    ("gCurrentRando", 0x12F6E00, 0x908),
-    ("gSaveGames", 0x14945C0, 30 * 0x9408),
-    ("gCursorMode", 0x12F9901, 1),
-    ("gExitDelay", 0x12F570C, 4),
-    ("gCurrentSaveGame", 0x14945A0, 4),
-    ("gMainCharacterSpriteP", 0x12B4578, 8),
+# B4's symbols the targets name: (name, address, size).
+B4_SYMBOLS = [
+    ("gGameState", 0xA06D00, 0x8CCCF8),
+    ("gCurrentRando", 0x1316340, 0x908),
+    ("gSaveGames", 0x14D5740, 30 * 0x9408),
+    ("gCursorMode", 0x1318E41, 1),
+    ("gExitDelay", 0x1314C4C, 4),
+    ("gCurrentSaveGame", 0x14D5738, 4),
+    ("gMainCharacterSpriteP", 0x12D3A38, 8),
 ]
 
 
-# The rest of B1's symbols the Linux helper's own table (native/linux/src/helper.cpp, kConfigKeys)
-# names: (name, address, size, type). With B1_SYMBOLS they give each row's address on B1, which
-# docs/re/linux.md's Lookup records (tests/test_linux_targets.py).
-B1_HELPER_SYMBOLS = [
-    ("gRandoPreferences", 0x12F6CE0, 0x114, 1),
-    ("gExitActionP", 0x12F5710, 8, 1),
-    ("_Z16StartNewGameExitv", 0x563363, 0x200, 2),
-    ("_Z13generateRandov", 0x5ABD55, 0x200, 2),
-    ("rStartingLocationCount", 0x9E0C40, 2, 1),
-    ("rStartingLocations", 0x9E0B40, 0x100, 1),
-    ("rStartingLocationCage", 0x9E0C60, 0x40, 1),
-    ("gLastGameMenuP", 0x12F5700, 8, 1),
-    ("_Z14RandomizerMenuv", 0x6021B1, 0x100, 2),
-    ("_Z18StandardMenuActionP12GameMenuItemi", 0x58B8CB, 0x100, 2),
-    ("_Z16FrameWrapOrArrowP12GameMenuItemi", 0x56ED11, 0x100, 2),
-    ("_Z9forceSeedv", 0x5AF50F, 0x100, 2),
-    ("gCurrentTranslation", 0x12B4840, 0x40150, 1),
-    ("gPowerUpDefs", 0x16DA0B8, 8, 1),
-    ("gPreferences", 0x12F5A00, 0xE70, 1),
-    ("gGameSoundManager", 0x9E6F60, 0x8C8, 1),
-    ("gTranslationGameMessages", 0x12F49A0, 0x8E0, 1),
-    ("_Z17createGameMessagePKciiiiii", 0x631C5B, 0x100, 2),
-    ("_Z13PlayGameSoundP16GameSoundManagersffffss", 0x4D0398, 0x100, 2),
-    ("_Z19updateNumberDisplayP13NumberDisplaydb", 0x4A2E9F, 0x100, 2),
-    ("_Z29updateNumberDisplayVisibilityP12PlayerStruct", 0x51773F, 0x100, 2),
-    ("_Z15updateEnergyBarP12PlayerStructb", 0x518CB2, 0x100, 2),
-    ("_Z19updateWeaponDisplayP12PlayerStruct", 0x4F0231, 0x100, 2),
-    ("_Z16setSpritePalettehs", 0x4953EE, 0x100, 2),
-    ("gSpriteWorldP", 0x9E6F50, 8, 1),
-    ("_Z17playerCollideProcP10CollideRecS0_P6dPointc", 0x64086D, 0x401B, 2),
-    ("gSpriteDrawProcs", 0x12F7E40, 0x208, 1),
-    ("gMasterSpritesP", 0x14937E8, 8, 1),
-    ("gAreaEvents", 0x16DA010, 8, 1),
-    ("gAreaEventCount", 0x16DA008, 2, 1),
-    ("gAreaEventProcs", 0x12F87A0, 0x180, 1),
-    ("gEditorMode", 0x12B456E, 1, 1),
-    ("_Z10weaponCoolP12PlayerStruct", 0x5074F6, 0x1293, 2),
-    ("gMoveProcs", 0x12F79A0, 0x4A0, 1),
-    ("_Z15PowerUpMoveProcP9SpriteRec", 0x53D3E4, 0xDFA, 2),
-    ("_Z17alterSpriteStringP9SpriteRecPKcii", 0x566E1F, 0xDC, 2),
-    ("gSmallTextCount", 0x16DA0D8, 2, 1),
-    ("gPowerUpDefCount", 0x16DA0AA, 2, 1),
-    ("_Z28createTranslationGameMessagePKwiiiiiissP9SpriteRec", 0x637EFD, 0x62E, 2),
+# The rest of B4's symbols the Linux helper's own table (native/linux/src/helper.cpp, kConfigKeys)
+# names: (name, address, size, type). With B4_SYMBOLS they give each row's address on B4, which
+# docs/re/linux.md's Lookup records (tests/test_linux_targets.py). A function's size here is not
+# the game's.
+B4_HELPER_SYMBOLS = [
+    ("gRandoPreferences", 0x1316220, 0x114, 1),
+    ("gExitActionP", 0x1314C50, 8, 1),
+    ("_Z16StartNewGameExitv", 0x5740FB, 0x200, 2),
+    ("_Z13generateRandov", 0x5C7C02, 0x200, 2),
+    ("rStartingLocationCount", 0x9F7580, 2, 1),
+    ("rStartingLocations", 0x9F7480, 0x100, 1),
+    ("rStartingLocationCage", 0x9F75A0, 0x40, 1),
+    ("gLastGameMenuP", 0x1314C40, 8, 1),
+    ("_Z14RandomizerMenuv", 0x62CB3B, 0x100, 2),
+    ("_Z18StandardMenuActionP12GameMenuItemi", 0x5A495B, 0x100, 2),
+    ("_Z16FrameWrapOrArrowP12GameMenuItemi", 0x57FBFF, 0x100, 2),
+    ("_Z9forceSeedv", 0x5CB3BC, 0x100, 2),
+    ("gCurrentTranslation", 0x12D3D80, 0x40150, 1),
+    ("gPowerUpDefs", 0x171B238, 8, 1),
+    ("gPreferences", 0x1314F40, 0xE70, 1),
+    ("gGameSoundManager", 0x6D2B20, 0x8B8, 1),
+    ("gTranslationGameMessages", 0x1313EE0, 0x8E0, 1),
+    ("_Z17createGameMessagePKciiiiii", 0x65E1FD, 0x100, 2),
+    ("_Z13PlayGameSoundP16GameSoundManagersffffss", 0x4961FF, 0x100, 2),
+    ("_Z19updateNumberDisplayP13NumberDisplaydb", 0x4BA351, 0x100, 2),
+    ("_Z29updateNumberDisplayVisibilityP12PlayerStruct", 0x51C158, 0x100, 2),
+    ("_Z15updateEnergyBarP12PlayerStructb", 0x51D6CB, 0x100, 2),
+    ("_Z19updateWeaponDisplayP12PlayerStruct", 0x4F498C, 0x100, 2),
+    ("_Z16setSpritePalettehs", 0x4AC86D, 0x100, 2),
+    ("gSpriteWorldP", 0xA06CF0, 8, 1),
+    ("_Z17playerCollideProcP10CollideRecS0_P6dPointc", 0x66F6A0, 0x401B, 2),
+    ("gSpriteDrawProcs", 0x1317380, 0x220, 1),
+    ("gMasterSpritesP", 0x14B2D28, 8, 1),
+    ("gAreaEvents", 0x171B190, 8, 1),
+    ("gAreaEventCount", 0x171B188, 2, 1),
+    ("gAreaEventProcs", 0x1317CE0, 0x180, 1),
+    ("gEditorMode", 0x12D3A2E, 1, 1),
+    ("_Z10weaponCoolP12PlayerStruct", 0x50BCBF, 0x1293, 2),
+    ("gMoveProcs", 0x1316EE0, 0x4A0, 1),
+    ("_Z15PowerUpMoveProcP9SpriteRec", 0x541E87, 0xDFA, 2),
+    ("_Z17alterSpriteStringP9SpriteRecPKcii", 0x563F06, 0xDC, 2),
+    ("gSmallTextCount", 0x171B258, 2, 1),
+    ("gPowerUpDefCount", 0x171B22A, 2, 1),
+    ("_Z28createTranslationGameMessagePKwiiiiiissP9SpriteRec", 0x6644D3, 0x62E, 2),
     (
         "_Z12generateTextffNSt7__cxx1112basic_stringIwSt11char_traitsIwESaIwEEE"
         "P8GameFontP12SpriteStringb",
-        0x54DA05,
+        0x555679,
         0x33C5,
         2,
     ),
-    ("gSmallTexts", 0x16DA0E0, 8, 1),
-    ("_Z13EquipmentMenuv", 0x5E32FB, 0x40C3, 2),
-    ("_Z14EquipmentFrameP12GameMenuItemi", 0x572842, 0x2D66, 2),
-    ("_Z16moveGameMenuItemP9SpriteReciib", 0x56BF2E, 0x169, 2),
-    ("_Z16moveSpriteStringP9SpriteRecii", 0x568526, 0x15E, 2),
+    ("gSmallTexts", 0x171B260, 8, 1),
+    ("_Z13EquipmentMenuv", 0x6004C3, 0x40C3, 2),
+    ("_Z14EquipmentFrameP12GameMenuItemi", 0x583730, 0x2D66, 2),
+    ("_Z16moveGameMenuItemP9SpriteReciib", 0x57CCEE, 0x169, 2),
+    ("_Z16moveSpriteStringP9SpriteRecii", 0x57928E, 0x15E, 2),
     (
         "_Z18createGameMenuItemPKciP8GameMenuPFvP12GameMenuItemiEPFvvEPvS9_iP5sRect",
-        0x56BD34,
+        0x57CAE3,
         0x1FA,
         2,
     ),
-    ("_Z20SWChangeMasterSpriteP9SpriteRecS0_", 0x4CD979, 0x27D, 2),
-    ("_Z11addGameMenuP8GameMenu", 0x56CC09, 0x7E, 2),
-    ("_Z9PauseGamev", 0x6189E2, 0xC2B, 2),
-    ("_Z22refreshPauseFromOptionP14GameMenuScreen", 0x618777, 0x26B, 2),
-    ("gExitActions", 0x12F5720, 0x80, 1),
-    ("_Z17PlayerDestructionP9SpriteRecc", 0x51C15C, 0x11BF, 2),
-    ("_Z10AssistMenuv", 0x6081F1, 0xFBE, 2),
-    ("gStatsSpriteLayerP", 0x12B46C0, 0x8, 1),
-    ("_Z15newSpriteStringPKcii", 0x5588CD, 0x39D, 2),
-    ("_Z15addSpriteStringP9SpriteRec", 0x569651, 0xBD, 2),
-    ("gSavedRandos", 0x16BF7C0, 0x10EF0, 1),
-    ("_Z14EndingCutscenev", 0x55AB11, 0x7D2, 2),
-    ("gLargeTextCount", 0x16DA0DA, 0x2, 1),
-    ("_Z20SaveGamePlayerCursorP12GameMenuItemi", 0x576BB1, 0xA6D, 2),
-    ("_Z18SaveGameMenuActionP12GameMenuItemi", 0x59B85E, 0x146A, 2),
-    ("_Z18CopyGameMenuActionP12GameMenuItemi", 0x5B1B09, 0x17EF, 2),
-    ("_Z19ClearGameMenuActionP12GameMenuItemi", 0x5B0A65, 0x10A4, 2),
-    ("_Z28setGameMessageStringClippingP9SpriteRecii", 0x568FB6, 0x69B, 2),
+    ("_Z20SWChangeMasterSpriteP9SpriteRecS0_", 0x4ECB3B, 0x27D, 2),
+    ("_Z11addGameMenuP8GameMenu", 0x57DAC9, 0x7E, 2),
+    ("_Z9PauseGamev", 0x643768, 0xC2B, 2),
+    ("_Z22refreshPauseFromOptionP14GameMenuScreen", 0x6434FD, 0x26B, 2),
+    ("gExitActions", 0x1314C60, 0x80, 1),
+    ("_Z17PlayerDestructionP9SpriteRecc", 0x520BA9, 0x11BF, 2),
+    ("_Z10AssistMenuv", 0x632E4E, 0xFBE, 2),
+    ("gStatsSpriteLayerP", 0x12D3B80, 8, 1),
+    ("_Z15newSpriteStringPKcii", 0x565A76, 0x39D, 2),
+    ("_Z15addSpriteStringP9SpriteRec", 0x57A3B9, 0xBD, 2),
+    ("gSavedRandos", 0x1700940, 0x10EF0, 1),
+    ("_Z14EndingCutscenev", 0x568E96, 0x8CE, 2),
+    ("gLargeTextCount", 0x171B25A, 2, 1),
+    ("_Z20SaveGamePlayerCursorP12GameMenuItemi", 0x587A9F, 0xA6D, 2),
+    ("_Z18SaveGameMenuActionP12GameMenuItemi", 0x5B7C97, 0x146A, 2),
+    ("_Z18CopyGameMenuActionP12GameMenuItemi", 0x5CD9B6, 0x17EF, 2),
+    ("_Z19ClearGameMenuActionP12GameMenuItemi", 0x5CC912, 0x10A4, 2),
+    ("_Z28setGameMessageStringClippingP9SpriteRecii", 0x579D1E, 0x69B, 2),
 ]
 
 
-def b1_values() -> dict[str, int]:
-    """Every B1 symbol the helper's table or the client's targets name, by name: its address."""
-    return {n: v for n, v, *_ in B1_SYMBOLS + B1_HELPER_SYMBOLS}
+def b4_values() -> dict[str, int]:
+    """Every B4 symbol the helper's table or the client's targets name, by name: its address."""
+    return {n: v for n, v, *_ in B4_SYMBOLS + B4_HELPER_SYMBOLS}
 
 
-def b1_like(drop: str = "", sizes: dict[str, int] | None = None) -> elf.Image:
-    """A binary with B1's symbols the targets name."""
+def b4_like(drop: str = "", sizes: dict[str, int] | None = None) -> elf.Image:
+    """A binary with B4's symbols the targets name."""
     sizes = sizes or {}
     symbols = [
         (name, value, sizes.get(name, size), 1, True)
-        for name, value, size in B1_SYMBOLS
+        for name, value, size in B4_SYMBOLS
         if name != drop
     ]
     return elf.parse(elf_image(symbols=symbols))
@@ -558,13 +559,13 @@ class Answering:
 
 
 class LinuxPm(Answering):
-    """The game's Linux helper connection (linux_helper.LinuxProcess) on B1's symbols: answers by
+    """The game's Linux helper connection (linux_helper.LinuxProcess) on B4's symbols: answers by
     ``replies`` (``config`` "ok" unless scripted, any other request an unknown one), counts the
     connections made and let go. ``token_path``: where the helper's token was found."""
 
     def __init__(self, replies: dict | None = None) -> None:
         super().__init__({"config": "ok", **(replies or {})}, default="error unknown request")
-        self.game = types.SimpleNamespace(image=b1_like())
+        self.game = types.SimpleNamespace(image=b4_like())
         self.connection = 1  # the connections made
         self.connected = True
         self.disconnects = 0

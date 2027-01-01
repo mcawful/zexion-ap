@@ -59,7 +59,7 @@ constexpr float kPitch = -1.0f;
 // `ailments_wave_code`), each from its first test's load of the word to its second test's jump.
 // The bytes it checks are B4's but the loads' 32-bit displacements, which the helper checks
 // lead to the configured `ailments` instead (trap.cpp, ailments_reads). The Linux build's
-// unoptimized code has the same tests in another shape (`weaponCool`, 0x507FCB and 0x50805B:
+// unoptimized code has the same tests in another shape (`weaponCool` +0xAD5 and +0xB65:
 // docs/re/linux.md, `ailments_hit_code`, `ailments_wave_code`).
 struct Jumps {
     size_t first, second;  // the two jne's opcode bytes
@@ -71,8 +71,8 @@ constexpr size_t kWavePatchSize = 0x29;  // 0x229B4E to 0x229B77
 constexpr Jumps kHitJumps = {0x0B, 0x28, {0x00, 0x18}};
 constexpr Jumps kWaveJumps = {0x0B, 0x27, {0x00, 0x1C}};
 #else
-constexpr size_t kHitPatchSize = 0x35;   // 0x507FCB to 0x507FFF
-constexpr size_t kWavePatchSize = 0x38;  // 0x50805B to 0x508092
+constexpr size_t kHitPatchSize = 0x35;   // weaponCool +0xAD5
+constexpr size_t kWavePatchSize = 0x38;  // weaponCool +0xB65
 constexpr Jumps kHitJumps = {0x0B, 0x33, {0x00, 0x28}};
 constexpr Jumps kWaveJumps = {0x0B, 0x36, {0x00, 0x2B}};
 #endif

@@ -228,7 +228,7 @@ void build(const GameAddresses& a, BYTE* label, std::wstring_view text, double x
 #else
     // The helper's own libstdc++ string, of the same layout as the game's (GCC's, the
     // __cxx11 ABI), on the same heap (malloc): built here, destroyed here, as the game's callers
-    // do (0x6382E0, then ~basic_string at 0x63832F).
+    // do (createTranslationGameMessage +0x3E3, then ~basic_string at +0x432).
     std::wstring string(text);
     void* wide = &string;
 #endif
@@ -362,8 +362,8 @@ constexpr size_t kGlyphEntry = 0x20;
 using GlyphField = int32_t;
 #else
 // The Linux build's records are 0x40 bytes (loadGameFont: calloc(count, 0x40)), the two fields
-// 64-bit at +0x10 and +0x20 (generateText, 0x54EEBC to 0x54EF73: docs/re/linux.md, "Mapped by
-// disassembly: the helper's translated text").
+// 64-bit at +0x10 and +0x20 (generateText +0x14DC to +0x1566; docs/re/linux.md, "Mapped by
+// disassembly: the helper's translated text", is 1.20's record of it).
 constexpr ptrdiff_t kGlyphFrom = 0x10, kGlyphTo = 0x20;
 constexpr size_t kGlyphEntry = 0x40;
 using GlyphField = int64_t;

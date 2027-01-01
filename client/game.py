@@ -400,7 +400,7 @@ class Game:
         except linux_helper.GameNotFound as exc:
             raise GameNotRunning(str(exc)) from exc
         except linux_helper.UnknownLinuxBuild as exc:
-            raise UnknownBuild(str(exc)) from exc
+            raise UnknownBuild(str(exc), exc.player or UNSUPPORTED) from exc
         except linux_helper.LinuxHelperError as exc:
             raise GameError(str(exc)) from exc
         try:

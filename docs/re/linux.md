@@ -1,32 +1,185 @@
 # The Linux build
 
-Zexion's Linux binary (`builds.md`, "B1 on Linux") against what `memory.md` records for the
-Windows exe. The Linux binary keeps its symbol table and loads at fixed addresses, so a global
-is found by its name and a field by its offset from that name; the Windows exe has neither, so
-its targets were found by byte pattern. Every address on this page is a link address of the
-Linux binary, which is where it is at run time (it is `ET_EXEC`; seen in the game: "Read from
-the running game").
+Zexion's Linux binary against what `memory.md` records for the Windows exe. The Linux binary
+keeps its symbol table and loads at fixed addresses, so a global is found by its name and a field
+by its offset from that name; the Windows exe has neither, so its targets were found by byte
+pattern. Every address on this page is a link address of the Linux binary, which is where it is at
+run time (it is `ET_EXEC`; seen in the game on 1.20: "Read from the running game").
 
-Every target of `client/patterns.py` is mapped but the four of a new game's sprite, which 1.20
-has no use for. Most facts here are from the binary on disk;
-"Read from the running game" records what has been read from the game itself on 2026-11-18 (through
-the Linux helper, `native/README.md`), "Seen in the running game, 2026-11-19" and "…, 2026-11-20"
-what the owner saw on the 19th and the 20th, "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test
-build)" what the owner reported of 2.0.0's test build, and "Reading the running game" is from the test PC and a stand-in
-game. The disassembly is GNU `objdump -d -C
--M intel` of a copy in `lab/linux-b1/` (`all.asm`), which names each rip-relative operand as
-`symbol+offset`.
+The page records two builds. "Lookup: targets" and "Linux 1.22" are of the 1.22 binary (`builds.md`,
+"B4 on Linux"), the one the helper and the client support: **from the binary on disk and stand-in
+tests only, not run in the game**. Everything under "B1's record (1.20)" is of the 1.20 binary
+(`builds.md`, "B1 on Linux"), whose support ended with Zexion AP 2.0.0: there "Read from the running
+game" records what was read from the game itself on 2026-11-18 (through the Linux helper,
+`native/README.md`), "Seen in the running game, 2026-11-19" and "…, 2026-11-20" what the owner saw,
+"Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test build)" what the owner reported of 2.0.0's test
+build, and "Reading the running game" is from the test PC and a stand-in game. B1's disassembly is
+GNU `objdump -d -C -M intel` of a copy in `lab/linux-b1/` (`all.asm`), which names each
+rip-relative operand as `symbol+offset`.
 
 ## Lookup: targets
+
+Each Windows target in `client/patterns.py`, where it is on Linux on 1.22 (B4), the symbol and offset
+there, and how sure. The symbols are read from the 1.22 binary's symbol table; an offset from a
+symbol is as on B1 unless "Linux 1.22" says otherwise, which also says how the offsets inside the
+symbols were checked on B4. `+0x...` under "Windows (B4)" is the Windows offset of `patterns.py`'s
+`Target.rvas`. `tests/test_patterns.py` fails while a target has no row here. The Linux helper's own
+table (`native/linux/src/helper.cpp`, `kConfigKeys`, with `kClientOnly`) is these rows' symbols and
+offsets: `tests/test_linux_targets.py` checks that each of its keys is a measured row, and that the
+client's `TARGETS` (what a client's `config` carries, for the helper to check) agree with it.
+
+| Target | Windows (B4) | Linux (B4) | Symbol and offset | Status |
+|---|---|---|---|---|
+| `map_grid` | `+0x31436D` | `0xA1BCFD` | `gGameState+0x14FFD` | measured (by disassembly) |
+| `cell_state` | `+0x314ED1` | `0xA1C861` | `gGameState+0x15B61` | measured (by disassembly) |
+| `inventory` | `+0x31D14E` | `0xA24ADE` | `*gMainCharacterSpriteP+0x108E` (the pointer reads `gGameState+0x1CD50`, so `gGameState+0x1DDDE`) | measured (by disassembly) |
+| `pickup_counter` | `+0x2FFE38` | `0xA077C8` | `gGameState+0xAC8` | measured (by disassembly) |
+| `pickup_list` | `+0x2FFE50` | `0xA077E0` | `gGameState+0xAE0` | measured (by disassembly) |
+| `rando_blob` | `+0xC0D3A0` | `0x1316340` | `gCurrentRando` | measured (by disassembly) |
+| `slot_array` | `+0xE00ED0` | `0x14D5740` | `gSaveGames` | measured (by disassembly) |
+| `menu_state` | `+0xBCCBD6` | `0x1318E41` | `gCursorMode` | measured (by disassembly) |
+| `save_loaded` | `+0x2FFE3A` | `0xA077CA` | `gGameState+0xACA` | measured (by disassembly) |
+| `rando_marker` | `+0x312AA8` | `0xA1A438` | `gGameState+0x13738` | measured (by disassembly) |
+| `message_fn` | `+0x1F31C0` | `0x65E1FD` | `createGameMessage()` | measured (by disassembly) |
+| `sound_fn` | `+0x246E70` | `0x4961FF` | `PlayGameSound()` | measured (by disassembly) |
+| `sound_system` | `+0x2900C0` | `0x6D2B20` | `gGameSoundManager` (`.data` on 1.22) | measured (by disassembly) |
+| `hud_number_fn` | `+0x2526D0` | `0x4BA351` | `updateNumberDisplay()` | measured (by disassembly) |
+| `hud_layout_fn` | `+0x232F60` | `0x51C158` | `updateNumberDisplayVisibility()` | measured (by disassembly) |
+| `energy_hud_fn` | `+0x234AE0` | `0x51D6CB` | `updateEnergyBar()` | measured (by disassembly) |
+| `weapon_strip_fn` | `+0x219AD0` | `0x4F498C` | `updateWeaponDisplay()` | measured (by disassembly) |
+| `suit_color_fn` | `+0x24A910` | `0x4AC86D` | `setSpritePalette()` | measured (by disassembly) |
+| `item_records` | `+0xC0CD38` | `0x171B238` | `gPowerUpDefs` | measured (by disassembly) |
+| `last_message` | `+0x3126C0` | `0xA1A050` | `gGameState+0x13350` | measured (by disassembly) |
+| `weapon_strip_gate` | `+0xC0FF9D` | `0x131511D` | `gPreferences+0x1DD` | measured (by disassembly) |
+| `transition_fn` | `+0xC10C30` | `0x1314C50` | `gExitActionP` | measured (by disassembly) |
+| `transition_timer` | `+0xD26550` | `0x1314C4C` | `gExitDelay` | measured (by disassembly) |
+| `flags` | `+0x2FF45D` | `0xA06DED` | `gGameState+0xED` | measured (by disassembly) |
+| `event_table` | `+0xD26560` | `0x171B190` | `gAreaEvents` | measured (by disassembly) |
+| `event_count` | `+0xE000B8` | `0x171B188` | `gAreaEventCount` | measured (by disassembly) |
+| `text_table` | `+0x2FF358` | `0x171B260` | `gSmallTexts` | measured (by disassembly) |
+| `equipment_fn` | `+0x15A4C0` | `0x6004C3` | `EquipmentMenu()` | measured (by disassembly) |
+| `equip_panel_fn` | `+0xBACB0` | `0x583730` | `EquipmentFrame()` | measured (by disassembly) |
+| `widget_move_fn` | `+0xB2CF0` | `0x57CCEE` | `moveGameMenuItem()` | measured (by disassembly) |
+| `text_place_fn` | `+0xAFD70` | `0x57928E` | `moveSpriteString()` | measured (by disassembly) |
+| `widget_new_fn` | `+0xB2B00` | `0x57CAE3` | `createGameMenuItem()` | measured (by disassembly) |
+| `sprite_sheet_fn` | `+0x77370` | `0x4ECB3B` | `SWChangeMasterSprite()` | measured (by disassembly) |
+| `panel_link_fn` | `+0xB4150` | `0x57DAC9` | `addGameMenu()` | measured (by disassembly) |
+| `text_set_fn` | `+0x98990` | `0x563F06` | `alterSpriteString()` | measured (by disassembly) |
+| `routine_table` | `+0x2FF2C0` | `0x1314C60` | `gExitActions` | measured (by disassembly) |
+| `fade` | `+0x3127B8` | `0xA1A148` | `gGameState+0x13448` | measured (by disassembly) |
+| `fade_level` | `+0x312C13` | `0xA1A5A3` | `gGameState+0x138A3` | measured (by disassembly) |
+| `keys_branch` | `+0x1D0DF7` | `0x643804` | `PauseGame()+0x9C` | measured (by disassembly) |
+| `options_back_fn` | `+0x1D0A90` | `0x6434FD` | `refreshPauseFromOption()` | measured (by disassembly) |
+| `rando_slots` | `+0xF18380` | `0x1700940` | `gSavedRandos` | measured (by disassembly) |
+| `text_new_fn` | `+0x9A040` | `0x565A76` | `newSpriteString()` | measured (by disassembly) |
+| `text_link_fn` | `+0xB09F0` | `0x57A3B9` | `addSpriteString()` | measured (by disassembly) |
+| `draw_layer` | `+0xC10C58` | `0x12D3B80` | `gStatsSpriteLayerP` | measured (by disassembly) |
+| `map_handler` | `+0xC0D2B0` | `0x13172A0` | `gMoveProcs+0x3C0` | measured (by disassembly) |
+| `seen_marker_code` | `+0x20D01F` | `0x54260F` | `PowerUpMoveProc()+0x788` | measured (by disassembly) |
+| `text_cut_code` | `+0xB09B2` | `0x57A37F` | `setGameMessageStringClipping()+0x661` | measured (by disassembly) |
+| `file_panel_fn` | `+0xBF440` | `0x587A9F` | `SaveGamePlayerCursor()` | measured (by disassembly) |
+| `file_entry_fn` | `+0x105200` | `0x5B7C97` | `SaveGameMenuAction()` | measured (by disassembly) |
+| `copy_entry_fn` | `+0x11A320` | `0x5CD9B6` | `CopyGameMenuAction()` | measured (by disassembly) |
+| `delete_entry_fn` | `+0x1195C0` | `0x5CC912` | `ClearGameMenuAction()` | measured (by disassembly) |
+| `malloc_slot` | `+0x268730` | `0x6D0640` | GOT slot of `malloc` | measured (by disassembly: the relocation); not used on Linux |
+| `free_slot` | `+0x268748` | `0x6D05E0` | GOT slot of `free` | measured (by disassembly: the relocation); not used on Linux |
+| `start_count` | `+0xF3330C` | `0x9F7580` | `rStartingLocationCount` | measured (by disassembly) |
+| `start_cells` | `+0xF35BD0` | `0x9F7480` | `rStartingLocations` | measured (by disassembly) |
+| `start_flags` | `+0xF33780` | `0x9F75A0` | `rStartingLocationCage` | measured (by disassembly) |
+| `sprite_texture` | `+0xC0CD30` | `0xA06CF0` | `gSpriteWorldP` | measured (by disassembly) |
+| `current_slot` | `+0xC0CD50` | `0x14D5738` | `gCurrentSaveGame` | measured (by disassembly) |
+| `newgame_fn` | `+0xA89F0` | `0x5740FB` | `StartNewGameExit()` | measured (by disassembly) |
+| `current_menu` | `+0xD28048` | `0x1314C40` | `gLastGameMenuP` | measured (by disassembly) |
+| `randomizer_menu` | `+0xD270A0` | `0x1316220` | `gRandoPreferences` | measured (by disassembly) |
+| `widget_handler_fn` | `+0xE7A10` | `0x5A495B` | `StandardMenuAction()` | measured (by disassembly) |
+| `panel_handler_fn` | `+0xB6EC0` | `0x57FBFF` | `FrameWrapOrArrow()` | measured (by disassembly) |
+| `rando_menu_fn` | `+0x1A7250` | `0x62CB3B` | `RandomizerMenu()` | measured (by disassembly) |
+| `placement_fn` | `+0x112DE0` | `0x5C7C02` | `generateRando()` | measured (by disassembly) |
+| `rando_newgame_fn` | `+0x117850` | `0x5CB3BC` | `forceSeed()` | measured (by disassembly) |
+| `popup_width_code` | `+0x1FA5B` | `0x671BBE` | `playerCollideProc()+0x251E` | measured (by disassembly) |
+| `item_pool` | `+0xA9DD00` | `0x11A5690` | `gGameState+0x79E990` | measured (by disassembly) |
+| `palette_table` | `+0xC0F290` | `0x1317380` | `gSpriteDrawProcs` | measured (by disassembly) |
+| `frame_clock` | `+0x2FF420` | `0xA06DB0` | `gGameState+0xB0` | measured (by disassembly) |
+| `sprite_templates` | `+0xD26DF0` | `0x14B2D28` | `gMasterSpritesP` | measured (by disassembly) |
+| `event_handlers` | `+0xC0CD60` | `0x1317CE0` | `gAreaEventProcs` | measured (by disassembly) |
+| `death_fn` | `+0x237AB0` | `0x520BA9` | `PlayerDestruction()` | measured (by disassembly) |
+| `assist_menu_fn` | `+0x1B1400` | `0x632E4E` | `AssistMenu()` | measured (by disassembly) |
+| `object_pool` | `+0x688110` | `0xD8FAA0` | `gGameState+0x388DA0` | measured (by disassembly) |
+| `halt_flag` | `+0x2FF2BD` | `0x12D3A2E` | `gEditorMode` | measured (by disassembly) |
+| `ailments` | `+0x312A94` | `0xA1A424` | `gGameState+0x13724` | measured (by disassembly) |
+| `ailments_hit_code` | `+0x229ADA` | `0x50C794` | `weaponCool()+0xAD5` | measured (by disassembly) |
+| `ailments_wave_code` | `+0x229B4E` | `0x50C824` | `weaponCool()+0xB65` | measured (by disassembly) |
+| `ending_unlocks` | `+0x9EB2E` | `0x568ED1` | `EndingCutscene()+0x3B` | measured (by disassembly) |
+| `ending_join` | `+0x9EF63` | `0x569313` | `EndingCutscene()+0x47D` (`+0x39C` on B1) | measured (by disassembly) |
+| `stats_context` | `+0x290D10` | `0x6D0B90` | `SteamUserStats()::s_CallbackCounterAndContext` (`.data`, 24 bytes) | measured (by disassembly) |
+| `context_init_slot` | `+0x268C40` | `0x6D05D0` | GOT slot of `SteamInternal_ContextInit` (its PLT entry `0x40CEF0`) | measured (by disassembly: the slot and its relocation); not used on Linux, which interposes the export |
+| `translation` | `+0xBCCBE0` | `0x12D3D80` | `gCurrentTranslation` | measured (by disassembly) |
+| `tr_flag` | `+0xBCCC71` | `0x12D3E11` | `gCurrentTranslation+0x91` | measured (by disassembly) |
+| `small_text` | `+0xBCCC10` | `0x12D3DB0` | `gCurrentTranslation+0x30` | measured (by disassembly) |
+| `small_offsets` | `+0xBCCC38` | `0x12D3DD8` | `gCurrentTranslation+0x58` | measured (by disassembly) |
+| `item_names` | `+0xBCCC28` | `0x12D3DC8` | `gCurrentTranslation+0x48` | measured (by disassembly) |
+| `item_name_offsets` | `+0xBCCC58` | `0x12D3DF8` | `gCurrentTranslation+0x78` | measured (by disassembly) |
+| `small_count` | `+0xF18068` | `0x171B258` | `gSmallTextCount` | measured (by disassembly) |
+| `large_count` | `+0xE00540` | `0x171B25A` | `gLargeTextCount` | measured (by disassembly) |
+| `item_name_count` | `+0xF16B70` | `0x171B22A` | `gPowerUpDefCount` | measured (by disassembly) |
+| `hd_messages` | `+0xE00550` | `0x1313EE0` | `gTranslationGameMessages` | measured (by disassembly) |
+| `message_slots` | `+0xBC5EB8` | `0x12CD848` | `gGameState+0x8C6B48` | measured (by disassembly) |
+| `hd_text_fn` | `+0x1F7970` | `0x6644D3` | `createTranslationGameMessage()` | measured (by disassembly) |
+| `hd_build_fn` | `+0x8AE30` | `0x555679` | `generateText()` | measured (by disassembly) |
+| `wstring_new_fn` | `+0x17E30` | `0x41E592` | `std::wstring(wchar_t const*, ...)` (weak), not the same function as Windows' | measured (by disassembly) as the role; not used on Linux |
+| `sprite_loadout` | `+0xD27010` | `0x12D3D00` | `gCurrentCustomSprite` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
+| `sprite_random` | `+0xDFFF01` | `0x14B3B51` | `gCustomSpritePreferences+0x31` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
+| `sprite_apply_fn` | `+0x94FD0` | `0x56134A` | `loadCustomSprite()` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
+| `sprite_colors` | `+0xC0FFD8` | `0x1315158` | `gPreferences+0x218` | measured (by disassembly: "Linux 1.22"); the helper does not use it yet |
+
+The four `sprite_*` rows are what a new game's chosen character sprite takes: the Linux helper does
+not use them yet, and gives a new game no sprite (the game keeps the one it has).
+
+## Linux 1.22 (2027-01-01)
+
+What the 1.22 binary (`builds.md`, "B4 on Linux") changes for the helper and the client, against
+B1's. All of it was read **from the binary on disk** (disassembly with symbols, symbol sizes) or
+tried **on the stand-in game** (`native/linux/tests/`, `tests/test_native_linux.py`): **none of it
+has run in the game**. It is unoptimized GCC code as B1's was, so each site B1's code patches
+check has the same bytes at the same offset in its function; the ending's join moved.
+
+Method and evidence, for this section and for "Lookup: targets": the copy
+`lab/data/9bd413a27731/Zexion`, 2027-01-01; `client/elf.py` for the symbols, sections and
+versions; capstone over every function symbol, rip-relative operands named by symbol
+(`lab/v3/linux/zdis.py`, its output `all.asm`); the scoping report `lab/v3/linux/scope.md` (all
+local); and `tests/test_linux_scan.py`, which is in the repo and repeats the addresses and the
+patched bytes against a copy.
+
+| What | 1.22 | How established | Status |
+|---|---|---|---|
+| Keys and targets | Every symbol the helper's table and the client's targets name is in the binary, each offset inside its symbol ("Lookup: targets") | `tests/test_linux_scan.py` on the binary (`ZEXION_LINUX_EXE`) | measured |
+| Patched sites | The popup width (`BE 18 00 00 00`), `PauseGame`'s KEYS branch (`75 3C`), the text window's cut (14 bytes), the map mark's two tests (23 bytes each), `weaponCool`'s two AILMENTS tests (their loads reading `gGameState+0x13724`), the ending's first achievement call: each holds B1's bytes at B1's offset in its function | the same test compares each with the bytes the helper expects | measured |
+| `gGameSoundManager` | in `.data` (`0x6D2B20`, `0x8B8` bytes), where 1.20 had it in `.bss` (`0x8C8` bytes) | symbol table | measured |
+| The per-frame call | One call of `SDL_GL_SwapWindow` through the PLT in the whole binary, `SWHardwareEnd()+0x1B` (`0x4EA2C3`); 1.20 had a second, in `UpdatePalette`. `SWHardwareEnd` is called from `updateGame`, `advanceFrameAndUpdateSpriteWorld`, `UpdateKeys` and `loadState`, as on B1 | disassembly: every `call` of the PLT entry, and of `SWHardwareEnd` | measured (by disassembly) |
+| The word store after the ending's call | `mov word [rbp-0x2e], 0` (`[rbp-0x26]` on B1): the same opcode (`66 C7`), which is what the helper checks | disassembly, `0x568EDB` | measured (by disassembly) |
+| `.got.plt` | writable while the game runs, as on B1: `.dynamic` has no `BIND_NOW` flag, so nothing makes it read-only after relocation | the `.dynamic` section's tags | measured |
+| `gGameState` | `0xA06D00`, `0x8CCCF8` bytes, wholly in the `.bss` (`0x6D3400`, `0x1048070` bytes), so the client's write ranges, which are offsets from it (`client_write_ranges`), lie in the `.bss` | the symbol table and the section headers (`client/elf.py`) | measured |
+| What the helper may read and write | A data address of the helper's own may lie anywhere in the binary's writable segments (`.data` or `.bss`); a client's `write` is still bounded by the `.bss` (each writable segment's zero-filled part) and the ranges the client writes. This is the helper's rule, not the game's: what the game brings is where its data lies (the two rows above) | the binary's sections and symbols; the rule, on the stand-in game (`test_the_writable_data_the_helpers_own_addresses_lie_in_is_not_written`) | measured (where the data lies, in the binary); assumed (that the helper behaves so in the game, as it does in the stand-in) |
+| The ending's join | `EndingCutscene()+0x47D` (`+0x39C` on B1): the store of flag 250. The jump from `+0x3B` skips what Windows B4's does (`memory.md`, "The ending: flag 250", "What the jump skips"): the 14Victory call, the egg count, the `gGameUnlocks+0x428` store, `setDatabaseUnlock(216)`, each Feat's test and store with flag 251, the randomizer ending's tests, the Data Disc, and the copy of the seed's settings into `gRandoPreferences`. Nothing after the join reads the locals the skipped code sets; the one branch to the join is the Data Disc test's `je`, and none lands inside the 12 patched bytes | disassembly of `EndingCutscene` (`0x568E96`, `0x8CE` bytes) | measured (by disassembly) |
+| The sprite palette table | 68 entries (`gSpriteDrawProcs`, `0x220` bytes; 65 on B1), 65 to 67 appended | symbol size; `setUpInterface` fills it | measured (by disassembly) |
+| The chosen character sprite (not used yet) | `loadCustomSprite`'s second argument is `gCurrentCustomSprite` at each of its 18 calls, and `+0x0` of it is the name `StartNewGameExit` copies to `gCurrentRando+0x864` (`copyItemName`, when `+0x38` is set); `gCustomSpritePreferences+0x31` is the random flag it tests first (`getRandomSprite` when set); `gPreferences+0x218` is what it copies to the slot's `+0x92E1` (`copyPlayerColors`) | disassembly of `StartNewGameExit` (`+0x141` to `+0x19D`) and of every call of `loadCustomSprite` | measured (by disassembly) |
+| Scavenger Mode | setting t44, read at section `+0x8A7`, as on Windows | the sites that read it (`0x44B4F6`, `0x5B9ECB`, `0x5BAB3D`) | measured (by disassembly) |
+| The sprite texture | Made anew, as on Windows B4: `loadCustomSprite` through `specialLoadTextureFromFile`, and without a custom sprite `reloadNormalCharacterTexture` (`glDeleteTextures`, `glGenTextures`, `glTexImage2D`), which `unloadCustomSprite` and `SetUpSpriteWorld` call. So the helper's mark on the texture it painted (`GL_TEXTURE_MAX_LEVEL`) applies to both builds | disassembly of those functions and their calls | measured (by disassembly); not seen in the game |
+| SDL3 | The game names `libSDL3.so.0`; its reference to `SDL_GL_SwapWindow` is versioned (`SDL3_0.0.0`) and SDL3's function returns `bool` (its API). The helper's definition is unversioned and returns the real one's result; the stand-in library's symbol is versioned as SDL3's | `.dynstr`, `.gnu.version_r`; `test_the_helper_takes_the_games_versioned_swap` | measured (the library's name and the versioned reference, in the binary); assumed (that the preload's unversioned definition takes it in the game, as it does for the stand-in library) |
+| The layouts the helper reads | The menu, panel, widget, label and glyph objects; the file select, title lines, ASSIST, pause KEYS row, disk count, map cursor, RETURN HOME fade and prompt, Feats of Natu screen; the translation and message objects; the item records, object pools, sprite fields and templates, area events and their handlers; the player state, trap fields, pickups list, map grid, cell states, flags, save slots, the randomizer section and menu struct, start tables and default colors: **no offset or called function's signature differs** from what the helper assumes of B1, but for the rows above | read in the 1.22 disassembly, function by function; data-file facts relied on the Windows B4 copies, which Linux's files match (`builds.md`) | measured (by disassembly) |
+| Not read | `gCursorMode`'s writers beyond the exit menu's, that `SmallText` 66 to 72 are empty in the translations (the helper checks at run time), trap sound ids and arguments (from `Enemies`), the HD message's `+0x22C`, the item records' `+0x00` and `+0x04` (matched in the data only), which icons the major-item list takes, and the rest of the sprite loadout struct (the helper does not set a sprite yet) | - | assumed (as on B1: not read on 1.22) |
+
+## B1's record (1.20)
+
+Everything from here down is of the 1.20 binary (`builds.md`, "B1 on Linux"). Its addresses are
+not 1.22's, and where a section below says "the Lookup" it means "B1's lookup: targets".
+
+## B1's lookup: targets
 
 Each Windows target in `client/patterns.py`, where it is on Linux, and how sure (the "How" of a
 row naming a section: the evidence is that section's row for it). "Shift" means the Windows
 address less `0x3CF6A0`, plus `gGameState`'s address ("`gGameState` has the Windows layout");
 "refs" counts the instructions in `all.asm` whose operand is exactly that `gGameState+offset`.
-`tests/test_patterns.py` fails while a target has no row here. The Linux helper's own table
-(`native/linux/src/helper.cpp`, `kConfigKeys`, with `kClientOnly`) is these rows' symbols and offsets:
-`tests/test_linux_targets.py` checks that each of its keys is a measured row, and that the client's
-`TARGETS` (what a client's `config` carries, for the helper to check) agree with it.
 
 | Target | Windows (B1) | Linux (B1) | How | Status |
 |---|---|---|---|---|
@@ -1328,7 +1481,7 @@ seen, as written there, and is known to have held only through that report.
 | | **Not covered.** Section A, Windows on a fresh PC (Windows only; not run). Nothing the checklist does not name: among them `tools/grant.py set` on Linux, a first start on a machine no client has run on, the helper configured with no seed file at all, and this world's own traps and its own disks with no client. **Not reported:** whether C1's line ended `, no seed file taken yet`, the seed's settings, which language B4 ran in (beyond the checklist's English(HD) step), which translation C4 used, where Zexion was installed and where the client ran, whether Steam there was native or Flatpak (so the socket's token under native Steam stays unrecorded) and which runtime the game ran in. |
 | Status | working in game (2026-12-05, each item as the checklist states it, by the owner's report, with no check of our own) |
 | Method | The owner's run of the checklist's sections B to E, reported to the planning session and relayed from it. The hashes: `sha256sum` of the archive in the main checkout's `dist/test-2.0.0-f70c89f/` (CI run 46329819606's `release-dry-run` artifact) and of the `libzexion_ap.so` unpacked from it, computed 2026-12-05. |
-| Build | B1 (Linux), as reported, and by the code: the helper serves a client only once the game's GNU build id is a known build's (`start` in `native/linux/src/helper.cpp`), and B1's is the only Linux one it knows; the id itself was not read. The 2.0.0 test build: `develop` at f70c89f, CI run 46329819606's `release-dry-run` artifact, installed from `zexion-ap-2.0.0-linux.tar.gz` (SHA-256 `3d91190a375b7047d6bf2a5d21aeb46e4ef4f322f59424d401a6acae529425b8`), its `libzexion_ap.so` SHA-256 `bdb5a28a560b40fca1fea30c82f842a4fa9236c4921840837a7d471f99544b3c`. |
+| Build | B1 (Linux), as reported, and by the code: 2.0.0's helper, which ran there, serves a client only once the game's GNU build id is a known build's (`start` in `native/linux/src/helper.cpp`), and B1's was the only Linux one it knew; the id itself was not read. The 2.0.0 test build: `develop` at f70c89f, CI run 46329819606's `release-dry-run` artifact, installed from `zexion-ap-2.0.0-linux.tar.gz` (SHA-256 `3d91190a375b7047d6bf2a5d21aeb46e4ef4f322f59424d401a6acae529425b8`), its `libzexion_ap.so` SHA-256 `bdb5a28a560b40fca1fea30c82f842a4fa9236c4921840837a7d471f99544b3c`. |
 | Evidence | The owner's report, relayed through the planning session; the hashes as above. Nothing else is kept. |
 
 ## The per-frame call: SDL_GL_SwapWindow through the PLT
@@ -1349,7 +1502,7 @@ seen, as written there, and is known to have held only through that report.
 | Value | **The client can't read the game itself.** Reading another process's memory on Linux (`/proc/<pid>/mem`, `process_vm_readv`) takes the kernel's ptrace permission. With Yama's `kernel.yama.ptrace_scope` at 1, the default of many distributions, a process may read only its own descendants, and the game, started by Steam, is not the client's. The test PC has the scope at 1: there a process that was not a stand-in game's ancestor was refused its `/proc/<pid>/mem` (`EACCES` on opening it). So the Linux helper reads the game's memory for the client, from inside it (`read`: `native/README.md`, "The Linux helper"), and opens no way to it through the kernel to another process, whatever the scope. Its socket does serve `read` and `write` to a connection, so a connection must show the helper's token first (below). |
 | | **Superseded: opening ptrace while a client is connected.** The helper's first design called `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)` while a client was connected and `PR_SET_PTRACER` 0 when it left. With the stand-in game, a process not its ancestor was refused its memory before a client connected, read it while one was, and was refused again after. It was replaced the same day, after review: the window let every process of the user in, not just the client, and by the kernel's rules (assumed: `/proc/<pid>/mem`'s permission is checked when it is opened, and an attach outlives the window) what one opened in the window stayed open after it. |
 | | **Pids.** Flatpak's Steam runs the game in its own process-id namespace, so that its pid inside differs from the one in the host's `/proc` (both are in `/proc/<pid>/status`, `NSpid`): seen with the game ("Read from the running game"). |
-| | **The socket's token.** The socket is abstract, so any process of the user in the network namespace can connect to it, and the game under Flatpak's Steam shared the client's network namespace ("Read from the running game"): a Flatpak app with network access is such a process, and it can't ptrace the game or read the Steam app's folder. The uid check (`SO_PEERCRED`) is no defense against it. Through `read` the helper gives any game memory (the heap's, libsteam_api's), through `write` its `.bss`, which holds pointers the game calls through: `gExitActionP` (`updateGame` calls it), `gExitActions`, `gMoveProcs`, `gAreaEventProcs`, `gSpriteDrawProcs`, `gEnemyActionProcs` (`0x12F8060`, called by `executeEnemyAction`), and each sprite record's move procedure at `+0x168` in the pools of `gGameState` (found by the reviews of the port, 2026-11-19, by reading the code and this file's rows, not run). So the helper writes a token (32 kernel random bytes, hex) into `ZexionAP/token` of its data folder when the game starts (mode 0600, the folder 0700) and serves a connection only after `auth <token>`; the client finds it through `/proc/<pid>/root` and the game's environment (the sandbox's folder under Flatpak's Steam), or in the host's own folders, tries each it finds (the newest file first, a connection each), and sends it only to a process it has checked is the game. `write` takes only the ranges the client writes (`client_write_ranges`: the inventory bytes 0 to 49 and the six 16-bit supply numbers of the player's record each by its own two bytes, `+0xCBC` to `+0xCC4` and `+0xCEA` to `+0xCEE`, the map cells' whole 9-byte records (54 x 54, 26244 bytes), the map grid), the rest of the `.bss` refused: a list of the pointers to refuse could not be known whole. The player's record is a sprite record, so its supply and inventory fields are open; nothing shows they hold a pointer, and `+0xCC4` to `+0xCE9` between the supply numbers, which this file does not record, is not. What the owner must check in the game on Linux: with native Steam and with Flatpak Steam, the client attaches (the helper's stderr line `serving build B1`, no `no token`; `tools/helper.py status` prints the game, the helper and `memory: readable`); the stderr line `write: 5 ranges, 29222 bytes allowed` with no line saying a range is outside `gGameState` (else the layout is not the one recorded, and the client's writes there are refused, each mark then logged "Not marked collected this time"); one write must land: a mark of another player's item (the client's log "Marked collected in this save") or a grant into a lab slot (`grant.py set`, asked first); `ls -l` of the folder holding `token` (the file `-rw-------`, the folder `drwx------`); with another connection (`python3 -c` with a socket to `\0zexion-ap-<inner pid>` sending `read 0x400000 16`) refused with `error auth required`. |
+| | **The socket's token.** The socket is abstract, so any process of the user in the network namespace can connect to it, and the game under Flatpak's Steam shared the client's network namespace ("Read from the running game"): a Flatpak app with network access is such a process, and it can't ptrace the game or read the Steam app's folder. The uid check (`SO_PEERCRED`) is no defense against it. Through `read` the helper gives any game memory (the heap's, libsteam_api's), through `write` its `.bss`, which holds pointers the game calls through: `gExitActionP` (`updateGame` calls it), `gExitActions`, `gMoveProcs`, `gAreaEventProcs`, `gSpriteDrawProcs`, `gEnemyActionProcs` (`0x12F8060`, called by `executeEnemyAction`), and each sprite record's move procedure at `+0x168` in the pools of `gGameState` (found by the reviews of the port, 2026-11-19, by reading the code and this file's rows, not run). So the helper writes a token (32 kernel random bytes, hex) into `ZexionAP/token` of its data folder when the game starts (mode 0600, the folder 0700) and serves a connection only after `auth <token>`; the client finds it through `/proc/<pid>/root` and the game's environment (the sandbox's folder under Flatpak's Steam), or in the host's own folders, tries each it finds (the newest file first, a connection each), and sends it only to a process it has checked is the game. `write` takes only the ranges the client writes (`client_write_ranges`: the inventory bytes 0 to 49 and the six 16-bit supply numbers of the player's record each by its own two bytes, `+0xCBC` to `+0xCC4` and `+0xCEA` to `+0xCEE`, the map cells' whole 9-byte records (54 x 54, 26244 bytes), the map grid), the rest of the `.bss` refused: a list of the pointers to refuse could not be known whole. The player's record is a sprite record, so its supply and inventory fields are open; nothing shows they hold a pointer, and `+0xCC4` to `+0xCE9` between the supply numbers, which this file does not record, is not. What the owner must check in the game on Linux: with native Steam and with Flatpak Steam, the client attaches (the helper's stderr line `serving build B4`, 2.0.0's having printed `B1`, and no `no token`; `tools/helper.py status` prints the game, the helper and `memory: readable`); the stderr line `write: 5 ranges, 29222 bytes allowed` with no line saying a range is outside `gGameState` (else the layout is not the one recorded, and the client's writes there are refused, each mark then logged "Not marked collected this time"); one write must land: a mark of another player's item (the client's log "Marked collected in this save") or a grant into a lab slot (`grant.py set`, asked first); `ls -l` of the folder holding `token` (the file `-rw-------`, the folder `drwx------`); with another connection (`python3 -c` with a socket to `\0zexion-ap-<inner pid>` sending `read 0x400000 16`) refused with `error auth required`. |
 | Status | measured (the test PC's ptrace scope, and the refusal, with the stand-in game, 2026-11-18; the pid namespace, with the game, the same day); superseded (the first design's window, measured with the stand-in game the same day); assumed (the kernel's rules behind the window's flaw); the token: stand-in tested (handshake, refusals, modes, the client's reading through `/proc/<pid>/root`: Ubuntu 24.04, GCC 13, 2026-11-19), not run in the game: that `/proc/<pid>/root` and the game's `XDG_DATA_HOME` reach the folder under Flatpak's Steam and native Steam is assumed |
 | Method | `cat /proc/sys/kernel/yama/ptrace_scope`; `tests/test_native_linux.py`, `test_the_helper_serves_counts_frames_and_passes_them_on` (the `write: N ranges` line on stderr), `test_the_games_memory_is_never_opened_to_other_processes` (and, for the first design, the test it replaced, `test_memory_is_readable_only_while_a_client_is_connected`), `test_the_helper_serves_nothing_before_the_token`, `test_write_is_refused_outside_what_the_client_writes`, `native/linux/tests/core_tests.cpp`'s `test_keeping_ranges`, `test_a_stale_token_found_first_does_not_stop_the_live_one`, `test_an_unauthenticated_connection_cannot_hold_the_helper_past_its_deadline`, `test_a_connection_that_sets_something_has_it_put_back_when_it_goes`; `tests/test_linux_helper.py`'s token tests; a by-hand read of `/proc/<pid>/mem` from a new session (`setsid`), which printed `errno 13 Permission denied` |
 | Build | any (the stand-in game, not Zexion) |

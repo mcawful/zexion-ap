@@ -25,7 +25,7 @@ constexpr int kRowCells = 8;  // the characters the row can show: "41 OF 41"
 // The helper's disc: 24 x 24, white, at a free place in the sprite texture: blank and inside no
 // sprite definition's frames in B1's and B4's art, 4 pixels clear around it, and outside what
 // B4 writes over with a custom sprite (docs/re/memory.md, "The sprite texture's free places").
-// The Linux build's art is B1's.
+// The Linux build's art is B4's, the same files (docs/re/builds.md, "B4 on Linux").
 constexpr int kDiscX = 996, kDiscY = 1924, kDiscSize = 24;
 extern const char kDiscRows[kDiscSize][kDiscSize + 1];
 

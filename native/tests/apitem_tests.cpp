@@ -527,7 +527,6 @@ void test_an_image_in_colors() {
 // B4 makes the sprite texture anew, often under the name it had: noticed by every painter, read
 // again and painted at once, but for what the new one's art is in the way of.
 void test_a_new_texture_under_the_same_name() {
-    if (!zap::kTextureRebuilt) return;
     reset_records();
     reset_gl();
     zap::GlFunctions gl = fake_gl();
@@ -582,7 +581,6 @@ void test_a_new_texture_under_the_same_name() {
 void WINAPI ignored_tex_parameter(unsigned, unsigned, int) {}
 
 void test_a_driver_that_ignores_the_texture_mark() {
-    if (!zap::kTextureRebuilt) return;
     reset_records();
     reset_gl();
     zap::GlFunctions gl = fake_gl();
@@ -605,7 +603,6 @@ void test_a_driver_that_ignores_the_texture_mark() {
 // The helper loaded again finds the texture already marked (GL_TEXTURE_MAX_LEVEL 999): the
 // new TextureCheck takes the mark as its own and still tells a texture made anew.
 void test_a_texture_already_marked() {
-    if (!zap::kTextureRebuilt) return;
     reset_records();
     reset_gl();
     zap::GlFunctions gl = fake_gl();

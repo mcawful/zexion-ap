@@ -40,7 +40,7 @@ namespace {
 
 // The branch: the `jne` that goes to the code building the row, as the game has it, and `jmp`
 // while on. Windows B4's is +0x35 (0x1D0DF7: docs/re/memory.md, "The helper's patches on B4"), the
-// Linux build's +0x3C (PauseGame, 0x618A7E: docs/re/linux.md, `keys_branch`).
+// Linux build's +0x3C (PauseGame +0x9C: docs/re/linux.md, `keys_branch`).
 #ifdef _WIN32
 constexpr BYTE kGameBranch[2] = {0x75, 0x35}, kOurBranch[2] = {0xEB, 0x35};
 #else

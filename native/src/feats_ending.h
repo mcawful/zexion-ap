@@ -1,6 +1,6 @@
 // The ending's patch, which both builds make (feats_win.cpp, feats_linux.cpp): a store of flag
 // 251 and a jump to the join (docs/re/memory.md, "Feats and achievements"). What each build
-// checks at the call and the join is in its own file: Windows B4's and Linux B1's differ.
+// checks at the call and the join is in its own file: Windows' and Linux's differ.
 #pragma once
 
 #include <cstdint>

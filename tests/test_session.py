@@ -395,7 +395,8 @@ def test_a_grant_the_game_changed_first_is_left_for_the_next_poll(setup) -> None
         (ids.JAVELIN_MISSILES, 0, "windows", 13, 0),
         (ids.X_MISSILE, 1, "windows", 6, 1),
         (ids.JAVELIN_MISSILES, 1, "windows", 4, 0),
-        (ids.X_MISSILE, 1, "linux", 13, 4),  # the Linux game, B1, has no Scavenger Mode
+        (ids.X_MISSILE, 1, "linux", 6, 1),  # the Linux game has Scavenger Mode too
+        (ids.X_MISSILE, 0, "linux", 13, 4),
     ],
 )
 def test_a_direct_grant_refills_once_as_the_pickup_does(

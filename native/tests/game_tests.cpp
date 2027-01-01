@@ -161,12 +161,11 @@ void test_apply() {
 }
 
 // A new X-Missile or Javelin Missiles refills as its pickup does (docs/re/memory.md, "The
-// pickups that refill"): to the maximum, or a few with Scavenger Mode (setting t44, Windows
-// B4's), once, and never lowering a count.
+// pickups that refill"): to the maximum, or a few with Scavenger Mode (setting t44), once, and
+// never lowering a count.
 void test_apply_refills() {
     zap::Game game;
     ready(game);
-    constexpr bool has = zap::rando::kHasScavenger;  // the Linux build's B1 has no such mode
     auto start = [](bool scavenger) {  // 1 of 20 missiles, no bomb of 4
         reset_game();
         g_rando_marker = 1;
@@ -191,10 +190,10 @@ void test_apply_refills() {
     check(holds(20, 0), "the Javelin Missiles fill missiles alone");
     start(true);
     apply(game, "apply\ncas 18 0 1");
-    check(holds(has ? 6 : 20, has ? 1 : 4), "with Scavenger Mode an X-Missile gives 5 and 1");
+    check(holds(6, 1), "with Scavenger Mode an X-Missile gives 5 and 1");
     start(true);
     apply(game, "apply\ncas 23 0 1");
-    check(holds(has ? 4 : 20, 0), "and the Javelin Missiles 3 missiles");
+    check(holds(4, 0), "and the Javelin Missiles 3 missiles");
     start(true);
     field<int16_t>(0xCBC) = 18;
     field<int16_t>(0xCBE) = 4;
@@ -202,7 +201,7 @@ void test_apply_refills() {
     check(holds(20, 4), "never above the maximum");
     start(true);
     apply(game, "apply\ncas 1 20 21\ncas 18 0 1");
-    check(field<int16_t>(0xCC0) == 21 && field<int16_t>(0xCBC) == (has ? 7 : 21),
+    check(field<int16_t>(0xCC0) == 21 && field<int16_t>(0xCBC) == 7,
           "a container in the same grant counts first");
     start(false);
     field<int16_t>(0xCBC) = 25;

@@ -41,7 +41,6 @@ def linux_ctx(
     g = Running(game.NO_SAVE)
     g.platform = "linux"
     g.build = patterns.KNOWN_LINUX_BUILDS[0]
-    seed = {"data_build": patterns.OLD_DATA_BUILD, **seed}
     g.pm = LinuxPm(replies)
     ctx = context(connection(**seed), g, dropped=dropped)
     if configured:
@@ -137,8 +136,8 @@ def test_on_linux_the_seed_is_armed_with_archipelago_through_the_linux_helper(ca
     with caplog.at_level("INFO"):
         arm(ctx)
     sent = ctx.game_conn.pm.sent
-    assert sent[0].startswith("config map_grid=0x9fc83d cell_state=0x9fd3a1 ")
-    assert "rando_blob=0x12f6e00" in sent[0] and "current_slot=0x14945a0" in sent[0]
+    assert sent[0].startswith("config map_grid=0xa1bcfd cell_state=0xa1c861 ")
+    assert "rando_blob=0x1316340" in sent[0] and "current_slot=0x14d5738" in sent[0]
     assert sent[1].startswith("ap_newgame\n") and sent[1].endswith("\nchoice")  # ARCHIPELAGO
     assert ctx.conn.newgame is state.NewGame.ARMED
     assert ctx.conn.newgame_lines == newgame.choice_message(ctx.conn.plan)
@@ -146,8 +145,8 @@ def test_on_linux_the_seed_is_armed_with_archipelago_through_the_linux_helper(ca
     assert configs(ctx) == 1  # configured once an attach
 
 
-def test_on_linux_a_121_seed_is_never_armed_on_the_120_game() -> None:
-    ctx = linux_ctx(data_build=patterns.KNOWN_BUILDS[0].sha256[:12])
+def test_on_linux_a_120_seed_is_never_armed_on_the_122_game() -> None:
+    ctx = linux_ctx(data_build=patterns.OLD_DATA_BUILD)
     arm(ctx)
     assert configs(ctx) == 1  # the helper is configured, the seed not handed to it
     assert not any(t.startswith("ap_newgame") for t in ctx.game_conn.pm.sent)
@@ -177,7 +176,7 @@ def test_on_linux_no_named_sprite_says_nothing_of_sprites(caplog, seed) -> None:
 def test_a_linux_build_takes_the_start_table_of_the_windows_build_whose_data_it_shares() -> None:
     linux = types.SimpleNamespace(build=patterns.KNOWN_LINUX_BUILDS[0])
     windows = types.SimpleNamespace(build=patterns.KNOWN_BUILDS[0])
-    assert ticks.start_table_build(linux) == patterns.RETIRED_BUILDS[0].sha256
+    assert ticks.start_table_build(linux) == patterns.KNOWN_BUILDS[0].sha256
     assert ticks.start_table_build(windows) == patterns.KNOWN_BUILDS[0].sha256
     assert ticks.start_table_build(None) == ""
 
@@ -733,7 +732,7 @@ def test_on_linux_no_tick_goes_through_a_connection_made_again(tick) -> None:
 
 
 def test_on_linux_the_language_is_asked_of_the_linux_helper(caplog) -> None:
-    hello = "zexion-ap 1.0.0 build=B1 hooked=1 platform=linux folder=1 lang=French"
+    hello = "zexion-ap 1.0.0 build=B4 hooked=1 platform=linux folder=1 lang=French"
     ctx = linux_ctx({"hello": hello}, configured=True)
     with caplog.at_level(logging.WARNING, logger="Client"):
         via_link(ctx, lambda link: ticks.language_tick(ctx, link))

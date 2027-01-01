@@ -614,13 +614,8 @@ def seed_build_line(data_build: str, build: patterns.Build | patterns.LinuxBuild
         return None
     seed = patterns.data_version(data_build)
     made = f"for Zexion {seed}" if seed else "for a Zexion this client doesn't know"
-    older = next(
-        (r for r in patterns.RETIRED_BUILDS if r.sha256 == build.data_sha256), None
-    )  # a game this release still runs on for older seeds: 1.20's Linux build
     if not seed:
         advice = "Look for a newer release of the Zexion client."
-    elif older is not None:
-        advice = f"For a new game here, use a seed made with Zexion AP {older.release}'s APWorld."
     else:
         advice = (
             "For a new game, the multiworld has to be generated again with this release's "

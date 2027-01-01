@@ -7,11 +7,11 @@ import struct
 import types
 
 import pytest
-from fakes import b1_like
+from fakes import b4_like
 
 from client import game, linux_helper, linux_targets, patterns
 
-B1 = patterns.KNOWN_LINUX_BUILDS[0]
+B4 = patterns.KNOWN_LINUX_BUILDS[0]
 
 
 class FakeLinuxProcess:
@@ -46,16 +46,16 @@ class FakeLinuxProcess:
 
 @pytest.fixture
 def linux(monkeypatch: pytest.MonkeyPatch):
-    """find_game finds B1 at pid 4242; the helper connection is a FakeLinuxProcess. Returns a
+    """find_game finds B4 at pid 4242; the helper connection is a FakeLinuxProcess. Returns a
     setter for the player-state pointer's value."""
     FakeLinuxProcess.instances = []
-    found = linux_helper.LinuxGame(4242, 2, B1, b1_like(), 99)
+    found = linux_helper.LinuxGame(4242, 2, B4, b4_like(), 99)
     monkeypatch.setattr(linux_helper, "find_game", lambda: found)
-    pointer = {"value": 0xA04590}
+    pointer = {"value": 0xA23A50}
 
     def connect(found_game):
         fake = FakeLinuxProcess(found_game)
-        fake.memory[0x12B4578] = struct.pack("<Q", pointer["value"])
+        fake.memory[0x12D3A38] = struct.pack("<Q", pointer["value"])
         return fake
 
     monkeypatch.setattr(linux_helper, "LinuxProcess", connect)
@@ -64,9 +64,9 @@ def linux(monkeypatch: pytest.MonkeyPatch):
 
 def test_it_attaches_with_the_targets_from_the_symbols(linux) -> None:
     g = game.Game.attach_linux()
-    assert (g.platform, g.base, g.pid, g.build) == ("linux", 0, 4242, B1)
-    assert g.rva == {t.name: t.b1 for t in linux_targets.TARGETS}
-    g.pm.memory[0xA0561E] = bytes(range(64))  # the inventory
+    assert (g.platform, g.base, g.pid, g.build) == ("linux", 0, 4242, B4)
+    assert g.rva == {t.name: t.b4 for t in linux_targets.TARGETS}
+    g.pm.memory[0xA24ADE] = bytes(range(64))  # the inventory
     assert g.inventory()[:3] == bytes([0, 1, 2])
 
 
@@ -79,11 +79,11 @@ def test_a_player_state_not_yet_set_refuses_for_now(linux) -> None:
 
 def test_play_is_not_reported_once_the_player_state_moves(linux) -> None:
     g = game.Game.attach_linux()
-    g.pm.memory[0x9E830A] = b"\x00"  # save_loaded: a save
-    g.pm.memory[0x12F9901] = b"\x00"  # menu_state: none open
-    g.pm.memory[0xA0561E - 0x108E + 0xCEA] = struct.pack("<h", 99)  # energy 99
+    g.pm.memory[0xA077CA] = b"\x00"  # save_loaded: a save
+    g.pm.memory[0x1318E41] = b"\x00"  # menu_state: none open
+    g.pm.memory[0xA24ADE - 0x108E + 0xCEA] = struct.pack("<h", 99)  # energy 99
     assert g.state() == game.IN_PLAY
-    g.pm.memory[0x12B4578] = struct.pack("<Q", 0xA05000)
+    g.pm.memory[0x12D3A38] = struct.pack("<Q", 0xA24000)
     with pytest.raises(game.GameError, match="not using it"):
         g.state()
 
@@ -102,12 +102,12 @@ def test_nothing_is_written_through_a_target_only_assumed(linux, monkeypatch) ->
     assert g.unwritable == {"slot_array"}
     with pytest.raises(game.GameError, match="not yet measured"):
         g._write("slot_array", 0, b"\x00")
-    assert 0x14945C0 not in g.pm.memory  # nothing written
+    assert 0x14D5740 not in g.pm.memory  # nothing written
 
 
 def test_a_player_state_elsewhere_refuses_to_attach(linux) -> None:
-    linux["value"] = 0xA05000
-    with pytest.raises(game.GameError, match="player state is at 0xa05000, not 0xa04590"):
+    linux["value"] = 0xA24000
+    with pytest.raises(game.GameError, match="player state is at 0xa24000, not 0xa23a50"):
         game.Game.attach_linux()
     assert FakeLinuxProcess.instances[-1].closed
 
@@ -131,7 +131,7 @@ def test_finding_errors_become_game_errors(monkeypatch, error, raised) -> None:
 
 
 def test_a_binary_lacking_a_target_refuses_before_connecting(monkeypatch) -> None:
-    found = linux_helper.LinuxGame(4242, 2, B1, b1_like(drop="gExitDelay"), 99)
+    found = linux_helper.LinuxGame(4242, 2, B4, b4_like(drop="gExitDelay"), 99)
     monkeypatch.setattr(linux_helper, "find_game", lambda: found)
     monkeypatch.setattr(linux_helper, "LinuxProcess", lambda f: pytest.fail("connected"))
     with pytest.raises(game.GameError, match="lacks a target"):
@@ -139,7 +139,7 @@ def test_a_binary_lacking_a_target_refuses_before_connecting(monkeypatch) -> Non
 
 
 def test_no_helper_is_a_game_error(monkeypatch) -> None:
-    found = linux_helper.LinuxGame(4242, 2, B1, b1_like(), 99)
+    found = linux_helper.LinuxGame(4242, 2, B4, b4_like(), 99)
     monkeypatch.setattr(linux_helper, "find_game", lambda: found)
 
     def no_helper(f):

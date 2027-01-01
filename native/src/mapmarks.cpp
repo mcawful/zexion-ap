@@ -133,7 +133,7 @@ bool seen_marker_patch(const BYTE (&game)[kSeenMarkerSize], BYTE (&out)[kSeenMar
     return true;
 }
 #else
-// The Linux build's two tests (B1, PowerUpMoveProc), ax the item's ID (just loaded from
+// The Linux build's two tests (PowerUpMoveProc), ax the item's ID (just loaded from
 // [obj+0x1E8]): an ID from 3 to 35 falls through to the major's write, any other jumps to the
 // minor's (both reload rax first, so eax is free after):
 //   cmp ax, 2; jle minor; mov rax, [rbp-0x18]; movzx eax, word [rax+0x1E8]; cmp ax, 0x23; jg minor
