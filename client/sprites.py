@@ -38,12 +38,13 @@ COLORING = "coloring.txt"  # the game can't load a sprite whose folder lacks it
 SHOWN_NAME = "name.txt"  # what CHANGE SPRITE calls a Workshop sprite
 SHOWN_NAME_READ = 256
 # Where the game reads coloring.txt's 16 color numbers: these lines, counted from 0 without the
-# empty ones (docs/re/memory.md, "The player's sprite"). It does not check their range.
+# empty ones past the first (docs/re/memory.md, "The player's sprite"). It does not check their
+# range.
 COLOR_LINES = (3, 5, 7, 12, 14, 16, 21, 23, 28, 30, 35, 37, 42, 44, 49, 51)
 COLOR_MAX = 63
 COLORING_READ = 65536
 # The number the game's reader (C++'s stod) takes from the start of a line.
-NUMBER = re.compile(rb"\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)")
+NUMBER = re.compile(rb"\s*(?![+-]?0[xX])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)")
 WORKSHOP_MARK = b"\x0a"  # a Workshop sprite is stored as this, then its 64-bit item id
 # The game compares a save's sprite name with this before it looks for a sprite, and shows its
 # own character.
@@ -90,10 +91,23 @@ def _check_colors(path: Path) -> None:
     is let by: the game then gives the colors it lacks values of its own."""
     try:
         with open(path, "rb") as file:
-            raw = file.read(COLORING_READ)
+            raw = file.read(COLORING_READ + 1)
     except OSError as exc:
         raise BadColoring(str(exc)) from exc
-    lines = [line for line in re.split(rb"[\r\n]", raw) if line]
+    if len(raw) > COLORING_READ:
+        raise BadColoring(f"it is over {COLORING_READ} bytes")
+    # The game turns the file into 16-bit text, and throws where it can't.
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise BadColoring("it isn't UTF-8 text") from None
+    if any(ord(char) > 0xFFFF for char in text):
+        raise BadColoring("it holds a character the game's text can't")
+    # A line ends at CR or LF, and the rest of a run of them is skipped: an empty first line
+    # counts, as the game's split does.
+    lines = re.split(rb"[\r\n]+", raw)
+    if not lines[-1]:
+        lines.pop()
     for index in (i for i in COLOR_LINES if i < len(lines)):
         number = NUMBER.match(lines[index])
         # The game drops the fraction, so -0.5 is 0 and 63.5 is 63.

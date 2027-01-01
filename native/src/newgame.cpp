@@ -89,8 +89,19 @@ void NewGames::set_sprite(const NewGameAddresses& a) {
     // "Pictures loaded" cleared: else a sprite already on is not loaded, nor its colors taken.
     set<uint8_t>(a.sprite_loadout, loadout::kLoaded, 0);
     using Apply = bool (*)(const uint8_t*, uint8_t*, bool);
-    const bool put_on =
-        reinterpret_cast<Apply>(a.sprite_apply_fn)(name, a.sprite_loadout, false);
+    const auto apply = reinterpret_cast<Apply>(a.sprite_apply_fn);
+    // It throws on a coloring.txt that isn't UTF-8 text. Its DEFAULT leaves before that file and
+    // takes off whatever sprite was on, so the new-game routine doesn't read it again.
+    bool put_on = false;
+    try {
+        put_on = apply(name, a.sprite_loadout, false);
+    } catch (...) {
+        const uint8_t standard[loadout::kNameBytes] = {'D', 'E', 'F', 'A', 'U', 'L', 'T'};
+        try {
+            apply(standard, a.sprite_loadout, false);
+        } catch (...) {
+        }
+    }
     // The standard look's colors are the game's own, not the ones the player last had; a pack
     // that gave a number past the palette gets them too.
     bool usable = put_on;

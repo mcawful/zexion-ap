@@ -584,7 +584,7 @@ TARGETS = (
         rip("80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 49 8B CE E8 ?? ?? ?? ?? 33 DB 41 BF 0A 00 00 00", 2, 7),
         rip("C6 05 ?? ?? ?? ?? 01 48 63 8D E0 01 00 00 48 8B 83 F0 01 00 00", 2, 7),
     )),
-    Target("sprite_apply_fn", "CHANGE SPRITE's pick: bool f(name, loadout, magnus) loads the named sprite's pictures and colors (DEFAULT: the standard look), catching a bad coloring.txt", {"B4": 0x94FD0}, (
+    Target("sprite_apply_fn", "CHANGE SPRITE's pick: bool f(name, loadout, magnus) loads the named sprite's pictures and colors (DEFAULT: the standard look)", {"B4": 0x94FD0}, (
         rip("E8 ?? ?? ?? ?? EB 40 66 83 F8 03 75 35 40 38 B7 A7 10 00 00", 1, 5),
         rip("E8 ?? ?? ?? ?? 0F B6 1D ?? ?? ?? ?? 80 FB 0A 75 19 88 1D ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ??", 1, 5),
         at("4C 8B DC 49 89 5B 18 49 89 73 20 57 41 54 41 55 41 56 41 57 48 81 EC 70 03 00 00"),

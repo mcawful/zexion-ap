@@ -8,6 +8,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -169,6 +170,9 @@ inline BYTE g_sprite_colors[16];
 inline BYTE g_sprite_pack_colors[16];
 inline BYTE g_sprite_natu_colors[16];
 inline bool g_sprite_pick_fails = false;
+// Set, a pick of a named sprite throws with the name in the loadout, as the game's does for a
+// coloring.txt that isn't UTF-8 text.
+inline bool g_sprite_pick_throws = false;
 inline int g_sprite_picks = 0;        // the calls
 inline char g_sprite_pick_name[33];   // the last one's name
 inline bool g_sprite_pick_magnus = true;
@@ -179,6 +183,10 @@ inline bool sprite_apply_fn(const uint8_t* name, uint8_t* loadout, bool magnus) 
     const bool standard = name[0] == 0 || std::memcmp(name, "DEFA", 4) == 0;
     if (!standard && loadout[0x38] != 0 && loadout[0x48] != 0 && std::memcmp(loadout, name, 33) == 0) {
         return false;  // on already: nothing written
+    }
+    if (!standard && g_sprite_pick_throws) {
+        std::memcpy(loadout, name, 33);
+        throw std::range_error("bad conversion");
     }
     if (standard || g_sprite_pick_fails) {
         if (loadout[0x38] != 0) {

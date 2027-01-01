@@ -496,6 +496,7 @@ void test_newgame_sprite() {
         std::memcpy(g_sprite_pack_colors, pack, sizeof(g_sprite_pack_colors));
         std::memcpy(g_sprite_natu_colors, natu, sizeof(g_sprite_natu_colors));
         g_sprite_pick_fails = false;
+        g_sprite_pick_throws = false;
         g_sprite_picks = 0;
         g_sprite_pick_magnus = true;
     };
@@ -566,6 +567,15 @@ void test_newgame_sprite() {
     g_sprite_pick_fails = true;
     start(sprite);
     check(g_sprite_loadout[0x38] == 0 && colors_are(standard), "a failed pick: the standard look");
+
+    // A pick that throws (a coloring.txt that isn't UTF-8 text), with a sprite on before: the
+    // standard look and colors, so that the new-game routine has no sprite to read again.
+    choose(1, 1);
+    g_sprite_pick_throws = true;
+    start(sprite);
+    check(g_sprite_picks == 2 && std::memcmp(g_sprite_pick_name, "DEFAULT", 8) == 0 &&
+              g_sprite_loadout[0x38] == 0 && colors_are(standard),
+          "a pick that throws: the standard look");
 
     // A color number past the palette's 63 (the game doesn't check a coloring.txt's): the
     // standard colors instead, whatever the sprite.

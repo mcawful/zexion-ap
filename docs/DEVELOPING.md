@@ -149,8 +149,9 @@ worlds/zexion/ → generation → slot data → client
   would take the sprite the game last had on, which for ARCHIPELAGO is the last loaded save's,
   not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
   once. The Linux build (1.20) has no character sprites: nothing is set, and a seed that names
-  one is told so once. The sprite put on ran in the game on 2027-01-01, in the wrong colors;
-  the colors have not run ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
+  one is told so once. The first build, which wrote the name into the game's loadout itself, ran
+  in the game on 2027-01-01 and drew the sprites in the wrong colors; the call of the game's pick
+  and the colors have not run ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own

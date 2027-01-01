@@ -157,7 +157,7 @@ def test_a_color_the_game_can_draw_is_let_by(installed, first, newline) -> None:
     assert find(installed, "Space Cat") == b"Space Cat"
 
 
-@pytest.mark.parametrize("bad", ["64", "-1", "200", "1e3", "red", " ", "9" * 400])
+@pytest.mark.parametrize("bad", ["64", "-1", "200", "1e3", "0x40", "red", " ", "9" * 400])
 @pytest.mark.parametrize("at", [0, 15])
 def test_a_color_the_game_cannot_draw_is_refused(installed, bad, at) -> None:
     colors = ["1"] * 16
@@ -165,6 +165,35 @@ def test_a_color_the_game_cannot_draw_is_refused(installed, bad, at) -> None:
     built_in_with(installed, coloring(colors))
     line = sprites.COLOR_LINES[at] + 1
     with pytest.raises(sprites.BadColoring, match=f"line {line},"):
+        find(installed, "Space Cat")
+
+
+@pytest.mark.parametrize(
+    "content, why",
+    [
+        (b"Couleur \xe9\n" + coloring(), "UTF-8"),  # saved as ANSI
+        (coloring().decode().encode("utf-16"), "UTF-8"),
+        ("\U0001f600\n".encode() + coloring(), "character"),
+        (coloring() + b"\n" * 70_000, "bytes"),
+    ],
+    ids=["ansi", "utf-16", "past-the-bmp", "too-long"],  # the bytes are too long to name them
+)
+def test_a_file_the_game_would_throw_on_or_that_is_no_coloring_is_refused(
+    installed, content, why
+) -> None:
+    built_in_with(installed, content)
+    with pytest.raises(sprites.BadColoring, match=why):
+        find(installed, "Space Cat")
+
+
+def test_a_byte_order_mark_is_let_by(installed) -> None:
+    built_in_with(installed, b"\xef\xbb\xbf" + coloring())
+    assert find(installed, "Space Cat") == b"Space Cat"
+
+
+def test_an_empty_first_line_counts_as_the_game_counts_it(installed) -> None:
+    built_in_with(installed, b"\r\n" + coloring())  # every color one line further down
+    with pytest.raises(sprites.BadColoring, match="line 4,"):
         find(installed, "Space Cat")
 
 

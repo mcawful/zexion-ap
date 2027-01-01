@@ -1132,7 +1132,9 @@ While a plan is armed (`ap_newgame`), each frame call:
   preference (`sprite_colors`): the player's own stored colors for that sprite where there are
   some, else its `coloring.txt`'s. Where it puts no sprite on (`DEFAULT`, or a `coloring.txt`
   the game can't parse), or leaves a color over 63 there (the game does not check), the helper
-  writes Natu's 16 standard colors instead. The game's new-game routine then copies the colors
+  writes Natu's 16 standard colors instead. On a `coloring.txt` that isn't UTF-8 text the pick
+  throws: the helper catches that and calls it with `DEFAULT`, which takes off any sprite that
+  was on, so the routine does not read the file again. The game's new-game routine then copies the colors
   and the sprite's name into the save and draws with them. **This changes the game's saved color
   preference,** as picking a sprite in the menu does: new saves, normal ones too, start in those
   colors until they are changed (the preference's sprite name is left as it was). The random
