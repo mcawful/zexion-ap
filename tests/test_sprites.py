@@ -68,16 +68,37 @@ def test_where_case_matters_only_the_games_spelling_of_a_local_folder_is_taken(
     assert linux == (b"Hero" if folder == "Hero_Project" else None)
 
 
-def test_a_read_only_coloring_txt_keeps_a_local_sprite_from_the_linux_game(installed):
-    coloring = installed.local("Hero_Project") / "coloring.txt"
+@pytest.mark.parametrize("linux", [False, True])
+@pytest.mark.parametrize("kind", ["built-in", "local"])
+def test_a_read_only_coloring_txt_keeps_a_sprite_from_the_game(installed, kind, linux):
+    # Both builds open it for writing too, to find the folder.
+    local = kind == "local"
+    folder = installed.local("Hero_Project") if local else installed.built_in("Hero")
+    coloring = folder / "coloring.txt"
     coloring.chmod(0o444)
     if os.access(coloring, os.W_OK):
         pytest.skip("this user writes a read-only file")
-    assert sprites.find("Hero", installed.game, installed.save) == b"Hero"
     with pytest.raises(sprites.BadSprite, match="read-only"):
-        sprites.find("Hero", installed.game, installed.save, linux=True)
+        sprites.find("Hero", installed.game, installed.save, linux=linux)
     coloring.chmod(0o644)
-    assert sprites.find("Hero", installed.game, installed.save, linux=True) == b"Hero"
+    assert sprites.find("Hero", installed.game, installed.save, linux=linux) == b"Hero"
+
+
+def test_a_workshop_sprites_read_only_coloring_txt_is_let_by(installed):
+    folder = installed.workshop(7, "Hero")
+    (folder / "coloring.txt").chmod(0o444)
+    try:
+        stored = sprites.find("Hero", installed.game, installed.save, linux=True)
+    finally:
+        (folder / "coloring.txt").chmod(0o644)
+    assert stored == workshop_name(7)
+
+
+@pytest.mark.parametrize("text", [b"", b"\x000\n1\n2\n"])
+def test_a_coloring_txt_the_game_reads_as_empty_is_a_broken_sprite(installed, text):
+    (installed.local("Hero_Project") / "coloring.txt").write_bytes(text)
+    with pytest.raises(sprites.BadSprite, match="is empty"):
+        find(installed, "Hero")
 
 
 def test_a_local_sprite_in_a_folder_of_another_case_is_not_one_on_linux(installed) -> None:
@@ -131,6 +152,11 @@ def test_a_game_outside_a_steam_library_has_no_workshop(tmp_path: Path) -> None:
     put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt", "normal.png")
     assert sprites.workshop_folder(game) is None
     assert sprites.find("Else", game, tmp_path / "save") is None
+    # On Linux that may be a game linked into its library: the Workshop's list is unread, so a
+    # name not found elsewhere is not "no such sprite".
+    assert sprites.find("Nyatu", game, tmp_path / "save", linux=True) == b"Nyatu"
+    with pytest.raises(sprites.SpritesUnreadable, match="Workshop's folder can't be told"):
+        sprites.find("Else", game, tmp_path / "save", linux=True)
 
 
 @pytest.mark.parametrize("missing", ["the game's folder", "the saves' folder", "Alt Sprites"])

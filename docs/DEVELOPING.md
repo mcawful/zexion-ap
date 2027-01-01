@@ -146,8 +146,9 @@ worlds/zexion/ → generation → slot data → client
   standard colors, in the new save only: the player's saved color preference is put back once
   the game has built the save), and nothing writes either in the save after that
   ([`native/README.md`](../native/README.md), "New games"). At the default, with no match, with
-  a sprite without its `normal.png` or whose `coloring.txt` holds a color the game can't draw,
-  or with lists it can't read (within 5 s; no second look is started while one has had no answer),
+  a sprite without its `normal.png` or whose `coloring.txt` is empty, holds a color the game
+  can't draw or, for a built-in or a local sprite, is read-only (both builds open it for writing
+  to find the sprite), or with lists it can't read (within 5 s; no second look is started while one has had no answer),
   the client sends `DEFAULT`, the game's name for its standard look: with no line the new game
   would take the sprite the game last had on, which for ARCHIPELAGO is the last loaded save's,
   not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
@@ -155,7 +156,9 @@ worlds/zexion/ → generation → slot data → client
   the folders the running game itself uses (its working directory, and its data folder as its own
   environment names it, `ZEXION_SAVE_DIR` still overriding the saves' folder; the Workshop's in
   the game's library), taking a local sprite's folder only with `_Project` spelled as the game
-  opens it ([`docs/re/linux.md`](re/linux.md), "The player's sprite"): **not run in the game
+  opens it, and saying the sprites couldn't be read, not that none has the name, where the
+  Workshop's folder can't be told from the game's ([`docs/re/linux.md`](re/linux.md), "The
+  player's sprite"): **not run in the game
   there**. On Windows, the first build, which wrote the name into the game's loadout itself, ran
   in the game on 2027-01-01 and drew Hunter X in the wrong colors. With the call of the game's
   pick, new saves as Nyatu, as Hunter X and with the default look started in their own colors

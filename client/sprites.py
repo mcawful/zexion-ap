@@ -10,19 +10,19 @@ name, the client sends DEFAULT_LOOK, so that the new game does not take whatever
 last had on.
 
 The game puts a sprite on without checking its files' colors or that its picture is there, so
-the named sprite's are looked at here first: with a coloring.txt that can't be read or holds a
-color the game can't draw, or with no normal.png, the sprite is not sent (BadSprite).
+the named sprite's are looked at here first: with a coloring.txt that can't be read, is empty or
+holds a color the game can't draw, or with no normal.png, the sprite is not sent (BadSprite).
 
 Only reads: the game's folder, the Mods/Local/Sprites folder beside the saves, and the
 Workshop's content folder in the game's Steam library. That a Workshop item's folder there means
 the item is subscribed, as the game's own list needs, is assumed.
 
-The game opens the same files on both systems. On the Linux build (``linux``) two things narrow
-what it finds (docs/re/linux.md, "The player's sprite"): its file system tells cases apart, so a
-local sprite's folder is taken only with the suffix spelled as the game opens it (the other names
-are looked for as spelled here, which is the game's spelling); and the game takes a local
-sprite's folder only where its coloring.txt opens for writing too, so a read-only one is not
-sent.
+Both builds take a built-in or a local sprite's folder only where its coloring.txt opens for
+writing too, so a read-only one is not sent (a Workshop item's folder is not tried so:
+docs/re/memory.md and docs/re/linux.md, "The player's sprite"). On the Linux build (``linux``)
+the file system also tells cases apart, so a local sprite's folder is taken only with the suffix
+spelled as the game opens it (the other names are looked for as spelled here, which is the game's
+spelling).
 """
 
 from __future__ import annotations
@@ -65,8 +65,9 @@ class SpritesUnreadable(Exception):
 
 
 class BadSprite(Exception):
-    """The named sprite's coloring.txt can't be read or holds a color the game can't draw, or it
-    has no normal.png."""
+    """The named sprite's coloring.txt can't be read, is empty as the game reads it, is read-only
+    where the game must write it to find the sprite, or holds a color the game can't draw; or the
+    sprite has no normal.png."""
 
 
 def save_folder() -> Path | None:
@@ -105,6 +106,14 @@ def _folders(root: Path) -> list[Path]:
         return []
 
 
+def _check_writable(folder: Path) -> None:
+    """BadSprite where ``folder``'s coloring.txt is read-only: the game finds a built-in or a
+    local sprite's folder only where that file opens for reading and writing. Only asked of the
+    system: the file is not opened so."""
+    if not os.access(folder / COLORING, os.W_OK):
+        raise BadSprite(f"its {COLORING} is read-only, and the game then doesn't find the sprite")
+
+
 def _check_files(folder: Path) -> None:
     """BadSprite unless ``folder`` has the sprite's picture and a coloring.txt the game can take
     its 16 colors from. A coloring.txt that stops short is let by: the game then gives the colors
@@ -123,6 +132,9 @@ def _check_files(folder: Path) -> None:
         raw.decode("utf-8")
     except UnicodeDecodeError:
         raise BadSprite(f"its {COLORING} isn't UTF-8 text") from None
+    # The game takes the text up to a NUL, and refuses the sprite where that is nothing.
+    if not raw or raw.startswith(b"\0"):
+        raise BadSprite(f"its {COLORING} is empty")
     # A line ends at CR or LF, and the rest of a run of them is skipped: an empty first line
     # counts, as the game's split does.
     lines = re.split(rb"[\r\n]+", raw)
@@ -144,6 +156,7 @@ def _built_in(game_folder: Path, wanted: str) -> bytes | None:
         raise SpritesUnreadable(f"no {BUILT_IN.as_posix()} folder in the game's folder")
     for folder in _folders(root):
         if folder.name.casefold() == wanted and (folder / COLORING).is_file():
+            _check_writable(folder)
             _check_files(folder)
             return folder.name.encode("utf-8")
     return None
@@ -160,8 +173,7 @@ def _local(save: Path, wanted: str, linux: bool) -> bytes | None:
         if not (LOCAL_NAME.match(name) and name.strip().casefold() in names):
             continue
         if (folder / "Content" / COLORING).is_file():
-            if linux and not os.access(folder / "Content" / COLORING, os.W_OK):
-                raise BadSprite(f"its {COLORING} is read-only, and the game then doesn't find it")
+            _check_writable(folder / "Content")
             _check_files(folder / "Content")
             return name.encode("ascii")
     return None
@@ -172,9 +184,16 @@ def _item_ids(root: Path) -> Iterator[tuple[int, Path]]:
     yield from sorted((item, p) for item, p in found if item < 2**64)
 
 
-def _workshop(game_folder: Path, wanted: str) -> bytes | None:
+def _workshop(game_folder: Path, wanted: str, linux: bool) -> bytes | None:
     root = workshop_folder(game_folder)
     if root is None:
+        # On Linux the game's folder is its working directory with every link resolved, so a game
+        # moved out of its library and linked back gives no Workshop folder: not "no such sprite".
+        if linux:
+            raise SpritesUnreadable(
+                "the Workshop's folder can't be told, as the game's folder is not in a Steam "
+                "library's common folder"
+            )
         return None
     unread = None
     for item, folder in _item_ids(root):
@@ -210,7 +229,7 @@ def find(
     lists = [lambda: _built_in(game_folder, wanted)]
     if save is not None:
         lists.append(lambda: _local(save, wanted, linux))
-    lists.append(lambda: _workshop(game_folder, wanted))
+    lists.append(lambda: _workshop(game_folder, wanted, linux))
     failed: str | None = None if save is not None else "the saves' folder is not known"
     for look in lists:
         try:

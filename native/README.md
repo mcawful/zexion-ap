@@ -1127,7 +1127,9 @@ While a plan is armed (`ap_newgame`), each frame call:
 - **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
   the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
   standard look, at the option's default, for a name it does not find, and for a sprite with no
-  `normal.png` or whose `coloring.txt` holds a color the game can't draw). In the frame that writes the edits, by
+  `normal.png` or whose `coloring.txt` is empty, holds a color the game can't draw or, for a
+  built-in or a local sprite, is read-only, which keeps the game from finding it). In the frame
+  that writes the edits, by
   either route, the helper turns CHANGE SPRITE's random choice (`sprite_random`) off and calls
   the game's own pick (`sprite_apply_fn`), as CHANGE SPRITE does, with the character loadout in
   use (`sprite_loadout`), its pictures marked not loaded first so that a sprite already on is
@@ -3042,7 +3044,7 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   | `callers` | `callers` and `0x<return address>=<calls>` for each call site of the frame call, lowest first (eight at most; ` other=<calls>` for the calls from sites past that) |
   | `read ADDRESS SIZE` (hex after `0x`, or decimal; 1 to 32768 bytes) | `data ` and the bytes, or `error <why>` |
   | `write ADDRESS HEX` (1 to 16384 bytes, as hex) | `written <bytes>`, or `error <why>` (`error not_in_the_game's_writable_data` outside it, `error not_in_what_the_client_writes` inside it, outside the ranges the client writes ("Reading and writing the game")) |
-  | `config name=ADDRESS …` (frame) | `ok`, or `error <why>`: the client's own targets' addresses (`client/linux_targets.py`, `TARGETS`; `kClientKeys`), exactly those and no other (`error missing <key>`, `error unknown key <key>`), each the one the helper's own symbols give (`error <key> is not where the game's symbols put it`). It carries no address the helper uses: the helper's 90 (`linux/src/helper.cpp`, `kConfigKeys`) it found itself from the game's own symbols (read from `/proc/self/exe` at start-up) and checked there once, each data one inside the game's writable data (`.data` or `.bss`: 1.22 has `gGameSoundManager` in `.data`) at its full size (the inventory with the player state before it) and each function in its code (a game as not recorded fails every `config`, and the self-configuring start, with that reason), and `ok` makes the client the active one with those. All or none |
+  | `config name=ADDRESS …` (frame) | `ok`, or `error <why>`: the client's own targets' addresses (`client/linux_targets.py`, `TARGETS`; `kClientKeys`), exactly those and no other (`error missing <key>`, `error unknown key <key>`), each the one the helper's own symbols give (`error <key> is not where the game's symbols put it`). It carries no address the helper uses: the helper's own (`linux/src/helper.cpp`, `kConfigKeys`) it found itself from the game's own symbols (read from `/proc/self/exe` at start-up) and checked there once, each data one inside the game's writable data (`.data` or `.bss`: 1.22 has `gGameSoundManager` in `.data`) at its full size (the inventory with the player state before it) and each function in its code (a game as not recorded fails every `config`, and the self-configuring start, with that reason), and `ok` makes the client the active one with those. All or none |
   | `ap_newgame` and its lines (frame) | `armed`, `refused not configured`, `refused no frame`, `error <why>`: as the Windows helper's ("New games") |
   | `apply` and its lines (frame) | as the Windows helper's ("The pipe", "Grants"), traps among the popups ("Traps") |
   | `ap_labels` and its lines (frame) | as the Windows helper's ("The pipe", "Other players' items") |
@@ -3153,7 +3155,7 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   is noticed (by its pid's start time).
 - **New games.** The Windows helper's new-game logic (`src/newgame.cpp`: the plan, the seed's
   placement over the game's, the RANDOMIZER route) runs here unchanged on the helper's own
-  addresses (the 90 of `kConfigKeys`, from its own symbols) once a `config` has agreed with them:
+  addresses (`kConfigKeys`, from its own symbols) once a `config` has agreed with them:
   the client resolves its own targets from the game's symbols (`client/linux_targets.py`,
   `config_request`) and the helper checks them against its own reading, so a client and a helper
   that disagree change nothing (the client also refuses a helper of
