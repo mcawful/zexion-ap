@@ -658,15 +658,22 @@ class Session:
 
     def bring_up_supplies(self, g: game.Game, new: list[int], scavenger: bool) -> None:
         """Write the maxima the item counts give, and the refills of the items ``new`` just
-        given that are still held (a load may have taken one back). Tried again where the
-        numbers changed before the write (the player fired or was hit), since no later poll
-        would owe a refill; any other failure may have written part, and is not repeated."""
+        given that are still held (a load may have taken one back). Each try is in play, with
+        the items and the numbers from one read. Tried again where the numbers changed before
+        the write (the player fired or was hit), which wrote nothing, since no later poll would
+        owe a refill. Accepted, each narrow: a refill is lost where the game left play before
+        this, where an item's write has an unknown outcome (``WriteStateUnknown``, so it is not
+        in ``new``), and where a read-back differs after the missiles were written. A refill is
+        never repeated whole, as part of it may be there."""
         for tries_left in reversed(range(SUPPLY_TRIES)):
             try:
-                inventory = g.inventory()
-                before = reconcile.Supplies(*g.supplies())
-                after = reconcile.supplies_after(inventory, before)
-                held = [item for item in new if inventory[item]]
+                if g.state() != game.IN_PLAY:
+                    logger.info("Supplies not brought up this time: not in play.")
+                    return
+                now = g.player_state()
+                before = reconcile.Supplies(*now.supplies)
+                after = reconcile.supplies_after(now.inventory, before)
+                held = [item for item in new if now.inventory[item]]
                 after = reconcile.refilled(after, held, scavenger)
                 if after != before:
                     g.set_supplies(astuple(before), astuple(after))

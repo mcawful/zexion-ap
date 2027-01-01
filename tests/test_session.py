@@ -473,6 +473,37 @@ def test_no_refill_for_an_item_a_load_took_back(setup) -> None:
     assert g.sup[2] == 13
 
 
+def test_a_load_between_two_tries_takes_the_refill_with_the_item(setup) -> None:
+    session, g = setup
+    g.sup = [32, 32, 5, 13, 0, 0]
+    real = g.set_supplies
+
+    def a_load_lands(expected, new):
+        g.set_supplies = real
+        g.inv[ids.X_MISSILE] = 0  # the save loaded has no X-Missile, and other numbers
+        g.sup[2] = 2
+        real(expected, new)
+
+    g.set_supplies = a_load_lands
+    give(session, g, [ids.X_MISSILE])
+    assert g.sup[2] == 2
+
+
+@pytest.mark.parametrize("state", [game.MENU, game.DEAD, game.NO_SAVE])
+def test_supplies_are_written_only_in_play(setup, state) -> None:
+    session, g = setup
+    g.sup = [32, 32, 1, 13, 0, 0]
+    real = g.set_item
+
+    def the_game_leaves_play(item, expected, value):
+        real(item, expected, value)
+        g.state_value = state
+
+    g.set_item = the_game_leaves_play
+    give(session, g, [ids.X_MISSILE])
+    assert g.sup[2] == 1
+
+
 # --- through the in-game helper ------------------------------------------------------------
 
 
