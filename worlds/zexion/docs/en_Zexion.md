@@ -130,8 +130,8 @@ in `custom_items`, others (without the Arc Plasma and the Plasma Burst, Guardia 
 
 With Scavenger Mode, enemies drop no missiles or Mega Bombs. Saving tops you up to 1 missile (5
 with the X-Missile) and 1 Mega Bomb. Each Missile Container, Mega Bomb or box fills you by what
-it adds, once; the X-Missile, Javelin Missiles and Zexion add a few when you get them; and a
-Scrap Metal sent to you gives 5 missiles. Each Scrap works once. The seed keeps at least 10 Scrap among your items (some may be in other
+it adds, once; the X-Missile and Javelin Missiles add a few when you get them; and a Scrap
+Metal sent to you gives 5 missiles. Each Scrap works once. The seed keeps at least 10 Scrap among your items (some may be in other
 players' worlds; Scrap sent to you drops what the game's own does). In your own world a Scrap
 Energy or Scrap Chunk is a Scrap Metal, so it gives no Mega Bomb. Your OS Install Disks take your
 Area Maps (Intel Chips) first, then your Energy Shields. With 12 or more disks, the default 16
@@ -379,7 +379,9 @@ it, and no Scrap Metal for one lost to a death or picked up in another save.
 
 With Show Obtainable on (every preset has it), the map pings items you can get. A green ping is
 in logic with your Safety setting. A yellow ping can be reached only by ignoring Safety: the
-seed does not expect you to get that item yet.
+seed does not expect you to get that item yet. With Gates Open, a green ping can be ahead of
+the seed's logic: the game counts on the gate travel once you can reach R'Talva's gate, but that
+gate appears only after a boss, and the seed does not count on it.
 
 ## What do Area Maps and Intel Chips do?
 
