@@ -205,11 +205,11 @@ class BoxCompression(Setting):
 
 class ScavengerMode(Setting):
     """Can only replenish missiles and bombs from scrap items.
-    Custom mode only; 'preset': the mode's, off in every preset. Each Missile Container, Mega
-    Bomb or box fills you by what it adds, once. Beyond those, Scrap is almost the only refill,
-    and each Scrap works once: don't waste your missiles and Mega Bombs. The seed keeps at least
-    10 Scrap among your items; those in your own world are all Scrap Metal, which gives no Mega
-    Bombs. Where a way asks for Missile Containers or Mega Bombs the logic counts at most 1 of
+    Custom mode only; 'preset': the mode's, off in every preset. Enemies drop no missiles or
+    Mega Bombs. Saving tops you up to 1 missile (5 with the X-Missile) and 1 Mega Bomb. Each
+    Missile Container, Mega Bomb or box fills you by what it adds, once; the X-Missile, Javelin
+    Missiles and Zexion add a few; and each Scrap works once. The seed keeps at least 10 Scrap
+    among your items; those in your own world are all Scrap Metal, which gives no Mega Bombs. Where a way asks for Missile Containers or Mega Bombs the logic counts at most 1 of
     each (5 Missile Containers with the X-Missile). A location that needs more is left out:
     Secret Shuffle's, and with some items excluded, others."""
 

@@ -127,9 +127,10 @@ for combat is still judged on everything you hold. A location that needs more is
 Shuffle's 155th, whose ways ask for at least ten Missile Containers, and with some items excluded
 in `custom_items`, others (without the Arc Plasma and the Plasma Burst, Guardia 29,9).
 
-With Scavenger Mode, each Missile Container, Mega Bomb or box fills you by what it adds, once.
-Beyond those, Scrap is almost the only refill, and each Scrap works once: don't waste your
-missiles and Mega Bombs. The seed keeps at least 10 Scrap among your items (some may be in other
+With Scavenger Mode, enemies drop no missiles or Mega Bombs. Saving tops you up to 1 missile (5
+with the X-Missile) and 1 Mega Bomb. Each Missile Container, Mega Bomb or box fills you by what
+it adds, once; the X-Missile, Javelin Missiles and Zexion add a few when you get them; and a
+Scrap Metal sent to you gives 5 missiles. Each Scrap works once. The seed keeps at least 10 Scrap among your items (some may be in other
 players' worlds; Scrap sent to you drops what the game's own does). In your own world a Scrap
 Energy or Scrap Chunk is a Scrap Metal, so it gives no Mega Bomb. Your OS Install Disks take your
 Area Maps (Intel Chips) first, then your Energy Shields. With 12 or more disks, the default 16

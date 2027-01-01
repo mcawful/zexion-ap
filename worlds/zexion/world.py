@@ -99,9 +99,9 @@ DISC_REPLACES = (*FILLER_ORDER, custom.ENERGY_SHIELD)
 # no disk count.
 MAX_DISKS = 99
 # With Scavenger Mode, at least this many of this player's pool items stay Scrap (goal_pool,
-# add_traps): past what each container and box adds once, Scrap is then almost the only thing
-# that refills ammunition, so a seed whose disks and traps took all of it could leave a player
-# stuck. The number is our choice (the owner's, 2026-12-31), not a game rule.
+# add_traps): past what a save tops up (1 missile, 5 with the X-Missile, and 1 bomb) and what
+# each container and box adds once, Scrap is then the main thing that refills ammunition, so a
+# seed whose disks and traps took all of it would leave little. The number is our choice (the owner's, 2026-12-31), not a game rule.
 SCAVENGER_SCRAP = 10
 GUN_CODES = tuple(custom.MENU_CODES[i] for i in custom.GUNS)  # the five guns' item codes
 # The most draws of the menu's items (``ZexionWorld.draw_items``) tried for starting items the
@@ -722,7 +722,7 @@ class ZexionWorld(World):
                     break
             kept = (
                 f"Scavenger Mode keeps at least {SCAVENGER_SCRAP} Scrap in your item pool, as "
-                f"Scrap is almost the only thing that refills ammunition"
+                f"Scrap is then the main way to get ammunition back between saves"
             )
             if most:
                 lower = f"set OS Install Disks to {most} or less"
