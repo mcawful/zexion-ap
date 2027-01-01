@@ -135,12 +135,14 @@ worlds/zexion/ → generation → slot data → client
   data. Each time the client arms a new game it looks the name up among the installed sprites
   (`client/sprites.py`: the game's two, the local ones and the Workshop's, matched with what
   CHANGE SPRITE shows, ignoring case and outer spaces) and sends the helper the bytes the game
-  stores for it. The helper sets the menu's chosen character just before the game builds the
+  stores for it. The helper sets the game's character loadout just before the game builds the
   new save, and nothing writes the sprite after that
   ([`native/README.md`](../native/README.md), "New games"). With no match, or lists it can't
-  read, the new game keeps the game's own choice and the client says so once. The Linux build
-  (1.20) has no character sprites: nothing is set, said once. **Not run in the game**
-  ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
+  read (within 5 s), the client sends `DEFAULT`, the game's default look, and says so once:
+  with no line the new game would take the sprite the game last had on, which for ARCHIPELAGO
+  is the last loaded save's, not CHANGE SPRITE's saved choice. A seed without the option sends
+  nothing. The Linux build (1.20) has no character sprites: nothing is set, said once. **Not run
+  in the game** ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own

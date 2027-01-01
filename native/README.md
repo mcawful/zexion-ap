@@ -180,7 +180,7 @@ know where the game's state and functions are.
 Evidence, offline on B4 (2026-12-31) and, with B1's patterns, on B1: the helper's scanner, run in `tests/findaddr_tests.cpp` on a copy of
 the exe's `.text`, and through `find_in_image` on that copy mapped as an image (`SEC_IMAGE`: the
 known-build check, the section walk over the in-memory headers and the fault-safe copy), finds all
-95 addresses, at the RVAs the client's `locate_all` finds
+the addresses (97 on B4, 95 on B1), at the RVAs the client's `locate_all` finds
 (`tests/test_native_scan.py`, with `ZEXION_EXE` naming the copy: skipped where there is none, so
 never in CI), and the rules' cases run on synthetic code in CI: exactly once, none, overlapping
 matches, wildcards, both kinds, the addend, disagreeing patterns, the ends of the code, texts the
@@ -262,7 +262,7 @@ The requests (`src/requests.cpp` parses them; `src/game_requests.cpp` is their t
 
 - every name is there, from a client's `config`, from the helper's own scan ("Finding its own
   addresses"), or from the offline cache a client wrote ("AP saves without the client"), which
-  holds them all, but `text_cut_code` and the three AILMENTS keys (below). A cache lacking one is
+  holds them all, but `text_cut_code`, the three AILMENTS keys and the two sprite keys (below). A cache lacking one is
   refused (`read_error=cache:_missing_NAME`) until a client has run once and rewritten it; that
   matters only when the scan found nothing, since the scan holds every key of this release. A
   release that adds a key adds its patterns to `client/patterns.py` and regenerates the header, and
@@ -1116,7 +1116,8 @@ While a plan is armed (`ap_newgame`), each frame call:
   since the frame call could have put another choice in its place.
 
 - **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
-  the 8 bytes of a Workshop item's id; `client/sprites.py` finds it). In the frame that writes the
+  the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
+  default look, for a name it does not find). In the frame that writes the
   edits, by either route, the helper sets the RANDOMIZER menu's chosen character
   (`sprite_loadout`) to it, its pictures marked not loaded, and turns the menu's random choice
   (`sprite_random`) off: the game's new-game routine copies that name into the save and loads
@@ -1125,8 +1126,9 @@ While a plan is armed (`ap_newgame`), each frame call:
   (`ColorLoadouts.sav`), at a save and as it closes: closing the game during the new game's
   fade, under a second, saves it as off, and the player turns it on again. The save's
   name is the game's own write; the helper writes it at no other time, so a change made in game
-  is left to the game (`docs/re/memory.md`, "The player's sprite"). The menu's choice is not put
-  back: the game itself copies a sprite it loads into it. Stand-in tests only, **not
+  is left to the game (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back
+  (the game's own loads fill it too); the player's saved CHANGE SPRITE choice, a preference, is
+  not touched. Stand-in tests only, **not
   run in the game**. Without the two addresses nothing is written; the Linux helper has neither
   (1.20 has no character sprites).
 

@@ -130,8 +130,6 @@ public:
     // Game thread: the plan dropped as "refused <why>" (the Linux helper's, when its watch threw).
     void refuse_newgame(const std::string& why);
     void disarm_newgame();
-    // Game thread, as the helper unloads: CHANGE SPRITE's random choice put back, should a new
-    // game's sprite still hold it off (newgame.h; otherwise the watch does).
     // "armed", "idle", or the last outcome: "applied slot N" or "refused ...".
     std::string newgame_status() const;
 

@@ -299,15 +299,20 @@ Zexion:
 
   player_sprite:
     # Your character's sprite, set once: when your Archipelago game is started in a new save.
-    # Cosmetic: no effect on logic or on where items are. default: the mod changes nothing, so you
-    # get the default character, or what CHANGE SPRITE in the RANDOMIZER menu has chosen. nyatu or
-    # hunter_x: the sprites that come with the game. Any other text is a sprite you have added
-    # (from the Steam Workshop, or your own), by the name CHANGE SPRITE shows for it, 32 characters
-    # at most (a character outside plain English letters counts for more). Generation can't know
-    # which sprites you have: where none installed on the PC you play on has this name, you get
-    # the same as default and the client says so. CHANGE SPRITE works as ever in the game, but a
-    # change made there is currently lost at the next save, teleport or load, which put back the
-    # save's first sprite (the game's own bug, with the mod or without).
+    # Cosmetic: no effect on logic or on where items are. default: the mod leaves the sprite to the
+    # game, which gives a new save the one it has on at that moment, such as the last loaded
+    # save's. nyatu or hunter_x: the sprites that come with the game. Any other text is a sprite
+    # you have added (from the Steam Workshop, or your own), by the name CHANGE SPRITE shows for
+    # it: in the game, on a save, in the RANDO SETTINGS menu. At most 32 bytes: 32 plain English
+    # letters, digits, spaces or brackets; accented and non-Latin characters count for more.
+    # Generation can't know which sprites you have: where none installed on the PC you play on has
+    # the name, the new save gets the default look and the client says so. Capital letters and
+    # spaces at the ends don't matter. random is Archipelago's own and draws among default, nyatu
+    # and hunter_x; Random, Default, Natu and Nyatu are reserved, never a sprite of your own. Put a
+    # name of only digits, or yes, no, on or off, in quotes. CHANGE SPRITE works as ever in the
+    # game, but a change made there is currently lost at the next save, teleport or load, which put
+    # back the save's first sprite (the game's own bug, with the mod or without). Does nothing on
+    # Linux or the Steam Deck, where the game has no sprites to choose.
     default: 50
     nyatu: 0
     hunter_x: 0

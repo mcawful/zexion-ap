@@ -11,6 +11,7 @@ has it.
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -573,15 +574,20 @@ SPRITE_FOLDER_SUFFIX = "_project"
 
 class PlayerSprite(TextChoice):
     """Your character's sprite, set once: when your Archipelago game is started in a new save.
-    Cosmetic: no effect on logic or on where items are. default: the mod changes nothing, so you
-    get the default character, or what CHANGE SPRITE in the RANDOMIZER menu has chosen. nyatu or
-    hunter_x: the sprites that come with the game. Any other text is a sprite you have added
-    (from the Steam Workshop, or your own), by the name CHANGE SPRITE shows for it, 32 characters
-    at most (a character outside plain English letters counts for more). Generation can't know
-    which sprites you have: where none installed on the PC you play on has this name, you get
-    the same as default and the client says so. CHANGE SPRITE works as ever in the game, but a
-    change made there is currently lost at the next save, teleport or load, which put back the
-    save's first sprite (the game's own bug, with the mod or without)."""
+    Cosmetic: no effect on logic or on where items are. default: the mod leaves the sprite to the
+    game, which gives a new save the one it has on at that moment, such as the last loaded
+    save's. nyatu or hunter_x: the sprites that come with the game. Any other text is a sprite
+    you have added (from the Steam Workshop, or your own), by the name CHANGE SPRITE shows for
+    it: in the game, on a save, in the RANDO SETTINGS menu. At most 32 bytes: 32 plain English
+    letters, digits, spaces or brackets; accented and non-Latin characters count for more.
+    Generation can't know which sprites you have: where none installed on the PC you play on has
+    the name, the new save gets the default look and the client says so. Capital letters and
+    spaces at the ends don't matter. random is Archipelago's own and draws among default, nyatu
+    and hunter_x; Random, Default, Natu and Nyatu are reserved, never a sprite of your own. Put a
+    name of only digits, or yes, no, on or off, in quotes. CHANGE SPRITE works as ever in the
+    game, but a change made there is currently lost at the next save, teleport or load, which put
+    back the save's first sprite (the game's own bug, with the mod or without). Does nothing on
+    Linux or the Steam Deck, where the game has no sprites to choose."""
 
     display_name = "Player Sprite"
     option_default = 0
@@ -592,22 +598,34 @@ class PlayerSprite(TextChoice):
 
     @classmethod
     def from_any(cls, data: Any) -> PlayerSprite:
-        # A YAML name that is all digits arrives as a number: it is a name all the same.
-        if not isinstance(data, str) and data in cls.name_lookup:
+        if data is None:  # a YAML value left blank, or null
+            return cls(cls.default)
+        if isinstance(data, bool):  # YAML's true, yes, on and their opposites
+            raise OptionError(
+                "Player Sprite: YAML reads yes, no, true, false, on and off as a switch. Put a "
+                "sprite's name in quotes."
+            )
+        if type(data) is int and data in cls.name_lookup:
             return cls(data)
-        return cls.from_text(str(data))
+        # Anything else is a name, a number too (a YAML name of only digits).
+        name = str(data).strip()
+        return cls.from_text(name) if name else cls(cls.default)
 
     @classmethod
     def validate_text(cls, value: str) -> None:
-        name = value.strip()
+        name = value
         if name.casefold().endswith(SPRITE_FOLDER_SUFFIX):
             name = name[: -len(SPRITE_FOLDER_SUFFIX)]
-        if not name.isprintable():
-            raise OptionError(f"Player Sprite: {value!r} holds a character no sprite name can")
-        if len(name.encode("utf-8", "replace")) > SPRITE_NAME_BYTES:
+        shown = value if len(value) <= 40 else value[:37] + "..."
+        # Control characters, line and paragraph separators and lone surrogates. The rest are
+        # real names' characters: the ideographic and no-break spaces and the joiners among them.
+        if any(unicodedata.category(c) in ("Cc", "Zl", "Zp", "Cs") for c in name):
+            raise OptionError(f"Player Sprite: {shown!r} holds a character no sprite name can")
+        if len(name.encode("utf-8")) > SPRITE_NAME_BYTES:
             raise OptionError(
-                f"Player Sprite: {value!r} is longer than the {SPRITE_NAME_BYTES} characters "
-                "a sprite's name can be"
+                f"Player Sprite: {shown!r} is too long. A sprite's name is at most "
+                f"{SPRITE_NAME_BYTES} bytes: {SPRITE_NAME_BYTES} plain English letters, or 10 "
+                "Chinese or Japanese characters."
             )
 
     @property

@@ -279,18 +279,28 @@ start with `start_room`), its randomizer doesn't move bosses, and it has no hint
 
 Yes. Set `player_sprite` to the name CHANGE SPRITE shows for it: the game's own `Nyatu` or
 `Hunter X`, or a sprite you added yourself or from the Steam Workshop. Capital letters and
-spaces at the ends don't matter. At `default` the mod changes nothing: a new game gets the
-sprite the game itself would give it, its own character or CHANGE SPRITE's choice in the
-RANDOMIZER menu. The game keeps a sprite it has just loaded as that choice, so after a game
-with a sprite, the next new one can start with it too.
+spaces at the ends don't matter.
 
-The sprite is set once, when a new save of the seed starts, and it has to be installed on the PC
-you play on. If no sprite there has that name, you get what `default` gives and the client says
-so: add the sprite, connect again, then start the new game. Colors and render style aren't set.
+To read the names: while the client is connected, the title offers ARCHIPELAGO in place of
+RANDOMIZER, so look in the game instead, on a save: RANDO SETTINGS, then CHANGE SPRITE. Without
+the client, the RANDOMIZER menu has it too.
 
-CHANGE SPRITE still works in the game. Until a game update fixes it, though, a sprite you change
-in game goes back, at the next save, teleport or load, to the one the save started with. That's
-the game's own bug, there with the mod off too.
+- The sprite is set once, when a new save of the seed starts, and it has to be installed on the
+  PC you play on. If no sprite there has the name, the new save gets the game's default look and
+  the client says so: add the sprite, connect again, then start the new game.
+- With CHANGE SPRITE's random choice on, a named sprite is still used for that new game, and the
+  choice stays on.
+- At `default` the mod leaves the sprite to the game, which gives a new Archipelago save the one
+  it has on at that moment, such as that of the last save you loaded.
+- `random` is Archipelago's own and draws among `default`, `nyatu` and `hunter_x`. Random,
+  Default, Natu and Nyatu are reserved names, never a sprite of your own. Put a name of only
+  digits, or yes, no, on or off, in quotes.
+- A local sprite of yours with the name of one of the game's own may be loaded in its place.
+- Colors and render style aren't set.
+
+CHANGE SPRITE still works in the game, but for now a sprite you change there goes back, at the
+next save, teleport or load, to the one the save started with. That's the game's own bug, there
+with the mod off too.
 
 The Linux version of the game that the mod supports (1.20, Linux and the Steam Deck) has no
 character sprites, so the option does nothing there.

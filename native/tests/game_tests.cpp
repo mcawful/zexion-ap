@@ -444,6 +444,32 @@ void test_newgame_sprite() {
               std::memcmp(g_sprite_loadout + 0x49, before + 0x49, sizeof(before) - 0x49) == 0,
           "the loadout's other bytes left");
     check(g_sprite_random == 0, "the random choice off");
+    // A name that matched nothing, after a save with a sprite filled the loadout: DEFAULT over
+    // it, as chosen, so that the game puts its own look back.
+    {
+        zap::NewGamePlan unmatched = plain;
+        unmatched.player_sprite = {'D', 'E', 'F', 'A', 'U', 'L', 'T'};
+        zap::Game other;
+        check(other.configure(GetModuleHandleW(nullptr), stand_in_config(), true).empty(), "another helper's config");
+        started();
+        std::memset(g_sprite_loadout, 0, sizeof(g_sprite_loadout));
+        std::memcpy(g_sprite_loadout, "Hunter X", 9);
+        g_sprite_loadout[0x38] = 1;
+        g_sprite_loadout[0x48] = 1;
+        g_sprite_random = 0;
+        other.arm_newgame(unmatched);
+        queue_new_game(1, 39);
+        other.watch_newgame();
+        char fallback[33] = "DEFAULT";
+        check(std::memcmp(g_sprite_loadout, fallback, sizeof(fallback)) == 0 &&
+                  g_sprite_loadout[0x38] == 1 && g_sprite_loadout[0x48] == 0,
+              "the default look's name, chosen, over the last sprite's");
+    }
+    started();
+    choose(1);
+    game.arm_newgame(sprite);
+    queue_new_game(1, 39);
+    game.watch_newgame();
     g_transition_timer = 1;
     game.watch_newgame();
     check(g_sprite_random == 0, "still off while the new game is queued");

@@ -5,7 +5,8 @@ game stores the chosen sprite in the save by a name of its own (docs/re/memory.m
 sprite"), which for a sprite from the Steam Workshop is not the name CHANGE SPRITE shows. This
 looks for the asked name, ignoring case and outer spaces, among the sprites the game would list,
 and gives the bytes the game stores for it. First the sprites that come with the game, then the
-player's own, then the Workshop's, by item id.
+player's own, then the Workshop's, by item id. Where none has the name, the client sends
+DEFAULT_LOOK, so that the new game does not take whatever sprite the game last had on.
 
 Only reads: the game's folder, the Mods/Local/Sprites folder beside the saves, and the
 Workshop's content folder in the game's Steam library. That a Workshop item's folder there means
@@ -32,6 +33,9 @@ COLORING = "coloring.txt"  # the game can't load a sprite whose folder lacks it
 SHOWN_NAME = "name.txt"  # what CHANGE SPRITE calls a Workshop sprite
 SHOWN_NAME_READ = 256
 WORKSHOP_MARK = b"\x0a"  # a Workshop sprite is stored as this, then its 64-bit item id
+# The game compares a save's sprite name with this before it looks for a sprite, and shows its
+# own character.
+DEFAULT_LOOK = b"DEFAULT"
 
 
 class SpritesUnreadable(Exception):

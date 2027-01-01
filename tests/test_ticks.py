@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import struct
+import threading
 import types
 from typing import NamedTuple
 
@@ -1265,15 +1266,24 @@ def test_an_installed_sprite_goes_with_the_new_games_plan(monkeypatch, tmp_path,
     assert ctx.helper.requests[-1].splitlines()[-1] == "choice"
 
 
-def test_a_sprite_not_installed_is_left_to_the_game_and_said_once(
+# The line for the default look, which the game's own check of the name leaves it on.
+DEFAULT_LOOK = f"sprite {b'DEFAULT'.hex()}"
+
+
+def test_a_sprite_not_installed_gets_the_default_look_said_once(
     monkeypatch, tmp_path, caplog
 ) -> None:
     ctx, _ = sprite_ctx(monkeypatch, tmp_path, "Space Cat")
     with caplog.at_level(logging.INFO, logger="Client"):
         lines = arm_and_say(ctx, caplog)
         assert len(lines) == 1 and '"Space Cat"' in lines[0] and "connect again" in lines[0]
+        assert "default look" in lines[0]
         assert arm_and_say(ctx, caplog) == lines, "armed again: not said again"
-    assert sprite_lines(ctx) == []
+    # Sent at each arm: without a line the new game would take the last sprite the game had on.
+    assert sprite_lines(ctx) == [DEFAULT_LOOK]
+    assert [x for x in ctx.helper.requests if DEFAULT_LOOK in x.splitlines()] == [
+        x for x in ctx.helper.requests if x.startswith("ap_newgame")
+    ]
 
 
 def test_a_sprite_added_after_connecting_goes_with_the_next_plan(
@@ -1304,8 +1314,39 @@ def test_sprites_that_cannot_be_read_are_said_as_such(monkeypatch, caplog) -> No
     ctx = arming_ctx(player_sprite="Nyatu")
     with caplog.at_level(logging.INFO, logger="Client"):
         (line,) = arm_and_say(ctx, caplog)
-    assert "couldn't be read" in line and '"Nyatu"' in line
-    assert sprite_lines(ctx) == [] and ctx.conn.newgame is state.NewGame.ARMED
+    assert "couldn't be read" in line and '"Nyatu"' in line and "default look" in line
+    assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
+
+
+def test_sprites_on_a_drive_that_does_not_answer_do_not_hold_up_the_poll(
+    monkeypatch, caplog
+) -> None:
+    answer = threading.Event()
+
+    def hang(g):
+        answer.wait(10)
+        return None, None
+
+    monkeypatch.setattr(ticks, "sprite_folders", hang)
+    monkeypatch.setattr(ticks, "SPRITE_LOOK_SECONDS", 0.05)
+    ctx = arming_ctx(player_sprite="Nyatu")
+
+    took = []
+
+    async def arm() -> None:
+        clock = asyncio.get_running_loop()
+        started = clock.time()
+        await ticks.newgame_tick(ctx, ctx.helper)
+        took.append(clock.time() - started)
+        answer.set()  # else the loop's close waits for the thread
+
+    with caplog.at_level(logging.INFO, logger="Client"):
+        run(arm())
+        assert took[0] < 5
+        ticks.how_to_play(ctx, LEFT)
+    (line,) = [x for x in said(caplog) if "Sprite" in x]
+    assert "no answer in 0.05 s" in line
+    assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
 
 
 def test_a_seed_without_a_sprite_looks_for_none(monkeypatch, caplog) -> None:

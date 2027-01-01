@@ -76,6 +76,7 @@ NEWGAME_POLL_SECONDS = 1.0
 REFUSED_RETRY_SECONDS = 5.0  # before asking the helper again after it refused a request
 OFFLINE_WRITE_SECONDS = 5.0  # between looks at what the helper needs without the client
 DEATH_RETRY_SECONDS = 1.0  # before asking the helper again to deal a received death
+SPRITE_LOOK_SECONDS = 5.0  # for the installed sprites' folders (seed_sprite)
 # How long a helper dropped may be attached again after, and how long a step is held back for one
 # lost or let go: the Windows helper until it attaches (poll), the Linux helper until it is
 # configured (linux_mod_lost, plan_give), as most failures pass (no frame while the game is in
@@ -627,29 +628,36 @@ def sprite_folders(g) -> tuple[Path | None, Path | None]:
     return folder, sprites.save_folder()
 
 
-def seed_sprite(g, conn: state.Connection) -> bytes | None:
-    """The bytes the game stores for the seed's Player Sprite, looked for among the installed
-    ones at each arm; None for a seed without one, or where it can't be set, which is to be
-    told once a connection (Connection.sprite_line)."""
+async def seed_sprite(g, conn: state.Connection) -> bytes | None:
+    """The bytes to send for the seed's Player Sprite, looked for among the installed ones at
+    each arm: the sprite's, or where none has the name, or the lists can't be read in time, the
+    default look's (sprites.DEFAULT_LOOK), which is to be told once a connection
+    (Connection.sprite_line). None for a seed without one."""
     name = conn.plan.player_sprite
     if not name:
         return None
+    # In a thread, with a limit: a drive that doesn't answer would else hold up the poll, its
+    # checks and items with it.
+    look = asyncio.to_thread(lambda: sprites.find(name, *sprite_folders(g)))
     try:
-        stored = sprites.find(name, *sprite_folders(g))
+        stored = await asyncio.wait_for(look, SPRITE_LOOK_SECONDS)
+    except TimeoutError:
+        why = f"The installed sprites couldn't be read (no answer in {SPRITE_LOOK_SECONDS:g} s)"
     except sprites.SpritesUnreadable as exc:
-        why = f"The installed sprites couldn't be read ({exc}), so"
+        why = f"The installed sprites couldn't be read ({exc})"
     else:
         if stored is not None:
             conn.sprite_line = ""
             return stored
-        why = "No installed sprite has the name CHANGE SPRITE would show for it, so"
+        why = "No installed sprite has the name CHANGE SPRITE would show for it"
     if not conn.sprite_said:
         conn.sprite_said = True
         conn.sprite_line = (
-            f'{why} a new game starts without the Player Sprite "{name}". To use it, add the '
-            "sprite, then connect again before starting the new game."
+            f"{why}, so a new game starts with the default look instead of the Player Sprite "
+            f'"{name}". To use it, make sure the sprite is installed, then connect again before '
+            "starting the new game."
         )
-    return None
+    return sprites.DEFAULT_LOOK
 
 
 NO_ARCHIPELAGO = (
@@ -692,7 +700,7 @@ async def newgame_tick(ctx: ZexionContext, helper, offer_choice: bool = True) ->
         choice = offer_choice and not ctx.keep_randomizer and not conn.choice_refused
         sprite = None
         if not game.on_linux(g):
-            sprite = await asyncio.to_thread(seed_sprite, g, conn)
+            sprite = await seed_sprite(g, conn)
         text = None
         for offer in (True, False) if choice else (False,):  # ARCHIPELAGO, else RANDOMIZER
             try:
