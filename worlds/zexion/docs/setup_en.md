@@ -27,8 +27,9 @@ and on Linux or the Steam Deck, use release 2.0.0.
    folder you unpacked. The Launcher then lists **Zexion Client**.
 2. Close Zexion. Copy `zexion_ap.dll` and `version.dll` into Zexion's folder (in Steam:
    right-click Zexion, Manage, Browse local files). On Linux or the Steam Deck, take release
-   2.0.0's Linux archive, `zexion-ap-2.0.0-linux.tar.gz`, instead, and follow the setup guide's
-   "Linux and Steam Deck" (also that archive's `README.md`).
+   2.0.0's `zexion.apworld`, mod and sample YAMLs instead, from its Linux archive,
+   `zexion-ap-2.0.0-linux.tar.gz`, and follow the setup guide's "Linux and Steam Deck" (also
+   that archive's `README.md`).
 
 Once the mod is in, the title screen shows ARCHIPELAGO MOD and its version. It also says START
 THE AP CLIENT TO PLAY A SEED until the client connects, and again once you close the client (in
@@ -112,8 +113,8 @@ this section).
    build, either the `.AppImage` (then make it executable: in its Properties, or `chmod +x`) or
    the `.tar.gz` (then unpack it). Start the Launcher from it: the AppImage itself, or
    `ArchipelagoLauncher` in the unpacked folder. In the Launcher, choose **Install APWorld** and
-   pick `zexion.apworld`, from the folder you unpacked the release's Linux archive
-   (`zexion-ap-<version>-linux.tar.gz`) into. The Launcher then lists **Zexion Client**.
+   pick `zexion.apworld`, from the folder you unpacked release 2.0.0's Linux archive
+   (`zexion-ap-2.0.0-linux.tar.gz`) into. The Launcher then lists **Zexion Client**.
 2. Close Zexion. Copy `libzexion_ap.so`, from that folder too, into Zexion's folder: in Steam, right-click Zexion,
    Manage, Browse local files. That is the folder wherever Zexion is installed, on an SD card
    or another drive too, as is common on the Steam Deck.
@@ -196,7 +197,7 @@ syncs it with them. This has been tried between two Windows PCs, where saves mad
 as AP saves on the other, and from Windows to a Linux PC, where it didn't work at first on a
 machine that had run an earlier version of the mod, and did after the player cleared some things
 out (what, wasn't recorded). If saves synced from another machine show as plain randomizer
-games, first make sure the mod there is this release's `libzexion_ap.so`: an earlier one doesn't
+games, first make sure the mod there is release 2.0.0's `libzexion_ap.so`: an earlier one doesn't
 read the copies. It has not been tried between a Steam Deck and another
 machine, or from Linux to Windows, yet.
 
@@ -229,12 +230,12 @@ it gives the mod the seed's file again. Saves from before this feature need that
 - Finish your seed first, or keep the old release until it ends: a seed made with an older
   release may not play with a newer one (the client says so). Every Zexion player in a game
   uses the same release.
-- To update: download the new release's archive for your system from the Releases page and
-  unpack it, close Zexion, then replace the mod files and `zexion.apworld` with the new
-  release's. Install the new `zexion.apworld`, and copy the new `zexion_ap.dll` and
-  `version.dll` into Zexion's folder (on Linux, the new `libzexion_ap.so`: the launch option
-  stays as it is). Releases before 2.0.0 came as loose files, not an archive; the files in the
-  archive have the same names, so copy them over the old ones.
+- Linux and the Steam Deck don't update to this release yet: stay on 2.0.0.
+- To update: download the new release's Windows archive from the Releases page and unpack it,
+  close Zexion, then replace the mod files and `zexion.apworld` with the new release's. Install
+  the new `zexion.apworld`, and copy the new `zexion_ap.dll` and `version.dll` into Zexion's
+  folder. Releases before 2.0.0 came as loose files, not an archive; the files in the archive
+  have the same names, so copy them over the old ones.
 - Then connect the client once with Zexion running. It gives the mod what it needs to play your
   seed's saves with the client closed, such as where your own traps are, which go off at their
   pickup only once it has.
@@ -246,13 +247,16 @@ it gives the mod the seed's file again. Saves from before this feature need that
 
 ## When Steam updates Zexion
 
-This release works with Zexion 1.22 (Steam build 27802344) on Windows only. If your game is
-still 1.21, let Steam update it. If it is 1.20, the client tells you to use release 2.0.0, which
-is for it.
+This release works with Zexion 1.22 (Steam build 27802344) on Windows only. With another
+version, the client says so and doesn't attach:
 
-On a version it doesn't know, the client says "This version of Zexion isn't
-supported yet (a game update?): wait for a new release of the Zexion client and mod." and doesn't
-attach, and the mod hooks nothing: the title screen doesn't say ARCHIPELAGO MOD, there is no
+- **1.20:** that it needs Zexion 1.22: update the game, or use release 2.0.0, which is for 1.20.
+- **Another older one, such as 1.21:** that it needs the latest Zexion 1.22: let Steam update the
+  game.
+- **A newer one:** "This version of Zexion isn't supported yet (a game update?): wait for a new
+  release of the Zexion client and mod."
+
+The mod then hooks nothing: the title screen doesn't say ARCHIPELAGO MOD, there is no
 ARCHIPELAGO choice, and Zexion plays as normal. The client and the mod leave such a version alone,
 your saves of a seed included. This is how their code behaves: it has not yet been seen in the
 game.
@@ -288,7 +292,7 @@ play as normal.
 
 | Problem | What to do |
 |---|---|
-| The client says "This version of Zexion isn't supported yet (a game update?): wait for a new release of the Zexion client and mod." | Steam updated the game. This release supports Zexion 1.22 (Steam build 27802344) on Windows only. If your game is older, let Steam update it; if it is newer, wait for a new release of this world ("When Steam updates Zexion", above). |
+| The client says this version of Zexion isn't supported, or that it needs Zexion 1.22. | This release supports Zexion 1.22 (Steam build 27802344) on Windows only. If the message says "isn't supported yet (a game update?)", your game is newer: wait for a new release of this world. Otherwise it is older: let Steam update it, or, for 1.20, use release 2.0.0 ("When Steam updates Zexion", above). |
 | The client says Zexion is running as administrator. | Start Zexion normally, or run the Archipelago Launcher as administrator too. |
 | The client says the Zexion mod and the client don't match. | The mod's two files and `zexion.apworld` are from different releases; the client's message names both versions. Close Zexion and copy `zexion_ap.dll` and `version.dll` from the release of your `zexion.apworld` into its folder. If the message says the mod is the newer one, you can instead install that release's `zexion.apworld`. |
 | The client says the mod isn't installed. | Close Zexion and copy this release's `zexion_ap.dll` and `version.dll` into its folder again. |
