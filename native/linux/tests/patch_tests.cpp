@@ -17,7 +17,7 @@
 
 namespace {
 
-// B1's two tests, as the game has them (PowerUpMoveProc, 0x53DB6C and 0x53DC7E), and how far
+// B1's two tests, as the game has them (PowerUpMoveProc +0x788 and +0x89A), and how far
 // past each its minor write is.
 constexpr BYTE kTests[2][zap::kSeenTestSize] = {
     {0x66, 0x83, 0xF8, 0x02, 0x7E, 0x60, 0x48, 0x8B, 0x45, 0xE8, 0x0F, 0xB7,
@@ -108,7 +108,7 @@ Cut cut_harness(BYTE* page, const BYTE* cut) {
 }
 
 void test_the_text_cut_patch_cuts_every_row_as_the_first() {
-    // B1's cut, as the game has it (setGameMessageStringClipping, 0x569617).
+    // B1's cut, as the game has it (setGameMessageStringClipping +0x661).
     constexpr BYTE kGame[zap::kTextCutSize] = {0x8B, 0x45, 0xE4, 0x99, 0xC1, 0xEA, 0x1D,
                                                0x01, 0xD0, 0x83, 0xE0, 0x07, 0x29, 0xD0};
     BYTE ours[zap::kTextCutSize] = {};
@@ -125,7 +125,7 @@ void test_the_text_cut_patch_cuts_every_row_as_the_first() {
     auto* page = static_cast<BYTE*>(p);
     const Cut as_game = cut_harness(page, kGame);
     const Cut as_ours = cut_harness(page + 2048, ours);
-    // The cut is taken while the edge is past the row's top and within its 7 (0x56954D).
+    // The cut is taken while the edge is past the row's top and within its 7 (+0x597).
     for (int row = 0; row < 32; ++row) {
         const int y = 10 * row;
         for (int edge = y + 1; edge <= y + 7; ++edge) {

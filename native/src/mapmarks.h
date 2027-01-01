@@ -51,7 +51,7 @@ uint8_t minor_value(uint8_t value, Obscure obscure, bool ended);
 
 // The item update's write of the square under an item on screen in a randomizer game (0x20D01F
 // on B4, each frame the item is in view), which would undo mark_important's raise of item 48.
-// On the Linux build, its two tests of the item's ID in PowerUpMoveProc (0x53DB6C and 0x53DC7E,
+// On the Linux build, its two tests of the item's ID in PowerUpMoveProc (+0x788 and +0x89A,
 // one for each base of the square), each patched on its own (docs/re/linux.md,
 // `seen_marker_code`): the code between them is never written nor held.
 #ifdef _WIN32

@@ -32,7 +32,7 @@ SECOND_START = 0x12EE0  # the same, for the second teleport target
 AMOUNTS = 0x12ED4  # starting and pool Energy, missiles, bombs (six 16-bit values)
 OPTIONS = 0x1308F  # setting t at OPTIONS + t
 GUNS_FIRST = 10  # setting t10: the item redirects (docs/re/randocells.md)
-SCAVENGER = 44  # setting t44: Scavenger Mode, Windows B4's (docs/re/randocells.md)
+SCAVENGER = 44  # setting t44: Scavenger Mode, 1.22's (docs/re/randocells.md)
 # The same places from the section's start, as the game holds it loaded (game.Game.rando_blob).
 TABLE_AT, START_AT, OPTIONS_AT = ITEM_TABLE - SECTION, START_RECORD - SECTION, OPTIONS - SECTION
 

@@ -273,7 +273,7 @@ __attribute__((noinline, used)) void zap_fade_event(char, char, unsigned char*) 
 }
 // The OS Install Disks' count: the Text table (32-byte entries, the scanner's 12th as the game
 // has it), the menu functions (none called here: no menu opens in the stand-in), and the pause
-// screen's KEYS branch (PauseGame's at +0x9C: `jne +0x3C` first, as at 0x618A7E).
+// screen's KEYS branch (PauseGame's at +0x9C: `jne +0x3C` first, as the game's).
 char zap_texts[16][32];
 void* zap_text_table;
 __attribute__((noinline, used)) void zap_equipment_menu() { asm volatile(""); }

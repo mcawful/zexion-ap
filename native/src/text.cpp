@@ -172,7 +172,7 @@ bool text_cut_patch(const BYTE (&game)[kTextCutSize], BYTE (&out)[kTextCutSize])
 // 10 x row at [rbp-0xc] (set once a glyph, +0x128), taken only while the edge is within the row's
 // 7 (+0x597):
 //   mov eax, [rbp-0x1c]; cdq; shr edx, 29; add eax, edx; and eax, 7; sub eax, edx
-//   (eax: the edge mod 8, signed; edx is loaded again before it is read, at 0x56962B)
+//   (eax: the edge mod 8, signed; edx is loaded again before it is read, at +0x675)
 constexpr BYTE kTextCutGame[kTextCutSize] = {0x8B, 0x45, 0xE4, 0x99, 0xC1, 0xEA, 0x1D,
                                              0x01, 0xD0, 0x83, 0xE0, 0x07, 0x29, 0xD0};
 // Ours: the edge less the row's 10 x row, which is the cut there (1 to 7):

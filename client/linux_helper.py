@@ -457,8 +457,8 @@ class LinuxHelper:
     def write(self, address: int, data: bytes) -> None:
         """Write ``data`` into the game's memory at ``address``, by the helper, in pieces of at
         most MAX_WRITE; LinuxHelperError when a piece is refused (the helper writes only the
-        game binary's writable data). A failure after the first piece leaves those before it
-        written: the caller reads back."""
+        ranges the client writes, in the game binary's .bss). A failure after the first piece
+        leaves those before it written: the caller reads back."""
         for at in range(0, len(data), MAX_WRITE):
             piece = data[at : at + MAX_WRITE]
             reply = self.request(f"write {address + at:#x} {piece.hex()}")

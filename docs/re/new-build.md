@@ -1,8 +1,8 @@
 # When the game is patched
 
 The client and the helper know game builds by name (B4, on Windows and on Linux). A build
-that is no longer supported goes to `RETIRED_BUILDS` (`client/patterns.py`), so its player is
-told which release to use. A build they do not know is
+that is no longer supported goes to `RETIRED_BUILDS` (a Linux build to `RETIRED_LINUX_BUILDS`),
+both in `client/patterns.py`, so its player is told which release to use. A build they do not know is
 refused: the client will not attach (`client/game.py` checks `KNOWN_BUILDS`), `helper.py load`
 refuses it, and the helper hooks nothing (`native/src/build.cpp`). The Linux build has a registry
 of its own, by GNU build id: the client will not attach to a Linux binary missing from
@@ -66,6 +66,8 @@ the same heading with the new build, beside the old one, never in its place.
    - a build this one drops in `RETIRED_BUILDS`, after those already there (its version and
      the last release that supports it). The first stays 1.20's: it dates seeds whose slot
      data has no `data_build`;
+   - a Linux build this one drops in `RETIRED_LINUX_BUILDS` (its version, GNU build id and the
+     last release that supports it), or its players lose the line naming that release;
    - the Linux binary in `KNOWN_LINUX_BUILDS` (`client/patterns.py`: name, SHA-256, GNU build
      id, the game's version and the SHA-256 of the Windows exe whose data it shares) and in
      `kKnownBuilds` (`native/linux/src/core.cpp`: name and GNU build id), kept in step by
