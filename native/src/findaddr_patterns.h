@@ -438,6 +438,15 @@ inline constexpr Pattern k_sprite_random[] = {
     {"80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 49 8B CE E8 ?? ?? ?? ?? 33 DB 41 BF 0A 00 00 00", 2, Kind::kRip, 7, 0},
     {"C6 05 ?? ?? ?? ?? 01 48 63 8D E0 01 00 00 48 8B 83 F0 01 00 00", 2, Kind::kRip, 7, 0},
 };
+inline constexpr Pattern k_sprite_apply_fn[] = {
+    {"E8 ?? ?? ?? ?? EB 40 66 83 F8 03 75 35 40 38 B7 A7 10 00 00", 1, Kind::kRip, 5, 0},
+    {"E8 ?? ?? ?? ?? 0F B6 1D ?? ?? ?? ?? 80 FB 0A 75 19 88 1D ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ??", 1, Kind::kRip, 5, 0},
+    {"4C 8B DC 49 89 5B 18 49 89 73 20 57 41 54 41 55 41 56 41 57 48 81 EC 70 03 00 00", 0, Kind::kAt, 0, 0},
+};
+inline constexpr Pattern k_sprite_colors[] = {
+    {"0F B6 05 ?? ?? ?? ?? 42 C6 84 37 5E 93 00 00 00", 3, Kind::kRip, 7, 0},
+    {"0F B6 0D ?? ?? ?? ?? 88 05 ?? ?? ?? ?? 0F B6 05 ?? ?? ?? ?? 88 05 ?? ?? ?? ?? 0F B6 05 ?? ?? ?? ??", 3, Kind::kRip, 7, 0},
+};
 
 inline constexpr Target kTargets[] = {
     {"map_grid", k_map_grid, 2},
@@ -537,6 +546,8 @@ inline constexpr Target kTargets[] = {
     {"wstring_new_fn", k_wstring_new_fn, 2},
     {"sprite_loadout", k_sprite_loadout, 3},
     {"sprite_random", k_sprite_random, 3},
+    {"sprite_apply_fn", k_sprite_apply_fn, 3},
+    {"sprite_colors", k_sprite_colors, 2},
 };
 
 }  // namespace zap::find

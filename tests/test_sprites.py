@@ -127,3 +127,71 @@ def test_the_saves_folder_is_appdata_or_the_tools_override(monkeypatch, tmp_path
     monkeypatch.delenv("ZEXION_SAVE_DIR")
     monkeypatch.delenv("APPDATA")
     assert sprites.save_folder() is None
+
+
+def coloring(colors: list[str] | None = None, newline: str = "\n") -> bytes:
+    """A coloring.txt laid out as the game's packs are, its 16 colors ``colors``."""
+    rest = iter([str(n) for n in range(16)] if colors is None else colors)
+    lines: list[str] = []
+    for group in (3, 3, 2, 2, 2, 2, 2):
+        lines += ["Colors", "------"]
+        for number in range(group):
+            lines += [f"Color{number + 1}", next(rest)]
+        lines.append(" ")  # a line with a space, which the game counts
+    return (newline + newline).join(lines).encode("ascii")  # empty lines, which it doesn't
+
+
+def test_the_made_coloring_has_its_numbers_where_the_game_reads_them() -> None:
+    lines = [line for line in coloring().split(b"\n") if line]
+    assert [lines[i] for i in sprites.COLOR_LINES] == [str(n).encode() for n in range(16)]
+
+
+def built_in_with(installed: Installed, content: bytes) -> None:
+    (installed.built_in("Space Cat") / "coloring.txt").write_bytes(content)
+
+
+@pytest.mark.parametrize("first", ["0", "63", " 63 ", "63.9", "-0.5", "12abc"])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_a_color_the_game_can_draw_is_let_by(installed, first, newline) -> None:
+    built_in_with(installed, coloring([first] + ["1"] * 15, newline))
+    assert find(installed, "Space Cat") == b"Space Cat"
+
+
+@pytest.mark.parametrize("bad", ["64", "-1", "200", "1e3", "red", " ", "9" * 400])
+@pytest.mark.parametrize("at", [0, 15])
+def test_a_color_the_game_cannot_draw_is_refused(installed, bad, at) -> None:
+    colors = ["1"] * 16
+    colors[at] = bad
+    built_in_with(installed, coloring(colors))
+    line = sprites.COLOR_LINES[at] + 1
+    with pytest.raises(sprites.BadColoring, match=f"line {line},"):
+        find(installed, "Space Cat")
+
+
+def test_a_short_coloring_is_let_by_as_far_as_it_goes(installed) -> None:
+    built_in_with(installed, b"Normal Colors\n------\nColor1\n5\n")
+    assert find(installed, "Space Cat") == b"Space Cat"
+
+
+def test_local_and_workshop_colors_are_read_too(installed) -> None:
+    (installed.local("Own_project") / "coloring.txt").write_bytes(coloring(["99"] * 16))
+    (installed.workshop(7, "Shared") / "coloring.txt").write_bytes(coloring(["99"] * 16))
+    for name in ("Own", "Shared"):
+        with pytest.raises(sprites.BadColoring):
+            find(installed, name)
+
+
+def test_the_first_sprite_of_the_name_is_the_one_checked(installed) -> None:
+    built_in_with(installed, coloring(["99"] * 16))
+    installed.local("Space Cat_project")  # a good one, which the game's order puts after
+    with pytest.raises(sprites.BadColoring):
+        find(installed, "Space Cat")
+
+
+def test_a_coloring_that_cannot_be_opened_is_refused(installed, monkeypatch) -> None:
+    def refuse(path, mode):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(sprites, "open", refuse, raising=False)
+    with pytest.raises(sprites.BadColoring, match="locked"):
+        find(installed, "Nyatu")

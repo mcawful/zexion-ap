@@ -27,9 +27,14 @@ struct NewGameAddresses {
     uint8_t* start_cells = nullptr;       // int16 x, int16 y each
     uint8_t* start_flags = nullptr;       // a byte each
     // The new game's sprite (NewGamePlan::player_sprite). Null where the helper has no such
-    // address (the Linux build): the sprite is then left to the game.
+    // address (the Linux build): the sprite and its colors are then left to the game, and so
+    // where any of the four is missing.
     uint8_t* sprite_loadout = nullptr;  // the character loadout in use
     uint8_t* sprite_random = nullptr;   // a byte: CHANGE SPRITE's random choice is on
+    // CHANGE SPRITE's pick: bool (*)(const uint8_t* name, uint8_t* loadout, bool magnus). False
+    // where it put on the standard look instead, or did nothing.
+    uint8_t* sprite_apply_fn = nullptr;
+    uint8_t* sprite_colors = nullptr;  // the colors in the saved preference, colors::kCount bytes
 };
 
 // The offset of the first of `edits` that `block` does not hold, or -1.
@@ -73,8 +78,8 @@ public:
 
 private:
     std::string ensure_start_table(const NewGameAddresses& a);
-    // The plan's sprite chosen as CHANGE SPRITE would have it, for the queued new-game routine
-    // to take into the save.
+    // The plan's sprite put on with its colors, as CHANGE SPRITE's pick does it, for the queued
+    // new-game routine to take into the save. Calls the game.
     void set_sprite(const NewGameAddresses& a);
     void release_random();
 

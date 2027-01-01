@@ -650,16 +650,17 @@ def look_for_sprite(g, name: str) -> Future:
 async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
     """The bytes to send for the seed's Player Sprite, None for a seed made before the option.
     At the option's default, the standard look's (sprites.DEFAULT_LOOK). A named sprite is
-    looked for among the installed ones at each arm: its bytes, or where none has the name, or
-    the lists can't be read in time, the standard look's, which is then to be told once a
-    connection (Connection.sprite_line). One look at a time: while one has had no answer
-    (ZexionContext.sprite_look), no other is started."""
+    looked for among the installed ones at each arm: its bytes, or where none has the name, its
+    coloring.txt can't be used, or the lists can't be read in time, the standard look's, which is
+    then to be told once a connection (Connection.sprite_line). One look at a time: while one has
+    had no answer (ZexionContext.sprite_look), no other is started."""
     conn = ctx.conn
     name = conn.plan.player_sprite
     if name is None:
         return None
     if not name:
         return sprites.DEFAULT_LOOK
+    remedy = "make sure the sprite is installed"
     if ctx.sprite_look is not None and not ctx.sprite_look.done():
         why = "The installed sprites couldn't be read (an earlier look has had no answer)"
     else:
@@ -674,6 +675,9 @@ async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
             why = f"The installed sprites couldn't be read (no answer in {SPRITE_LOOK_SECONDS:g} s)"
         except sprites.SpritesUnreadable as exc:
             why = f"The installed sprites couldn't be read ({exc})"
+        except sprites.BadColoring as exc:
+            why = f"The sprite's coloring.txt can't be used ({exc})"
+            remedy = "fix that file"
         else:
             if stored is not None:
                 conn.sprite_line = ""
@@ -683,8 +687,8 @@ async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
         conn.sprite_said = True
         conn.sprite_line = (
             f"{why}, so a new game starts with the default look instead of the Player Sprite "
-            f'"{name}". To use it, make sure the sprite is installed, then connect again before '
-            "starting the new game."
+            f'"{name}". To use it, {remedy}, then connect again before starting the new '
+            "game."
         )
     return sprites.DEFAULT_LOOK
 

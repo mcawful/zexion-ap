@@ -67,7 +67,10 @@ bool NewGames::queued(const NewGameAddresses& a) {
 
 void NewGames::set_sprite(const NewGameAddresses& a) {
     const std::vector<uint8_t>& sprite = plan_.player_sprite;
-    if (sprite.empty() || a.sprite_loadout == nullptr || a.sprite_random == nullptr) return;
+    if (sprite.empty() || a.sprite_loadout == nullptr || a.sprite_random == nullptr ||
+        a.sprite_apply_fn == nullptr || a.sprite_colors == nullptr) {
+        return;
+    }
     // The new-game routine takes a random sprite, if that is on, over the chosen one: off until
     // it has run.
     if (random_held_ == nullptr) {
@@ -75,13 +78,26 @@ void NewGames::set_sprite(const NewGameAddresses& a) {
         random_was_ = *a.sprite_random;
     }
     *a.sprite_random = 0;
-    // The routine copies the chosen sprite's name into the new game's section, then draws it.
-    // "Pictures loaded" cleared: else a name already set keeps another sprite's pictures.
+    // The routine copies the preference's colors into the save before it loads the sprite's
+    // pictures, which set the preference's colors to the sprite's own only afterwards. So the
+    // sprite is put on here, before it, as CHANGE SPRITE does: the routine then finds it on,
+    // and copies its name into the new game's section. DEFAULT (or a sprite the game can't
+    // load) puts on the standard look, whose name the section then lacks, as a save without a
+    // sprite does.
     uint8_t name[loadout::kNameBytes] = {};
     std::memcpy(name, sprite.data(), sprite.size());
-    std::memcpy(a.sprite_loadout, name, sizeof(name));
-    set<uint8_t>(a.sprite_loadout, loadout::kChosen, 1);
+    // "Pictures loaded" cleared: else a sprite already on is not loaded, nor its colors taken.
     set<uint8_t>(a.sprite_loadout, loadout::kLoaded, 0);
+    using Apply = bool (*)(const uint8_t*, uint8_t*, bool);
+    const bool put_on =
+        reinterpret_cast<Apply>(a.sprite_apply_fn)(name, a.sprite_loadout, false);
+    // The standard look's colors are the game's own, not the ones the player last had; a pack
+    // that gave a number past the palette gets them too.
+    bool usable = put_on;
+    for (size_t i = 0; i < colors::kCount; ++i) {
+        usable = usable && a.sprite_colors[i] <= colors::kMax;
+    }
+    if (!usable) std::memcpy(a.sprite_colors, colors::kStandard, colors::kCount);
 }
 
 void NewGames::release_random() {

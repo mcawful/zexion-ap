@@ -156,6 +156,16 @@ constexpr uint8_t kWorkshopMark = 0x0A;
 constexpr size_t kWorkshopName = 9;  // the mark and the id
 }  // namespace loadout
 
+// The 16 color numbers the character is drawn with (docs/re/memory.md, "The player's sprite"):
+// palette indexes 0 to 63, three Normal, three Magnus, then two for each of five weapons.
+namespace colors {
+constexpr size_t kCount = 16;
+constexpr uint8_t kMax = 63;
+// The standard character's (Natu's), as the game's preferences setup writes them.
+constexpr uint8_t kStandard[kCount] = {40, 34, 14, 20, 61, 42, 57, 54,
+                                       26, 18, 16, 15, 37, 39, 30, 31};
+}  // namespace colors
+
 // The fields every drawn object shares: glyphs, widgets, item objects (docs/re/memory.md, "The
 // game-mode panel", "Live item objects").
 namespace sprite {
