@@ -101,7 +101,8 @@ MAX_DISKS = 99
 # With Scavenger Mode, at least this many of this player's pool items stay Scrap (goal_pool,
 # add_traps): past what a save tops up (1 missile, 5 with the X-Missile, and 1 bomb) and what
 # each container and box adds once, Scrap is then the main thing that refills ammunition, so a
-# seed whose disks and traps took all of it would leave little. The number is our choice (the owner's, 2026-12-31), not a game rule.
+# seed whose disks and traps took all of it would leave little. The number is our choice (the
+# owner's, 2026-12-31), not a game rule.
 SCAVENGER_SCRAP = 10
 GUN_CODES = tuple(custom.MENU_CODES[i] for i in custom.GUNS)  # the five guns' item codes
 # The most draws of the menu's items (``ZexionWorld.draw_items``) tried for starting items the
