@@ -145,10 +145,11 @@ game.
 
 ## B4
 
-**The sources' build; no release supports it yet, and nothing has run in it.** Zexion 1.22
+**The sources' build; no release supports it yet.** Zexion 1.22
 ("Version numbers", above). `worlds/zexion/data.py` and `logic.py` are B4's, and so are
 the client's and the Windows helper's known build and patterns ([`memory.md`](memory.md),
-"Lookup: targets"). Looked at offline only, on 2026-12-31.
+"Lookup: targets"). Looked at offline on 2026-12-31, and first run in the game the same day
+("B4 in the game", below).
 
 - Zexion.exe SHA-256: `ddf529305701ef3f90c9aeeaf02ee46676841202f7800c5853e6f7da79a9afdc`
 - Size: 2,874,880 bytes
@@ -171,6 +172,23 @@ the client's and the Windows helper's known build and patterns ([`memory.md`](me
 | Method | `sha256sum` and the PE header of the copies; byte comparison of `RandoCells` and `MapData` record by record; `gen_world_data.py`'s preset rows, read from the exe copies; the targets located by function alignment and reference voting against B1's |
 | Build | B4; B1 for the comparisons |
 | Evidence | Copies in `lab/data/ddf529305701/`, `lab/data/6d8a94bd4d64/`; the scoping scripts and notes in `lab/v3/` (local), 2026-12-31. |
+
+## B4 in the game
+
+The first run in the game on B4, 2026-12-31.
+
+| Field | |
+|---|---|
+| Value | **The run.** The owner at the PC, with CI's build of `develop` at 0ff14f1 (which still called itself 2.0.0) and the client from the source at the same commit. No crash and no client error was reported, and no item was doubled or lost. |
+| | **Seen: the start.** With no client, the proxy loaded the helper, which found its addresses by its own scan (`tools/helper.py status`: `build=B4 hooked=1 configured=1 scan=ok addresses=scan title=1`, 165 frames a second), and the title screen showed its three lines. `tools/check_patterns.py --live` resolved all 97 targets that build had. |
+| | **Seen: an AP save and seed.** The file select's AP logo and disk counts; the pause screen's OS Install Disk row and picture; EQUIPMENT's OS INSTALL DISK entry; the ASSIST menu locked, and open in a seed that allows it. New AP games in two slots, one seed with Random Start. Checks, each sent once; received items and their popups, each once; other players' items marked collected (in a new save of a seed already played, and one checked from the server); an Intel Chip's hint; a save loaded again with nothing doubled; the client leaving and coming back. |
+| | **Seen: the rest.** Both traps with AILMENTS at NORMAL, REDUCED and IMMUNE, each lasting as long as at NORMAL. With a custom sprite (Nyatu), the logo, popup icon and disk picture drawn right; a sprite changed in game was lost at the next save or teleport, with the mod off too, so that is the game's own (`memory.md`, "The player's sprite"). An AP ending on the OS Install Disks goal: RETURN HOME WITH THE DISKS?, the mod's note on the Feats screen, and `GameUnlocks.sav` byte for byte as before. Two yellow pings on the map, at the places `worlds/zexion/logic.py` reaches only with Safety ignored. |
+| | **Seen: Scavenger Mode** (a second seed): what refills ammunition, [`randocells.md`](randocells.md), "What refills ammunition with Scavenger Mode". |
+| | **Not covered:** a plain randomizer ending still earning its Feats; a core-goal ending; DeathLink; translations; the passage at X23 Y6 (code 69, tier 16); the item at X44 Y47; refill stations; Linux. Whether a Steam achievement popped was not stated. The two targets added later that day (`sprite_loadout`, `sprite_random`) and the Player Sprite option have not run. |
+| Status | working in game (2026-12-31, B4), for what is named as seen |
+| Method | the owner's play and reports; `tools/helper.py status` and `tools/check_patterns.py --live` (read only); reads of the running game and of the save files by the session that ran the test |
+| Build | B4; the mod: CI run 53044973632's build of `develop` at 0ff14f1 (`zexion_ap.dll` SHA-256 `f1b99a87c6b9…`, `version.dll` `532f607eeea6…`) |
+| Evidence | 2026-12-31: `lab/v3/live/` (local): the notes, checklist, logs and scripts; the save folder's backups `lab/backups/20261231-195016` (before) and `20261231-204410` (before the ending); `GameUnlocks.sav` SHA-256 `8fec8a69dffc…` before and after the ending. |
 
 ## Older builds
 

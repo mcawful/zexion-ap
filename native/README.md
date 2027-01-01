@@ -6,8 +6,8 @@ outside: work on the game's own thread, between frames. It gets in two ways: **t
 `version.dll` in the game's folder loads it as the game starts, or the client loads it on
 attaching (`client/native.py`; `tools/helper.py` too, for tests). The client talks to it over a
 named pipe. It finds the game's addresses itself ("Finding its own addresses"), so with no client,
-from the first start on a PC no client has ever run on (stand-in tests; not yet run in the game from
-a first start), it is meant to change the title screen, the look of AP saves (the file select's
+from the first start on a PC no client has ever run on (stand-in tests; on B4 it did so in the game,
+2026-12-31, on a PC a client had run on before), it is meant to change the title screen, the look of AP saves (the file select's
 disk count too) and, in every save, how the game's text window cuts tall text ("Popups"); to set
 this world's own traps off at their pickup ("Traps") and show an own OS Install Disk's count popup
 at its pickup ("The OS Install Disks goal"); and to keep Feats and Steam achievements out of AP
@@ -20,12 +20,14 @@ own; it calls the game's and adds the helper's part.
 
 **Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
 helper knows B4 (Zexion 1.22) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
-the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **Nothing has run on B4.** The bytes of five code patches are
+the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **B4 was first played on 2026-12-31**
+([`docs/re/builds.md`](../docs/re/builds.md), "B4 in the game", says what that covered and what it
+did not). The bytes of five code patches are
 B4's own (the pause screen's KEYS branch, the map's on-screen item square, the two AILMENTS tests
 and the ending's Feats guard), each compared with its B1 site and tried on a copy of B4's exe
 offline ([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4"). Where a part
-below says it is working in game, that is B1: "Working in game" below gives the date of the run on
-B1 and the `docs/re/memory.md` heading that records it. The native tests ("Building") run most
+below says it is working in game, that is B1 unless it names B4: "Working in game" below gives the
+date of the run on B1 and the `docs/re/memory.md` heading that records it. The native tests ("Building") run most
 parts against a stand-in game.
 
 ## Lifecycle
@@ -72,7 +74,7 @@ mutex `Local\zexion-ap-load-<pid>`, which the proxy takes too.
 folder with the helper (the setup guide has the steps; our tools never write there). Zexion
 1.22's `SDL3.dll` imports `VERSION.dll`, as B1's `SDL2.dll` did, and `VERSION` is not a
 KnownDLL, so Windows takes the one in the game's folder first (`docs/re/memory.md`, "Loading
-with the game"; on 1.21 the import is measured offline and the load assumed).
+with the game"; on 1.22 the proxy loaded the helper with no client, 2026-12-31).
 
 - It exports all 17 of Windows' `version.dll` functions at the same ordinals, each passed on to
   the real one in the system folder (`VerLanguageNameA/W` forwarded to KERNEL32, as Windows'
@@ -192,7 +194,7 @@ checks `hello`'s fields).
 ### The frame call
 
 The game calls `SDL_GL_SwapWindow` only through its import-table slot, once per frame, on its
-main thread (`docs/re/memory.md`, "The per-frame call"; on 1.21 once per frame and the thread
+main thread (`docs/re/memory.md`, "The per-frame call"; on 1.22 once per frame and the thread
 are assumed, from the code). The helper finds that slot by the DLL's and the function's names
 (`src/iat.cpp`; the DLL is `SDL3.dll`, the game's since Zexion 1.21: `ZAP_TARGET_DLL`, `src/dllmain.cpp`)
 and, only if it still points at SDL, points it at a trampoline that is never freed. The
@@ -201,7 +203,7 @@ trampoline counts the call, runs the helper's frame function, calls SDL and unco
 exception or a stack walk passes through it as through any compiled function.
 
 Working in game: 2026-10-22, B1, on `SDL2.dll`'s slot, which helpers up to 2.0.0 hook ("The
-per-frame call"). Not run on 1.21.
+per-frame call"). On B4, on `SDL3.dll`'s slot: 2026-12-31 (`docs/re/builds.md`, "B4 in the game").
 
 ### The pipe
 

@@ -16,22 +16,24 @@ on 2026-11-16 (the version in the repo is `world_version` in `worlds/zexion/arch
 1.2.0 is for Windows only, with the two traps, other players' items kept collected and the OS
 Install Disks and traps following the save (`docs/releases/1.2.0.md`).
 
-**The Windows game is now 1.21** (the Linux build is not checked). It reached the owner's install on
-2026-12-11, and the mod (2.0.0) supports 1.20 (B1) only: [`docs/re/builds.md`](re/builds.md), "B2".
-3.0.0, for 1.21 only, is in progress. On `develop`, the world's data and logic are 1.21's (build
-B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option; the client
+**The Windows game is now 1.22** (the Linux build is not checked). 1.21 reached the owner's install
+on 2026-12-11 and 1.22 after it, and the released mod (2.0.0) supports 1.20 (B1) only:
+[`docs/re/builds.md`](re/builds.md), "B2" and "B4". 3.0.0, for 1.22 only, is in progress and
+unreleased. On `develop`, the world's data and logic are 1.22's (build B4, [`docs/re/builds.md`](re/builds.md), "B4"), with Scavenger Mode as a Custom option; the client
 and the Windows helper know B4 alone and find every target on it by pattern, and the helper hooks
 `SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"). The
 Windows helper's code patches are written in B4's own bytes, each compared with its B1 site
 offline ([`docs/re/memory.md`](re/memory.md), "The helper's patches on B4"). A
-1.20 game is refused with a message naming 2.0.0. **Nothing has run on 1.21**, and `develop` is
-not ready to release. On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
+1.20 game is refused with a message naming 2.0.0. **B4 was first played on 2026-12-31**
+([`docs/re/builds.md`](re/builds.md), "B4 in the game": what that run covered, and what it did
+not). On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
 from a seed of `develop`'s, whose map differs, and takes one made by 2.0.0's APWorld as before
 ("How it fits together", "The seed's data build").
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
-game's addresses, so a first start needs no client (not yet run in game); the seed copies in the
+game's addresses, so a first start needs no client (on B1 not run in game; on B4 it ran with no
+client on 2026-12-31); the seed copies in the
 save folder for Steam Cloud ("How it fits together", "The seed copies in the save folder": run in
 game Windows to Windows, 2026-11-20); the Linux helper's self-configuring start (the mod loaded on
 a Steam Deck, 2026-11-20; on 2026-12-05 2.0.0's test build there said it configured itself with no
@@ -47,7 +49,8 @@ test checklist (the behavior both helpers share, seen on the Linux helper only: 
 client's going; the Linux attach; the client; the Linux archive) and reported "everything functioned as expected" (`docs/re/linux.md`, "Seen on a
 Steam Deck, 2026-12-05 (the 2.0.0 test build)"). Section A, Windows on a fresh PC, is not run yet.
 
-Every in-game run was on game build B1. A release build has run from Archipelago 0.6.8's Launcher
+Every in-game run up to 2.0.0 was on game build B1; the first on B4 was on 2026-12-31
+([`docs/re/builds.md`](re/builds.md), "B4 in the game"). A release build has run from Archipelago 0.6.8's Launcher
 since 2026-10-25
 ([`docs/re/memory.md`](re/memory.md), "The client in a live game"), the 1.0.0 client from it on
 2026-10-29 (`native/README.md`, "AP saves without the client"), the 1.0.0 release candidate's
@@ -233,7 +236,8 @@ How the helper works: [`native/README.md`](../native/README.md).
   SDL's place.
 - **B1**: Zexion 1.20 (Steam build 23943567), the build the released mod supports and every
   in-game run so far was on. **B4**: Zexion 1.22 (Steam build 27802344), the build the
-  sources know on Windows; nothing has run on it ([`docs/re/builds.md`](re/builds.md)).
+  sources know on Windows, first run in the game on 2026-12-31 ([`docs/re/builds.md`](re/builds.md),
+  "B4 in the game").
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right
   thing ([`docs/re/README.md`](re/README.md) defines it). A test on synthetic data is not that.
 
