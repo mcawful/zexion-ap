@@ -35,6 +35,9 @@ struct NewGameAddresses {
     // where it put on the standard look instead, or did nothing.
     uint8_t* sprite_apply_fn = nullptr;
     uint8_t* sprite_colors = nullptr;  // the colors in the saved preference, colors::kCount bytes
+    // Holds the sprite data's address (the helper's `sprite_texture`), for the check that the
+    // pick's pictures loaded.
+    uint8_t* sprite_texture = nullptr;
 };
 
 // The offset of the first of `edits` that `block` does not hold, or -1.

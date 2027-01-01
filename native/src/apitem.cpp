@@ -45,7 +45,6 @@ constexpr int16_t kLogoFrames = 1, kNoEvent = -1;
 // Frame k of the item sprites in the sprite texture (kTextureSize square; the font: font_x).
 constexpr int frame_x(int k) { return 128 + (k % 8) * 16; }
 constexpr int frame_y(int k) { return 640 + (k / 8) * 16; }
-constexpr ptrdiff_t kSpritesTexture = 0x40;  // [holder] + 0x40: the texture object
 constexpr int kRepaintFrames = 300;
 constexpr uint64_t kFlashMs = 300;
 constexpr int kArrowPhases = 2;  // the arrow's colors, by phase: yellow, then white

@@ -578,22 +578,23 @@ class PlayerSprite(TextChoice):
     """Your character's sprite, set once: when your Archipelago game is started in a new save.
     Cosmetic: no effect on logic or on where items are. default: the game's standard character in
     its standard colors, whatever you used last. A named sprite starts in its own colors, or in
-    those you gave it in CHANGE SPRITE; as when you pick it there, the game keeps them as your
-    colors for later new games. nyatu or hunter_x: the sprites that come with the game. Any
-    other text is a sprite you have added (from the Steam Workshop, or your own), by the name
-    CHANGE SPRITE shows for it. CHANGE SPRITE is in the game's RANDOMIZER menu; in an
-    Archipelago or randomizer save it is under pause, OPTION MENU, RANDO, RANDO SETTINGS. A
-    name is at most 32 bytes: 32 plain English letters, digits, spaces or brackets; accented and
-    non-Latin characters count for more. Generation can't know which sprites you have: where
-    none installed on the PC you play on has the name, the new save gets the default look and
-    the client says so. Capital letters and spaces at the ends don't matter. random is
-    Archipelago's own and draws among default, nyatu and hunter_x; Random, Default, Natu, Nyatu
-    and Hunter X are reserved: they can't be used to ask for a sprite of your own. Put a name of
-    only digits, or yes, no, on, off, true or false, in quotes. CHANGE SPRITE's random choice is
-    passed over for the new save and left as you had it. CHANGE SPRITE works as ever in the game,
-    but a change made there is currently lost at the next save, teleport or load, which put back
-    the save's first sprite (the game's own bug, with the mod or without). Does nothing on Linux
-    or the Steam Deck, where the game has no sprites to choose."""
+    those you gave it in CHANGE SPRITE. Whichever look the new save gets, the default included, its
+    colors also become the game's current ones, as when you pick a sprite there: later new games can
+    start in them until another look is put on or you restart the game. nyatu or hunter_x: the
+    sprites that come with the game. Any other text is a sprite you have added (from the Steam
+    Workshop, or your own), by the name CHANGE SPRITE shows for it. CHANGE SPRITE is in the game's
+    RANDOMIZER menu; in an Archipelago or randomizer save it is under pause, OPTION MENU, RANDO,
+    RANDO SETTINGS. A name is at most 32 bytes: 32 plain English letters, digits, spaces or
+    brackets; accented and non-Latin characters count for more. Generation can't know which sprites
+    you have: where none installed on the PC you play on has the name, or its files can't be used,
+    the new save gets the default look and the client says so. Capital letters and spaces at the
+    ends don't matter. random is Archipelago's own and draws among default, nyatu and hunter_x;
+    Random, Default, Natu, Nyatu and Hunter X are reserved: they can't be used to ask for a sprite
+    of your own. Put a name of only digits, or yes, no, on, off, true or false, in quotes. CHANGE
+    SPRITE's random choice is passed over for the new save and left as you had it. CHANGE SPRITE
+    works as ever in the game, but a change made there is currently lost at the next save, teleport
+    or load, which put back the save's first sprite (the game's own bug, with the mod or without).
+    Does nothing on Linux or the Steam Deck, where the game has no sprites to choose."""
 
     display_name = "Player Sprite"
     option_default = 0

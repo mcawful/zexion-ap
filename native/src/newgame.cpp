@@ -22,6 +22,13 @@ void set(uint8_t* p, ptrdiff_t offset, T v) {
     std::memcpy(p + offset, &v, sizeof(v));
 }
 
+// Whether the character's sheet has no texture: the pick stores whatever its loader gives, null
+// for a picture it can't load, and a later draw reads through it.
+bool sheet_missing(const NewGameAddresses& a) {
+    const uint8_t* data = get<uint8_t*>(a.sprite_texture, 0);
+    return data != nullptr && get<void*>(data, kSpritesTexture) == nullptr;
+}
+
 }  // namespace
 
 std::string hex_offset(unsigned offset) {
@@ -68,7 +75,8 @@ bool NewGames::queued(const NewGameAddresses& a) {
 void NewGames::set_sprite(const NewGameAddresses& a) {
     const std::vector<uint8_t>& sprite = plan_.player_sprite;
     if (sprite.empty() || a.sprite_loadout == nullptr || a.sprite_random == nullptr ||
-        a.sprite_apply_fn == nullptr || a.sprite_colors == nullptr) {
+        a.sprite_apply_fn == nullptr || a.sprite_colors == nullptr ||
+        a.sprite_texture == nullptr) {
         return;
     }
     // The new-game routine takes a random sprite, if that is on, over the chosen one: off until
@@ -90,13 +98,20 @@ void NewGames::set_sprite(const NewGameAddresses& a) {
     set<uint8_t>(a.sprite_loadout, loadout::kLoaded, 0);
     using Apply = bool (*)(const uint8_t*, uint8_t*, bool);
     const auto apply = reinterpret_cast<Apply>(a.sprite_apply_fn);
-    // It throws on a coloring.txt that isn't UTF-8 text. Its DEFAULT leaves before that file and
-    // takes off whatever sprite was on, so the new-game routine doesn't read it again.
     bool put_on = false;
+    bool broken = false;  // a sprite left half on
     try {
         put_on = apply(name, a.sprite_loadout, false);
-    } catch (...) {
+        broken = sheet_missing(a);
+    } catch (...) {  // not seen: the game's reader catches what its text conversion throws
+        broken = true;
+    }
+    if (broken) {
+        // DEFAULT leaves before the sprite's files and, with a sprite chosen, loads the standard
+        // sheet again, so that nothing reads a missing one and the new-game routine has no
+        // sprite to load.
         const uint8_t standard[loadout::kNameBytes] = {'D', 'E', 'F', 'A', 'U', 'L', 'T'};
+        put_on = false;
         try {
             apply(standard, a.sprite_loadout, false);
         } catch (...) {

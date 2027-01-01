@@ -1123,8 +1123,8 @@ While a plan is armed (`ap_newgame`), each frame call:
 
 - **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
   the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
-  standard look, at the option's default, for a name it does not find, and for a sprite whose
-  `coloring.txt` holds a color the game can't draw). In the frame that writes the edits, by
+  standard look, at the option's default, for a name it does not find, and for a sprite with no
+  `normal.png` or whose `coloring.txt` holds a color the game can't draw). In the frame that writes the edits, by
   either route, the helper turns CHANGE SPRITE's random choice (`sprite_random`) off and calls
   the game's own pick (`sprite_apply_fn`), as CHANGE SPRITE does, with the character loadout in
   use (`sprite_loadout`), its pictures marked not loaded first so that a sprite already on is
@@ -1132,12 +1132,16 @@ While a plan is armed (`ap_newgame`), each frame call:
   preference (`sprite_colors`): the player's own stored colors for that sprite where there are
   some, else its `coloring.txt`'s. Where it puts no sprite on (`DEFAULT`, or a `coloring.txt`
   the game can't parse), or leaves a color over 63 there (the game does not check), the helper
-  writes Natu's 16 standard colors instead. On a `coloring.txt` that isn't UTF-8 text the pick
-  throws: the helper catches that and calls it with `DEFAULT`, which takes off any sprite that
-  was on, so the routine does not read the file again. The game's new-game routine then copies the colors
+  writes Natu's 16 standard colors instead. Where the
+  pick can't load `normal.png` it stores a null sheet, still says it put the sprite on, and a
+  later draw reads through it: on finding no texture behind `sprite_texture`, the helper calls
+  the pick with `DEFAULT`, which loads the standard sheet again (a pick that threw would be
+  handled the same way; none is known to). The game's new-game routine then copies the colors
   and the sprite's name into the save and draws with them. **This changes the game's saved color
-  preference,** as picking a sprite in the menu does: new saves, normal ones too, start in those
-  colors until they are changed (the preference's sprite name is left as it was). The random
+  preference,** as picking a sprite in the menu does: new saves, normal ones too, can start in
+  those colors until they are changed, another look is put on, or the game is restarted, which
+  copies the player's own Natu colors over them (the preference's sprite name is left as it
+  was). The random
   choice goes back once the routine has run; an unload is refused until then (`a new game is
   starting`). The game saves that choice with its sprite settings (`ColorLoadouts.sav`), at a
   save and as it closes: closing the game during the new game's fade, under a second, saves it as
@@ -1145,9 +1149,10 @@ While a plan is armed (`ap_newgame`), each frame call:
   too. The save's name and colors are the game's own writes; the helper writes them at no other
   time, so a change made in game is left to the game, and loading a save changes nothing
   (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back (the game's own loads
-  fill it too). Without all four addresses nothing is written; the Linux helper has none of them
-  (1.20 has no character sprites). The first build, which wrote the name into the loadout and
-  left the colors alone, ran on 2027-01-01 and drew the sprites in the colors used last
+  fill it too). Without those four addresses and
+  `sprite_texture` nothing is written; the Linux helper has none of the four (1.20 has no
+  character sprites). The first build, which wrote the name into the loadout and
+  left the colors alone, ran on 2027-01-01 and drew Hunter X in the colors used last
   (`docs/re/builds.md`, "B4 in the game"). The call of the pick and the colors are stand-in tests
   only, **not run in the game**.
 

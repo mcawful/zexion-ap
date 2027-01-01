@@ -651,7 +651,7 @@ async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
     """The bytes to send for the seed's Player Sprite, None for a seed made before the option.
     At the option's default, the standard look's (sprites.DEFAULT_LOOK). A named sprite is
     looked for among the installed ones at each arm: its bytes, or where none has the name, its
-    coloring.txt can't be used, or the lists can't be read in time, the standard look's, which is
+    files can't be used, or the lists can't be read in time, the standard look's, which is
     then to be told once a connection (Connection.sprite_line). One look at a time: while one has
     had no answer (ZexionContext.sprite_look), no other is started."""
     conn = ctx.conn
@@ -675,9 +675,9 @@ async def seed_sprite(ctx: ZexionContext, g) -> bytes | None:
             why = f"The installed sprites couldn't be read (no answer in {SPRITE_LOOK_SECONDS:g} s)"
         except sprites.SpritesUnreadable as exc:
             why = f"The installed sprites couldn't be read ({exc})"
-        except sprites.BadColoring as exc:
-            why = f"The sprite's coloring.txt can't be used ({exc})"
-            remedy = "fix that file"
+        except sprites.BadSprite as exc:
+            why = f"The sprite's files can't be used ({exc})"
+            remedy = "fix the sprite"
         else:
             if stored is not None:
                 conn.sprite_line = ""

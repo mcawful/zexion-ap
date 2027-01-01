@@ -170,9 +170,12 @@ inline BYTE g_sprite_colors[16];
 inline BYTE g_sprite_pack_colors[16];
 inline BYTE g_sprite_natu_colors[16];
 inline bool g_sprite_pick_fails = false;
-// Set, a pick of a named sprite throws with the name in the loadout, as the game's does for a
-// coloring.txt that isn't UTF-8 text.
+// Set, a pick of a named sprite throws with the name in the loadout: a guard the game is not
+// known to need.
 inline bool g_sprite_pick_throws = false;
+// Set, a pick of a named sprite succeeds with no sheet, as the game's does for a normal.png it
+// can't load.
+inline bool g_sprite_pick_no_sheet = false;
 inline int g_sprite_picks = 0;        // the calls
 inline char g_sprite_pick_name[33];   // the last one's name
 inline bool g_sprite_pick_magnus = true;
@@ -192,6 +195,7 @@ inline bool sprite_apply_fn(const uint8_t* name, uint8_t* loadout, bool magnus) 
         if (loadout[0x38] != 0) {
             std::memcpy(g_sprite_colors, g_sprite_natu_colors, sizeof(g_sprite_colors));
             loadout[0x38] = 0;
+            *reinterpret_cast<uint32_t**>(g_sprite_data + 0x40) = g_texture_object;
         }
         return false;
     }
@@ -199,6 +203,8 @@ inline bool sprite_apply_fn(const uint8_t* name, uint8_t* loadout, bool magnus) 
     loadout[0x38] = 1;
     loadout[0x48] = 1;
     std::memcpy(g_sprite_colors, g_sprite_pack_colors, sizeof(g_sprite_colors));
+    *reinterpret_cast<uint32_t**>(g_sprite_data + 0x40) =
+        g_sprite_pick_no_sheet ? nullptr : g_texture_object;
     return true;
 }
 inline void widget_handler_fn() {}

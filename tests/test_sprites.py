@@ -89,14 +89,14 @@ def test_a_name_no_installed_sprite_has_is_not_matched(installed, asked) -> None
 
 def test_no_mods_and_no_workshop_folder_are_no_error(tmp_path: Path) -> None:
     game = tmp_path / "library" / "steamapps" / "common" / "Zexion"
-    put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt")
+    put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt", "normal.png")
     assert sprites.find("Nyatu", game, tmp_path / "nothing") == b"Nyatu"
     assert sprites.find("Else", game, tmp_path / "nothing") is None
 
 
 def test_a_game_outside_a_steam_library_has_no_workshop(tmp_path: Path) -> None:
     game = tmp_path / "somewhere" / "Zexion"
-    put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt")
+    put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt", "normal.png")
     assert sprites.workshop_folder(game) is None
     assert sprites.find("Else", game, tmp_path / "save") is None
 
@@ -105,7 +105,7 @@ def test_a_game_outside_a_steam_library_has_no_workshop(tmp_path: Path) -> None:
 def test_a_name_not_found_while_a_list_is_unread_says_so(tmp_path: Path, missing) -> None:
     game = tmp_path / "library" / "steamapps" / "common" / "Zexion"
     if missing != "Alt Sprites":
-        put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt")
+        put(game / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt", "normal.png")
     with pytest.raises(sprites.SpritesUnreadable):
         sprites.find(
             "Else",
@@ -164,7 +164,7 @@ def test_a_color_the_game_cannot_draw_is_refused(installed, bad, at) -> None:
     colors[at] = bad
     built_in_with(installed, coloring(colors))
     line = sprites.COLOR_LINES[at] + 1
-    with pytest.raises(sprites.BadColoring, match=f"line {line},"):
+    with pytest.raises(sprites.BadSprite, match=f"line {line} of"):
         find(installed, "Space Cat")
 
 
@@ -173,17 +173,34 @@ def test_a_color_the_game_cannot_draw_is_refused(installed, bad, at) -> None:
     [
         (b"Couleur \xe9\n" + coloring(), "UTF-8"),  # saved as ANSI
         (coloring().decode().encode("utf-16"), "UTF-8"),
-        ("\U0001f600\n".encode() + coloring(), "character"),
         (coloring() + b"\n" * 70_000, "bytes"),
     ],
-    ids=["ansi", "utf-16", "past-the-bmp", "too-long"],  # the bytes are too long to name them
+    ids=["ansi", "utf-16", "too-long"],  # the bytes are too long to name them
 )
-def test_a_file_the_game_would_throw_on_or_that_is_no_coloring_is_refused(
+def test_a_file_the_game_cannot_read_or_that_is_no_coloring_is_refused(
     installed, content, why
 ) -> None:
     built_in_with(installed, content)
-    with pytest.raises(sprites.BadColoring, match=why):
+    with pytest.raises(sprites.BadSprite, match=why):
         find(installed, "Space Cat")
+
+
+def test_a_character_past_the_basic_plane_is_let_by(installed) -> None:
+    # The game's converter keeps its low 16 bits and reads on.
+    built_in_with(installed, "\U0001f600\n".encode() + b"".join(coloring().split(b"\n", 1)[1:]))
+    assert find(installed, "Space Cat") == b"Space Cat"
+
+
+@pytest.mark.parametrize("kind", ["built_in", "local", "workshop"])
+def test_a_sprite_without_its_picture_is_refused(installed, kind) -> None:
+    folder = {
+        "built_in": lambda: installed.built_in("Bare"),
+        "local": lambda: installed.local("Bare_Project"),
+        "workshop": lambda: installed.workshop(8, "Bare"),
+    }[kind]()
+    (folder / "normal.png").unlink()
+    with pytest.raises(sprites.BadSprite, match="no normal.png"):
+        find(installed, "Bare")
 
 
 def test_a_byte_order_mark_is_let_by(installed) -> None:
@@ -193,7 +210,7 @@ def test_a_byte_order_mark_is_let_by(installed) -> None:
 
 def test_an_empty_first_line_counts_as_the_game_counts_it(installed) -> None:
     built_in_with(installed, b"\r\n" + coloring())  # every color one line further down
-    with pytest.raises(sprites.BadColoring, match="line 4,"):
+    with pytest.raises(sprites.BadSprite, match="line 4 of"):
         find(installed, "Space Cat")
 
 
@@ -206,14 +223,14 @@ def test_local_and_workshop_colors_are_read_too(installed) -> None:
     (installed.local("Own_project") / "coloring.txt").write_bytes(coloring(["99"] * 16))
     (installed.workshop(7, "Shared") / "coloring.txt").write_bytes(coloring(["99"] * 16))
     for name in ("Own", "Shared"):
-        with pytest.raises(sprites.BadColoring):
+        with pytest.raises(sprites.BadSprite):
             find(installed, name)
 
 
 def test_the_first_sprite_of_the_name_is_the_one_checked(installed) -> None:
     built_in_with(installed, coloring(["99"] * 16))
     installed.local("Space Cat_project")  # a good one, which the game's order puts after
-    with pytest.raises(sprites.BadColoring):
+    with pytest.raises(sprites.BadSprite):
         find(installed, "Space Cat")
 
 
@@ -222,5 +239,5 @@ def test_a_coloring_that_cannot_be_opened_is_refused(installed, monkeypatch) -> 
         raise PermissionError("locked")
 
     monkeypatch.setattr(sprites, "open", refuse, raising=False)
-    with pytest.raises(sprites.BadColoring, match="locked"):
+    with pytest.raises(sprites.BadSprite, match="locked"):
         find(installed, "Nyatu")
