@@ -454,7 +454,9 @@ An `apply` (`src/game_calls.cpp`):
    THE DISKS? ending`, "The OS Install Disks goal").
 2. Checks every `cas`, and writes all of them or, if any byte differs, none.
 3. Sets max and current missiles and bombs from the counts, and on a new Energy Tank max and
-   current energy, as the pickup routine does.
+   current energy, as the pickup routine does. A new X-Missile or Javelin Missiles then refills
+   as its pickup does: to the maximum, or with Scavenger Mode a few (`docs/re/memory.md`, "The
+   pickups that refill"; stand-in tests only, not run in the game).
 4. Refreshes the HUD as the game does after loading a save: the missile number, the Mega Bomb
    icon, the energy tanks, and the weapon strip only while it shows.
 5. Sets the suit's color if Magnus Armor was just gained.

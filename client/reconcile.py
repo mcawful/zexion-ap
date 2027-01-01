@@ -30,6 +30,9 @@ item, which the game turns into the upgrade on a second copy (docs/re/randocells
 evaluator works on a table of 64 counts"); should it not, the upgrade is still owed and given.
 With it off, every item counts as itself.
 
+The X-Missile's and the Javelin Missiles' pickups also refill ammunition, so giving one does too,
+once (``refilled``; the helper's ``apply`` does the same for what it writes).
+
 Pure functions; client/game.py does the reading and writing, in a settled in-play state.
 """
 
@@ -37,7 +40,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import ids
 from .ids import BOMB_BOX, ENERGY_TANK, MEGA_BOMB, MISSILE_BOX, MISSILE_CONTAINER, PROGRESSIVE
@@ -187,6 +190,31 @@ class Supplies:
     missiles_max: int
     bombs: int
     bombs_max: int
+
+
+# What an item's pickup adds to (missiles, bombs), by item ID: docs/re/memory.md, "The pickups
+# that refill". FULL fills to the maximum; Scavenger Mode adds a few.
+FULL = 0x7FFF
+REFILLS = {ids.X_MISSILE: (FULL, FULL), ids.JAVELIN_MISSILES: (FULL, 0)}
+SCAVENGER_REFILLS = {ids.X_MISSILE: (5, 1), ids.JAVELIN_MISSILES: (3, 0)}
+
+
+def refilled(supplies: Supplies, items: Iterable[int], scavenger: bool) -> Supplies:
+    """``supplies`` after the refills of ``items``, each newly given: up to the maximum, never
+    lowering a count. Call it with the capacities already brought up (``supplies_after``)."""
+
+    def up(count: int, maximum: int, add: int) -> int:
+        return max(count, min(count + add, maximum))
+
+    table = SCAVENGER_REFILLS if scavenger else REFILLS
+    for item in items:
+        missiles, bombs = table.get(item, (0, 0))
+        supplies = replace(
+            supplies,
+            missiles=up(supplies.missiles, supplies.missiles_max, missiles),
+            bombs=up(supplies.bombs, supplies.bombs_max, bombs),
+        )
+    return supplies
 
 
 def supplies_after(inventory: bytes, before: Supplies) -> Supplies:

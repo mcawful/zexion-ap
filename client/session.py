@@ -630,23 +630,33 @@ class Session:
                     logger.info(f"Without the mod, these traps sent to you do nothing: {names}.")
                 self.held_traps = []
             self.announced = len(received)
+        # After the items, max (and current) energy, missiles and bombs go up to what the
+        # counts give, as the pickup routine does, and a new X-Missile or Javelin Missiles
+        # refills as its pickup does. Nothing is lowered.
         granted: dict[int, int] = {}
         try:
             for item, value in result.inventory.items():
                 g.set_item(item, snap.inventory[item], value)
                 granted[item] = value
-            # Bring max (and current) energy, missiles and bombs up to what the counts give,
-            # as the pickup routine does. Only ever raises them.
-            inventory = g.inventory()
-            before = reconcile.Supplies(*g.supplies())
-            after = reconcile.supplies_after(inventory, before)
-            if after != before:
-                g.set_supplies(astuple(before), astuple(after))
         except game.GameNotRunning:
             raise
         except game.GameError as exc:
             # A changed byte, a read-back the game overwrote: the next poll looks again.
             logger.info(f"Not given this time: {exc}")
+        # Apart from the writes above, so that what was given before one failed still gets
+        # its supplies: a refill comes only now, and no later poll would owe it.
+        try:
+            before = reconcile.Supplies(*g.supplies())
+            after = reconcile.supplies_after(g.inventory(), before)
+            new = [item for item in granted if not snap.inventory[item]]
+            scavenger = plan.scavenger and not game.on_linux(g)
+            after = reconcile.refilled(after, new, scavenger)
+            if after != before:
+                g.set_supplies(astuple(before), astuple(after))
+        except game.GameNotRunning:
+            raise
+        except game.GameError as exc:
+            logger.info(f"Supplies not brought up this time: {exc}")
         if granted:
             time.sleep(gap)
             if g.state() != game.IN_PLAY or any(

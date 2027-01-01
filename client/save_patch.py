@@ -32,6 +32,7 @@ SECOND_START = 0x12EE0  # the same, for the second teleport target
 AMOUNTS = 0x12ED4  # starting and pool Energy, missiles, bombs (six 16-bit values)
 OPTIONS = 0x1308F  # setting t at OPTIONS + t
 GUNS_FIRST = 10  # setting t10: the item redirects (docs/re/randocells.md)
+SCAVENGER = 44  # setting t44: Scavenger Mode, Windows B4's (docs/re/randocells.md)
 # The same places from the section's start, as the game holds it loaded (game.Game.rando_blob).
 TABLE_AT, START_AT, OPTIONS_AT = ITEM_TABLE - SECTION, START_RECORD - SECTION, OPTIONS - SECTION
 
@@ -114,6 +115,11 @@ class SeedPlan:
         """Guns First (setting t10): a weapon and its upgrade are one progressive item. On in
         every preset."""
         return bool(self.options[GUNS_FIRST])
+
+    @property
+    def scavenger(self) -> bool:
+        """Scavenger Mode (setting t44). A seed from before it names no such setting."""
+        return bool(self.options.get(SCAVENGER, 0))
 
 
 def plan_from_slot_data(slot: dict) -> SeedPlan:

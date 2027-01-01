@@ -388,6 +388,56 @@ def test_a_grant_the_game_changed_first_is_left_for_the_next_poll(setup) -> None
     assert give(session, g, [17]) == {}
 
 
+@pytest.mark.parametrize(
+    "item, scavenger, platform, missiles, bombs",
+    [
+        (ids.X_MISSILE, 0, "windows", 13, 4),
+        (ids.JAVELIN_MISSILES, 0, "windows", 13, 0),
+        (ids.X_MISSILE, 1, "windows", 6, 1),
+        (ids.JAVELIN_MISSILES, 1, "windows", 4, 0),
+        (ids.X_MISSILE, 1, "linux", 13, 4),  # the Linux game, B1, has no Scavenger Mode
+    ],
+)
+def test_a_direct_grant_refills_once_as_the_pickup_does(
+    item, scavenger, platform, missiles, bombs
+) -> None:
+    p = plan(options={10: 1, 42: 2, 72: 1, sp.SCAVENGER: scavenger})
+    session, g = ss.Session(p), FakeGame(p)
+    g.platform = platform
+    g.inv[ids.MEGA_BOMB] = 4
+    g.sup = [32, 32, 1, 13, 0, 4]
+    assert give(session, g, [item]) == {item: 1}
+    assert g.sup == [32, 32, missiles, 13, bombs, 4]
+    # Fired since, and the item held: a later poll and a new connection give nothing back.
+    g.sup[2] = g.sup[4] = 0
+    session.step(g, [item], gap=0)
+    reconnect(session).step(g, [item], gap=0)
+    assert (g.sup[2], g.sup[4]) == (0, 0)
+
+
+def test_a_refill_counts_a_container_given_with_it_first() -> None:
+    p = plan(options={10: 1, 42: 2, 72: 1, sp.SCAVENGER: 1})
+    session, g = ss.Session(p), FakeGame(p)
+    g.sup = [32, 32, 1, 13, 0, 0]
+    give(session, g, [ids.X_MISSILE, ids.MISSILE_CONTAINER])
+    assert g.sup[2:4] == [1 + 1 + 5, 14]
+
+
+def test_what_was_given_before_a_write_failed_still_refills(setup) -> None:
+    session, g = setup
+    g.sup = [32, 32, 1, 13, 0, 0]
+    real = g.set_item
+
+    def the_second_fails(item, expected, value):
+        if item == ids.JAVELIN_MISSILES + 1:
+            raise game.GameError("item changed")
+        real(item, expected, value)
+
+    g.set_item = the_second_fails
+    assert give(session, g, [ids.X_MISSILE, ids.JAVELIN_MISSILES + 1]) == {ids.X_MISSILE: 1}
+    assert g.sup[2] == 13
+
+
 # --- through the in-game helper ------------------------------------------------------------
 
 

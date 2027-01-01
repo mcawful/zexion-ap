@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -204,6 +205,35 @@ def test_supplies_unchanged_by_other_items() -> None:
 def test_bomb_boxes_count_ten() -> None:
     after = rc.supplies_after(inv(i0=3, i1=3, i37=1), BEFORE)
     assert (after.bombs, after.bombs_max) == (10, 10)
+
+
+LOW = rc.Supplies(energy=30, energy_max=48, missiles=1, missiles_max=20, bombs=0, bombs_max=4)
+
+
+@pytest.mark.parametrize(
+    "item, scavenger, missiles, bombs",
+    [
+        (ids.X_MISSILE, False, 20, 4),
+        (ids.JAVELIN_MISSILES, False, 20, 0),
+        (ids.X_MISSILE, True, 6, 1),
+        (ids.JAVELIN_MISSILES, True, 4, 0),
+        (ids.ZEXION - 1, False, 1, 0),  # another item refills nothing
+    ],
+)
+def test_a_new_item_refills_as_its_pickup_does(item, scavenger, missiles, bombs) -> None:
+    after = rc.refilled(LOW, [item], scavenger)
+    assert (after.missiles, after.bombs) == (missiles, bombs)
+    assert (after.missiles_max, after.bombs_max, after.energy) == (20, 4, 30)
+
+
+def test_a_refill_never_passes_the_maximum_or_lowers_a_count() -> None:
+    near = replace(LOW, missiles=18, bombs=4)
+    after = rc.refilled(near, [ids.X_MISSILE, ids.JAVELIN_MISSILES], scavenger=True)
+    assert (after.missiles, after.bombs) == (20, 4)
+    over = replace(LOW, missiles=25)
+    for scavenger in (False, True):
+        assert rc.refilled(over, [ids.JAVELIN_MISSILES], scavenger).missiles == 25
+    assert rc.refilled(LOW, [], scavenger=False) == LOW
 
 
 def test_scrap_pickups_count_as_scrap_metal() -> None:
