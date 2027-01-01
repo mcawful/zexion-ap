@@ -25,9 +25,9 @@ and the Windows helper know B4 alone and find every target on it by pattern, and
 `SDL3.dll`'s `SDL_GL_SwapWindow` ([`docs/re/memory.md`](re/memory.md), "The per-frame call"). The
 Windows helper's code patches are written in B4's own bytes, each compared with its B1 site
 offline ([`docs/re/memory.md`](re/memory.md), "The helper's patches on B4"). A
-1.20 game is refused with a message naming 2.0.0. **B4 was first played on 2026-12-31**
-([`docs/re/builds.md`](re/builds.md), "B4 in the game": what that run covered, and what it did
-not). On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
+1.20 game is refused with a message naming 2.0.0. **B4 was first played on 2026-12-31**, and
+again on 2027-01-01 ([`docs/re/builds.md`](re/builds.md), "B4 in the game": what those runs
+covered, and what they did not). On Linux the helper is still B1's and a 1.20 game is still played; it starts no new game
 from a seed of `develop`'s, whose map differs, and takes one made by 2.0.0's APWorld as before
 ("How it fits together", "The seed's data build").
 
@@ -140,16 +140,17 @@ worlds/zexion/ → generation → slot data → client
   has no such key, and gets no sprite set. Each time the client arms a new game it looks a name
   up among the installed sprites (`client/sprites.py`: the game's two, the local ones and the
   Workshop's, matched with what CHANGE SPRITE shows, ignoring case and outer spaces) and sends
-  the helper the bytes the game stores for it. The helper sets the game's character loadout
-  just before the game builds the new save, and nothing writes the sprite after that
-  ([`native/README.md`](../native/README.md), "New games"). At the default, with no match, or
-  with lists it can't read (within 5 s; no second look is started while one has had no answer),
+  the helper the bytes the game stores for it. Just before the game builds the new save, the
+  helper has the game's own pick put the sprite and its colors on (the standard look gets the
+  standard colors), and nothing writes either after that
+  ([`native/README.md`](../native/README.md), "New games"). At the default, with no match, with
+  a `coloring.txt` that holds a color the game can't draw, or with lists it can't read (within 5 s; no second look is started while one has had no answer),
   the client sends `DEFAULT`, the game's name for its standard look: with no line the new game
   would take the sprite the game last had on, which for ARCHIPELAGO is the last loaded save's,
   not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
   once. The Linux build (1.20) has no character sprites: nothing is set, and a seed that names
-  one is told so once. **Not run in the game** ([`docs/re/memory.md`](re/memory.md), "The
-  player's sprite").
+  one is told so once. The sprite put on ran in the game on 2027-01-01, in the wrong colors;
+  the colors have not run ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own

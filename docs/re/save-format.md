@@ -23,6 +23,7 @@ offsets (section `+…`) are what the code and `memory.md` use.
 | `0x0111 + id` | flags 271 + *id*, not the inventory | Dead ends (B1, 2026-10-20) |
 | `0x152A + cell × 9` | the per-cell state: 8 object states, then the item's at `+8` | `memory.md`, "What decides whether an item appears" |
 | `0x877F` to `0x92E2` | the map grid | The map grid marks collected locations |
+| `0x92E3` (slot `+0x92E1`, in the first block) | the 16 color numbers the character is drawn with, 0 to 63: three Normal, three Magnus, two for each of five weapons | `memory.md`, "The player's sprite" |
 | `0x92F3 + ID` | the inventory, 64 bytes | Inventory: one byte per item ID at 0x92F3 |
 | `0x9321` | Scrap metal's byte (item 46) | Counters |
 | `0x9333`, `0x934D` | the major-item list, its length | Major items are a list in pickup order at 0x9333 |

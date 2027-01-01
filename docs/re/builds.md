@@ -175,7 +175,7 @@ the client's and the Windows helper's known build and patterns ([`memory.md`](me
 
 ## B4 in the game
 
-The first run in the game on B4, 2026-12-31.
+The first run in the game on B4, 2026-12-31. The second, on 2027-01-01, is below it.
 
 | Field | |
 |---|---|
@@ -184,11 +184,26 @@ The first run in the game on B4, 2026-12-31.
 | | **Seen: an AP save and seed.** The file select's AP logo and disk counts; the pause screen's OS Install Disk row and picture; EQUIPMENT's OS INSTALL DISK entry; the ASSIST menu locked, and open in a seed that allows it. New AP games in two slots, one seed with Random Start. Checks, each sent once; received items and their popups, each once; other players' items marked collected (in a new save of a seed already played, and one checked from the server); an Intel Chip's hint; a save loaded again with nothing doubled; the client leaving and coming back. |
 | | **Seen: the rest.** Both traps with AILMENTS at NORMAL, REDUCED and IMMUNE, each lasting as long as at NORMAL. With a custom sprite (Nyatu), the logo, popup icon and disk picture drawn right; a sprite changed in game was lost at the next save or teleport, with the mod off too, so that is the game's own (`memory.md`, "The player's sprite"). An AP ending on the OS Install Disks goal: RETURN HOME WITH THE DISKS?, the client sending the goal, the mod's note on the Feats screen, and `GameUnlocks.sav` byte for byte as before. Two yellow pings on the map, at the places `worlds/zexion/logic.py` reaches only with Safety ignored. |
 | | **Seen: Scavenger Mode** (a second seed): what refills ammunition, [`randocells.md`](randocells.md), "What refills ammunition with Scavenger Mode". |
-| | **Not covered:** a plain randomizer ending still earning its Feats; a core-goal ending; DeathLink; translations; the passage at X23 Y6 (code 69, tier 16); the item at X44 Y47; refill stations; the refill on a received X-Missile or Javelin Missiles (added after the run); Scrap Energy and Scrap Chunk; TELEPORT back to the start; Linux. Whether a Steam achievement popped was not stated. The two targets added later that day (`sprite_loadout`, `sprite_random`) and the Player Sprite option have not run. |
+| | **Not covered:** a plain randomizer ending still earning its Feats; a core-goal ending; DeathLink; translations; the passage at X6 Y23 (code 69, tier 16); the item at X47 Y44; refill stations; the refill on a received X-Missile or Javelin Missiles (added after the run); Scrap Energy and Scrap Chunk; TELEPORT back to the start; Linux. Whether a Steam achievement popped was not stated. The two targets added later that day (`sprite_loadout`, `sprite_random`) and the Player Sprite option had not run (they did in the second run). |
 | Status | working in game (2026-12-31, B4), for what is named as seen |
 | Method | the owner's play and reports; `tools/helper.py status` and `tools/check_patterns.py --live` (read only); reads of the running game and of the save files by the session that ran the test |
 | Build | B4; the mod: CI run 53044973632's build of `develop` at 0ff14f1 (`zexion_ap.dll` SHA-256 `f1b99a87c6b9…`, `version.dll` `532f607eeea6…`) |
 | Evidence | 2026-12-31: `lab/v3/live/` (local): the notes, checklist, logs and scripts; the save folder's backups `lab/backups/20261231-195016` (before) and `20261231-204410` (before the ending); `GameUnlocks.sav` SHA-256 `8fec8a69dffc…` before and after the ending. |
+
+The second run, 2027-01-01, on the Player Sprite option and the refills added after the first.
+
+| Field | |
+|---|---|
+| Value | **The run.** The owner at the PC, with CI's build of `develop` at caa5598 (3.0.0) and the client from the source at the same commit. No client error was logged. |
+| | **Seen: the sprite.** `player_sprite` as `Nyatu`, as `Hunter X`, as the Workshop sprite `GameBoy`, as a name no sprite has (the client warned) and not set: every new save started with the sprite asked for, the standard character for the last two, and each was still there after a save was loaded again. The save held `Nyatu` for Nyatu, `DEFAULT` for the standard character, and `0x0A` then the item's id, little-endian, for the Workshop sprite. |
+| | **Seen: the sprite's colors were wrong.** A new Hunter X save was drawn in Natu's colors (the owner's report; the loadout held Hunter X's own, which nothing drew with). The mod wrote the name alone, not the colors (`memory.md`, "The player's sprite"). Picking a sprite in CHANGE SPRITE set its colors, which stayed after a save. The mod has set them since; **that has not run in the game**. CHANGE SPRITE's random choice did not stay on (the owner's report: the game's own fault), so a new game with it on was not tried. |
+| | **Seen: the refills of received weapons.** In a normal seed, received X-Missile and Javelin Missiles each took the missiles from 0/3 to 3/3 (the X-Missile's bomb refill there was not tried). In Scavenger Mode, X-Missile took 0/7 missiles and 0/1 bombs to 5/7 and 1/1, and Javelin Missiles took 0/7 missiles to 3/7 with the bombs unchanged. One rise from 1/3 to 3/3 in a normal seed is not explained: the owner takes it for a quit without saving, which a check then showed does put the saved count back. |
+| | **Seen: also.** TELEPORT to the start in a save whose seed starts in a chosen room works. |
+| | **Not covered:** whether a broken missile block stays broken after a save; refill stations; the passage at X6 Y23 and the item at X47 Y44; a plain randomizer ending's Feats; a core-goal ending; Linux. |
+| Status | working in game (2027-01-01, B4), for what is named as seen; the colors measured wrong |
+| Method | the owner's play and reports; reads of the running game, of the client's logs and of the save files by the session that ran the test |
+| Build | B4; the mod: CI run 53087231280's build of `develop` at caa5598 (`zexion_ap.dll` SHA-256 `f76344b9f258…`, `version.dll` `7552db265cd7…`) |
+| Evidence | 2027-01-01: `lab/v3/live2/` (local): the notes, checklist, logs and scripts; the save folder's backup `lab/backups/20270101-001939` (before). |
 
 ## Older builds
 

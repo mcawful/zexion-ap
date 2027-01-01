@@ -282,15 +282,22 @@ start with `start_room`), its randomizer doesn't move bosses, and it has no hint
 Yes. Set `player_sprite` to the name CHANGE SPRITE shows for it: the game's own `Nyatu` or
 `Hunter X`, or a sprite you added yourself or from the Steam Workshop. Capital letters and
 spaces at the ends don't matter. At `default`, a new save of the seed gets the game's standard
-character, whatever sprite you used last.
+character in its standard colors, whatever sprite and colors you used last.
+
+A sprite you name starts in its own colors, or, where you have changed them in CHANGE SPRITE,
+in yours. As when you pick a sprite in CHANGE SPRITE, the game keeps the new save's colors as
+your saved colors, so a later new game, a normal one too, starts in them until you change them.
+Your existing saves keep the colors they have.
 
 To read the names: CHANGE SPRITE is in the game's RANDOMIZER menu. While the client is
 connected, an empty slot offers ARCHIPELAGO in place of RANDOMIZER, so look in an Archipelago or
 randomizer save instead: pause, OPTION MENU, RANDO, RANDO SETTINGS, then CHANGE SPRITE.
 
 - The sprite is set once, when a new save of the seed starts, and it has to be installed on the
-  PC you play on. If no sprite there has the name, the new save gets the default look and the
-  client says so: add the sprite, connect again, then start the new game.
+  PC you play on. If no sprite there has the name, or its `coloring.txt` (the file with its
+  colors) holds something other than numbers from 0 to 63 where the colors go, the new save gets
+  the default look and the client says so: add or fix the sprite, connect again, then start the
+  new game.
 - With CHANGE SPRITE's random choice on, the new save still gets the sprite you set (the
   standard one at `default`), and the choice stays on.
 - `random` is Archipelago's own and draws among `default`, `nyatu` and `hunter_x`. Random,

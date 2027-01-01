@@ -133,7 +133,7 @@ know where the game's state and functions are.
   having matched the code itself. A scan that missed a required key,
   or whose addresses fail those checks, configures nothing: the helper then tries the offline
   cache ("AP saves without the client", "The pipe"), and then waits for a client. Missing only
-  an optional key (`text_cut_code`, the AILMENTS keys, `sprite_loadout` and `sprite_random`) it
+  an optional key (`text_cut_code`, the AILMENTS keys, the four `sprite_` keys of "New games") it
   configures without it, as the cache did.
 - **A client's `config` still takes over,** with its own addresses, as before. If they differ
   from the scan's for any key (or the scan lacks one the client sent, or the reverse), the reply
@@ -265,7 +265,7 @@ The requests (`src/requests.cpp` parses them; `src/game_requests.cpp` is their t
 
 - every name is there, from a client's `config`, from the helper's own scan ("Finding its own
   addresses"), or from the offline cache a client wrote ("AP saves without the client"), which
-  holds them all, but `text_cut_code`, the three AILMENTS keys and the two sprite keys (below). A cache lacking one is
+  holds them all, but `text_cut_code`, the three AILMENTS keys and the four sprite keys (below). A cache lacking one is
   refused (`read_error=cache:_missing_NAME`) until a client has run once and rewritten it; that
   matters only when the scan found nothing, since the scan holds every key of this release. A
   release that adds a key adds its patterns to `client/patterns.py` and regenerates the header, and
@@ -457,7 +457,8 @@ An `apply` (`src/game_calls.cpp`):
 3. Sets max and current missiles and bombs from the counts, and on a new Energy Tank max and
    current energy, as the pickup routine does. A new X-Missile or Javelin Missiles then refills
    as its pickup does: to the maximum, or with Scavenger Mode a few (`docs/re/memory.md`, "The
-   pickups that refill"; stand-in tests only, not run in the game).
+   pickups that refill"; seen in the game on 2027-01-01, B4: `docs/re/builds.md`, "B4 in the
+   game").
 4. Refreshes the HUD as the game does after loading a save: the missile number, the Mega Bomb
    icon, the energy tanks, and the weapon strip only while it shows.
 5. Sets the suit's color if Magnus Armor was just gained.
@@ -1122,20 +1123,31 @@ While a plan is armed (`ap_newgame`), each frame call:
 
 - **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
   the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
-  standard look, at the option's default and for a name it does not find). In the frame that
-  writes the edits, by either route, the helper sets the character loadout in use
-  (`sprite_loadout`) to it, its pictures marked not loaded, and turns CHANGE SPRITE's random
-  choice (`sprite_random`) off: the game's new-game routine copies that name into the save and
-  loads its look. The random choice goes back once the routine has run; an unload is refused until
-  then (`a new game is starting`). The game saves that choice with its sprite settings
-  (`ColorLoadouts.sav`), at a save and as it closes: closing the game during the new game's fade,
-  under a second, saves it as off, and the player turns it on again. That goes for every seed with
-  the option, at its default too. The save's name is the game's own write; the helper writes it at
-  no other time, so a change made in game is left to the game (`docs/re/memory.md`, "The player's
-  sprite"). The loadout is not put back (the game's own loads fill it too); the player's saved
-  CHANGE SPRITE choice, a preference, is not touched. Stand-in tests only, **not run in the
-  game**. Without the two addresses nothing is written; the Linux helper has neither (1.20 has no
-  character sprites).
+  standard look, at the option's default, for a name it does not find, and for a sprite whose
+  `coloring.txt` holds a color the game can't draw). In the frame that writes the edits, by
+  either route, the helper turns CHANGE SPRITE's random choice (`sprite_random`) off and calls
+  the game's own pick (`sprite_apply_fn`), as CHANGE SPRITE does, with the character loadout in
+  use (`sprite_loadout`), its pictures marked not loaded first so that a sprite already on is
+  loaded and colored again. The pick puts the sprite on and its colors into the saved color
+  preference (`sprite_colors`): the player's own stored colors for that sprite where there are
+  some, else its `coloring.txt`'s. Where it puts no sprite on (`DEFAULT`, or a `coloring.txt`
+  the game can't parse), or leaves a color over 63 there (the game does not check), the helper
+  writes Natu's 16 standard colors instead. The game's new-game routine then copies the colors
+  and the sprite's name into the save and draws with them. **This changes the game's saved color
+  preference,** as picking a sprite in the menu does: new saves, normal ones too, start in those
+  colors until they are changed (the preference's sprite name is left as it was). The random
+  choice goes back once the routine has run; an unload is refused until then (`a new game is
+  starting`). The game saves that choice with its sprite settings (`ColorLoadouts.sav`), at a
+  save and as it closes: closing the game during the new game's fade, under a second, saves it as
+  off, and the player turns it on again. That goes for every seed with the option, at its default
+  too. The save's name and colors are the game's own writes; the helper writes them at no other
+  time, so a change made in game is left to the game, and loading a save changes nothing
+  (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back (the game's own loads
+  fill it too). Without all four addresses nothing is written; the Linux helper has none of them
+  (1.20 has no character sprites). The first build, which wrote the name into the loadout and
+  left the colors alone, ran on 2027-01-01 and drew the sprites in the colors used last
+  (`docs/re/builds.md`, "B4 in the game"). The call of the pick and the colors are stand-in tests
+  only, **not run in the game**.
 
 Working in game: 2026-10-22, Standard and Easy; 2026-10-23, OHKO and the label through the fade
 ("Starting a new game", "The game-mode panel"); 2026-10-29, a Custom seed with Secret Shuffle

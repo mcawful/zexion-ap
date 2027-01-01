@@ -299,8 +299,10 @@ Zexion:
 
   player_sprite:
     # Your character's sprite, set once: when your Archipelago game is started in a new save.
-    # Cosmetic: no effect on logic or on where items are. default: the game's standard character,
-    # whatever sprite you used last. nyatu or hunter_x: the sprites that come with the game. Any
+    # Cosmetic: no effect on logic or on where items are. default: the game's standard character in
+    # its standard colors, whatever you used last. A named sprite starts in its own colors, or in
+    # those you gave it in CHANGE SPRITE; as when you pick it there, the game keeps them as your
+    # colors for later new games. nyatu or hunter_x: the sprites that come with the game. Any
     # other text is a sprite you have added (from the Steam Workshop, or your own), by the name
     # CHANGE SPRITE shows for it. CHANGE SPRITE is in the game's RANDOMIZER menu; in an
     # Archipelago or randomizer save it is under pause, OPTION MENU, RANDO, RANDO SETTINGS. A
