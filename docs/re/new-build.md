@@ -1,6 +1,6 @@
 # When the game is patched
 
-The client and the helper know game builds by name (B4 on Windows, B1 on Linux). A build
+The client and the helper know game builds by name (B4, on Windows and on Linux). A build
 that is no longer supported goes to `RETIRED_BUILDS` (`client/patterns.py`), so its player is
 told which release to use. A build they do not know is
 refused: the client will not attach (`client/game.py` checks `KNOWN_BUILDS`), `helper.py load`
@@ -19,9 +19,12 @@ the same heading with the new build, beside the old one, never in its place.
    [`builds.md`](builds.md). If the exe's SHA-256 differs from every build there, add a new
    section (B2, and so on) with it, and note which data files changed. The Linux build has a
    hash of its own by design: fingerprint it too, with `build_id.py` on a Linux install, and
-   record it beside the new build ("B1 on Linux" is the example). `linux.md` is pinned to B1's
-   Linux binary: re-check its Lookup, and `gGameState`'s shift, against the new binary's
-   symbols and `LoadGame`. The steps below take the Windows exe.
+   record it beside the new build ("B4 on Linux" is the example). `linux.md`'s "Lookup: targets"
+   and "Linux 1.22" are pinned to B4's Linux binary: re-check them, and the layouts inside the
+   symbols ("B1's record" says what each rests on), against the new binary's symbols and code,
+   then `ZEXION_LINUX_EXE=lab/data/<hash>/Zexion .venv/Scripts/python -m pytest
+   tests/test_linux_scan.py`, which checks the helper's addresses and patched bytes against the
+   copy. The steps below take the Windows exe.
 2. **Copy the new build's files** into `lab/`: `.venv/Scripts/python tools/game_data.py
    RandoCells MapData Text Objects AreaEvents Enemies Bosses Missiles Sprites Sprites.png Palettes --exe`
    (into `lab/data/<exe-hash-12>/`, the first 12 hex digits of the exe's SHA-256, so builds
@@ -62,7 +65,7 @@ the same heading with the new build, beside the old one, never in its place.
      timestamp and SizeOfImage); `tests/test_cross_checks.py` checks the two agree;
    - a build this one drops in `RETIRED_BUILDS`, after those already there (its version and
      the last release that supports it). The first stays 1.20's: it dates seeds whose slot
-     data has no `data_build`, and the Linux build's data;
+     data has no `data_build`;
    - the Linux binary in `KNOWN_LINUX_BUILDS` (`client/patterns.py`: name, SHA-256, GNU build
      id, the game's version and the SHA-256 of the Windows exe whose data it shares) and in
      `kKnownBuilds` (`native/linux/src/core.cpp`: name and GNU build id), kept in step by

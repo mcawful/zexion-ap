@@ -701,7 +701,7 @@ NO_ARCHIPELAGO = (
 def start_table_build(g) -> str:
     """The exe SHA-256 the menu's start table was measured on, for this game (newgame.start_table):
     its own, or for a Linux build the Windows exe whose map data, which the table comes from, it
-    shares (patterns.LinuxBuild.data_sha256; docs/re/builds.md, "B1 on Linux")."""
+    shares (patterns.LinuxBuild.data_sha256; docs/re/builds.md, "B4 on Linux")."""
     return "" if g is None else g.build.data_sha256
 
 

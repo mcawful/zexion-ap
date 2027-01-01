@@ -88,13 +88,17 @@ void count_call_site(uintptr_t site) {
 const char* g_build = nullptr;
 bool g_folder = false;
 
-// The zero-filled part of the main program's writable segments (PT_LOAD with PF_W, from
-// p_filesz to p_memsz: its .bss), as [start, end): the only memory a `write` may change. Not
-// its code, nor its initialized data: .data's function pointers and .got.plt's import slots,
-// which the game calls through, stay the game's.
+// The main program's writable segments (PT_LOAD with PF_W), as [start, end): g_data the whole
+// of each, where a data address of the helper's own (kConfigKeys) may lie (1.22 has
+// gGameSoundManager in .data: docs/re/linux.md, "Linux 1.22"), and g_bss each one's zero-filled
+// part (from p_filesz to p_memsz: its .bss), the only memory a `write` may change. Not its code,
+// nor its initialized data: .data's function pointers and .got.plt's import slots, which the
+// game calls through, stay the game's.
 constexpr int kMaxSegments = 4;
-uintptr_t g_writable[kMaxSegments][2] = {};
-int g_writable_count = 0;
+uintptr_t g_data[kMaxSegments][2] = {};
+int g_data_count = 0;
+uintptr_t g_bss[kMaxSegments][2] = {};
+int g_bss_count = 0;
 
 // The game's thread's work (native/src/mailbox.h), and the Windows helper's Game, configured by
 // a client's `config` (native/src/game_calls.h). Of Game, only the parts ported run here: new
@@ -171,19 +175,25 @@ bool note_in_image(const dl_phdr_info* info, const ElfW(Phdr) & note) {
     return false;
 }
 
-// The main program's GNU build id, and its writable segments: dl_iterate_phdr lists it first. Any
-// program the helper is preloaded into gets here before the build is checked, so a PT_NOTE is read
-// only where it lies inside the image the loader mapped (note_in_image): otherwise it is no id.
+// The main program's GNU build id, its writable segments and their .bss: dl_iterate_phdr lists
+// it first. Any program the helper is preloaded into gets here before the build is checked, so a
+// PT_NOTE is read only where it lies inside the image the loader mapped (note_in_image):
+// otherwise it is no id.
 int main_program_build_id(dl_phdr_info* info, size_t, void* data) {
     auto* out = static_cast<std::optional<std::string>*>(data);
     for (int i = 0; i < info->dlpi_phnum; ++i) {
         const ElfW(Phdr)& ph = info->dlpi_phdr[i];
-        if (ph.p_type == PT_LOAD && (ph.p_flags & PF_W) && g_writable_count < kMaxSegments) {
+        if (ph.p_type == PT_LOAD && (ph.p_flags & PF_W)) {
             uintptr_t start = info->dlpi_addr + ph.p_vaddr;
-            if (ph.p_memsz > ph.p_filesz) {
-                g_writable[g_writable_count][0] = start + ph.p_filesz;
-                g_writable[g_writable_count][1] = start + ph.p_memsz;
-                ++g_writable_count;
+            if (g_data_count < kMaxSegments) {
+                g_data[g_data_count][0] = start;
+                g_data[g_data_count][1] = start + ph.p_memsz;
+                ++g_data_count;
+            }
+            if (ph.p_memsz > ph.p_filesz && g_bss_count < kMaxSegments) {
+                g_bss[g_bss_count][0] = start + ph.p_filesz;
+                g_bss[g_bss_count][1] = start + ph.p_memsz;
+                ++g_bss_count;
             }
         }
         if (ph.p_type != PT_NOTE || *out) continue;
@@ -232,22 +242,32 @@ bool read_own(uint64_t address, size_t size, std::string& out) {
     return false;
 }
 
-// Whether [address, address + size) lies in the game binary's .bss (g_writable).
-bool in_game_data(uint64_t address, size_t size) {
-    for (int i = 0; i < g_writable_count; ++i) {
-        if (address >= g_writable[i][0] && address + size >= address &&
-            address + size <= g_writable[i][1]) {
+// Whether [address, address + size) lies wholly in one of the first `count` of `spans`.
+bool in_spans(const uintptr_t (&spans)[kMaxSegments][2], int count, uint64_t address,
+              size_t size) {
+    for (int i = 0; i < count; ++i) {
+        if (address >= spans[i][0] && address + size >= address && address + size <= spans[i][1]) {
             return true;
         }
     }
     return false;
 }
 
+// In the game binary's writable data (g_data): where the helper's own data addresses may be.
+bool in_game_data(uint64_t address, size_t size) {
+    return in_spans(g_data, g_data_count, address, size);
+}
+
+// In its .bss (g_bss): the bound of a `write`.
+bool in_game_bss(uint64_t address, size_t size) {
+    return in_spans(g_bss, g_bss_count, address, size);
+}
+
 // Into this process's memory, by the kernel (a page not writable is EFAULT, not a fault), and
-// only inside the main program's .bss (g_writable) and what the client writes there
+// only inside the main program's .bss (g_bss) and what the client writes there
 // (g_client_writes).
 bool write_own(uint64_t address, const std::string& data, std::string& out) {
-    if (!in_game_data(address, data.size())) {
+    if (!in_game_bss(address, data.size())) {
         out = "not_in_the_game's_writable_data";
         return false;
     }
@@ -282,16 +302,16 @@ State state() {
 }
 
 // The addresses of the parts Game runs here, the game's own by its symbols, read from its binary
-// at start-up (read_own_symbols), which checks each: a data one must lie in the game's .bss at its
-// full size (and `before` bytes before it), a function in its code. A client's `config` does not
-// carry them (check_client_config): it activates these.
+// at start-up (read_own_symbols), which checks each: a data one must lie in the game's writable
+// data at its full size (and `before` bytes before it), a function in its code. A client's
+// `config` does not carry them (check_client_config): it activates these.
 struct ConfigKey {
     const char* name;
     BYTE* zap::GameAddresses::*field;
     size_t size;         // 0: a function
     const char* symbol;  // where it is: this symbol of the game's own, plus `offset`
     uint64_t offset;
-    uint64_t before = 0;  // bytes before it that must lie in the game's .bss too
+    uint64_t before = 0;  // bytes before it that must lie in the game's data too
 };
 // The player state around the inventory, as Game reads it (game_calls.cpp, kInventoryInPlayer
 // and kPlayerStateSize); a message's last pointer and its sequence (kLastSequence).
@@ -299,7 +319,7 @@ constexpr uint64_t kInventoryInPlayer = 0x108E, kPlayerStateSize = 0x1110;
 constexpr size_t kLastMessage = 12;
 constexpr size_t kHdMessages = zap::hd::kSlots * zap::hd::kSize;
 constexpr size_t kMessageSlots = zap::hd::kSlots * zap::message::kSize;
-// The item and general object pools (looks.h), the palette table's 65 entries and the event
+// The item and general object pools (looks.h), the palette table's 68 entries and the event
 // handlers' 48 (docs/re/linux.md).
 constexpr size_t kItemPool = zap::ItemLooks::kSlots * zap::obj::kItemSize;
 constexpr size_t kObjectPool = zap::ItemLooks::kObjectSlots * zap::obj::kGeneralSize;
@@ -422,7 +442,7 @@ constexpr ConfigKey kConfigKeys[] = {
     {"rando_slots", &G::rando_slots, zap::slot::kCount * zap::kSectionSize, "gSavedRandos", 0},
     // The ending's patch (feats.h): its first achievement call, and the join it jumps to.
     {"ending_unlocks", &G::ending_unlocks, 0, "_Z14EndingCutscenev", 0x3B},
-    {"ending_join", &G::ending_join, 0, "_Z14EndingCutscenev", 0x39C},
+    {"ending_join", &G::ending_join, 0, "_Z14EndingCutscenev", 0x47D},
     // The Feats of Natu screen's note in a translation: LargeText's count (its title's entry).
     {"large_count", &G::large_count, sizeof(int16_t), "gLargeTextCount", 0},
     // The file select's AP logo and disk counts (files.h): the save panel's handler, and the
@@ -470,12 +490,13 @@ constexpr char kWriteBase[] = "gGameState";
 #endif
 
 // g_client_writes from the symbol `base`: each range of client_write_ranges that lies in the
-// game's .bss and in the symbol's own extent; one that doesn't is left out, so none is written.
+// game's .bss (not the rest of its data) and in the symbol's own extent; one that doesn't is left
+// out, so none is written.
 void set_client_writes(const zap::linux_helper::SymbolSpan& base) {
     g_client_writes->clear();
 #ifdef ZAP_HOOKTEST
-    for (int i = 0; i < g_writable_count; ++i) {  // all of the stand-in's .bss but its one hole
-        const uint64_t start = g_writable[i][0], end = g_writable[i][1];
+    for (int i = 0; i < g_bss_count; ++i) {  // all of the stand-in's .bss but its one hole
+        const uint64_t start = g_bss[i][0], end = g_bss[i][1];
         const uint64_t hole = base.value, hole_end = base.value + base.size;
         if (hole < start || hole_end > end) {
             g_client_writes->push_back({start, end});
@@ -487,7 +508,7 @@ void set_client_writes(const zap::linux_helper::SymbolSpan& base) {
 #else
     const std::vector<Range> wanted = client_write_ranges(base.value);
     std::vector<Range> dropped;
-    *g_client_writes = keep_ranges(wanted, base, in_game_data, dropped);
+    *g_client_writes = keep_ranges(wanted, base, in_game_bss, dropped);
     if (!dropped.empty()) {  // the game is not as recorded: every write there is refused
         for (const Range& range : dropped) {
             std::fprintf(stderr,
@@ -517,8 +538,8 @@ bool g_own_known = false;  // the symbols were read
 
 // The game binary's symbols the helper uses, from /proc/self/exe: the config keys' and the frame
 // function's. False, nothing set, if any is missing. Each key's address is checked here: a data
-// one in the game's .bss at its full size (and `before` bytes before it), a function in its code;
-// the first that is not is g_own_problem, and nothing is configured.
+// one in the game's writable data at its full size (and `before` bytes before it), a function in
+// its code; the first that is not is g_own_problem, and nothing is configured.
 bool read_own_symbols() {
     std::ifstream file("/proc/self/exe", std::ios::binary);
     std::string elf((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
@@ -1342,7 +1363,7 @@ void frame_work() {
 
 // A call to the helper's swap, from `site`, begun at `start_us`: frame work for a call from the
 // frame function, or from a wrapper it calls (kWrapperGapUs above). Returns whether the call came
-// through a wrapper, which the caller stamps the return of; any other call, UpdatePalette's say,
+// through a wrapper, which the caller stamps the return of; any other call, another window's say,
 // only passes on.
 bool game_frame(uintptr_t site, int64_t start_us) {
     if (in_frame_function(site)) {

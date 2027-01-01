@@ -38,7 +38,7 @@ def test_the_build_id_is_read_from_its_note() -> None:
 def test_a_symbol_is_found_by_its_exact_name() -> None:
     image = elf.parse(elf_image())
     state = image.symbol("gGameState")
-    assert (state.value, state.size, state.type) == (0x9E7840, 0x8CCCF8, elf.STT_OBJECT)
+    assert (state.value, state.size, state.type) == (0xA06D00, 0x8CCCF8, elf.STT_OBJECT)
     assert image.symbol("_Z10PlaySoundi").type == elf.STT_FUNC  # C++ by its mangled name
     with pytest.raises(elf.ELFError, match="no symbol PlaySound"):
         image.symbol("PlaySound")
@@ -68,7 +68,7 @@ def test_an_address_is_named_by_the_function_holding_it() -> None:
     symbol, offset = image.function_at(0x412340 + 0x20)
     assert (symbol.name, offset) == ("_Z10PlaySoundi", 0x20)
     assert image.function_at(0x412340 + 0x80) is None  # just past its end
-    assert image.function_at(0x9E7840) is None  # an object, not a function
+    assert image.function_at(0xA06D00) is None  # an object, not a function
 
 
 def test_an_import_is_not_a_definition() -> None:
@@ -90,7 +90,7 @@ def test_bytes_are_read_by_address_but_not_from_bss() -> None:
     image = elf.parse(elf_image(data_bytes=b"zexion data"))
     assert image.read(0x6BA0E0 + 7, 4) == b"data"
     with pytest.raises(elf.ELFError, match="in .bss, which has no bytes"):
-        image.read(0x9E7840, 4)
+        image.read(0xA06D00, 4)
     with pytest.raises(elf.ELFError, match="in no loaded section"):
         image.read(0x100, 4)
 

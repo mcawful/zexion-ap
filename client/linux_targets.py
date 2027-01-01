@@ -3,8 +3,9 @@ symbol table and an offset from it, as docs/re/linux.md ("Lookup: targets") reco
 
 The Linux binary is a fixed-address executable that keeps its symbol table, so a target's
 address is its symbol's value plus the offset, read from the binary the game runs once its
-build is known (CLAUDE.md, "Rules"). ``b1`` is what each resolved to on B1's binary, for
-checking only (tests/test_linux_targets.py): code never uses it as an address.
+build is known (CLAUDE.md, "Rules"). ``b4`` is what each resolved to on 1.22's binary (B4,
+patterns.KNOWN_LINUX_BUILDS), for checking only (tests/test_linux_targets.py): code never uses it
+as an address.
 
 ``TARGETS`` are the ones ``game.Game`` reads and writes itself, and the ones the Linux helper's
 ``config`` carries (config_request): the helper's own parts run on addresses it reads from its own
@@ -24,7 +25,7 @@ class LinuxTarget:
     name: str  # the target's name in client/patterns.py
     symbol: str
     offset: int
-    b1: int  # the address on B1's binary: for checks only
+    b4: int  # the address on 1.22's binary (B4): for checks only
     # docs/re/linux.md's status for it: False while only assumed, and game.Game then writes
     # nothing through it.
     measured: bool = True
@@ -36,20 +37,20 @@ PLAYER_STATE = ("gGameState", 0x1CD50)
 PLAYER_POINTER = "gMainCharacterSpriteP"
 
 TARGETS = (
-    LinuxTarget("map_grid", "gGameState", 0x14FFD, 0x9FC83D),
-    LinuxTarget("cell_state", "gGameState", 0x15B61, 0x9FD3A1),
-    LinuxTarget("inventory", "gGameState", 0x1CD50 + 0x108E, 0xA0561E),
-    LinuxTarget("pickup_counter", "gGameState", 0xAC8, 0x9E8308),
-    LinuxTarget("rando_blob", "gCurrentRando", 0, 0x12F6E00),
-    LinuxTarget("slot_array", "gSaveGames", 0, 0x14945C0),
-    LinuxTarget("menu_state", "gCursorMode", 0, 0x12F9901),
-    LinuxTarget("save_loaded", "gGameState", 0xACA, 0x9E830A),
-    LinuxTarget("rando_marker", "gGameState", 0x13738, 0x9FAF78),
-    LinuxTarget("last_message", "gGameState", 0x13350, 0x9FAB90),
-    LinuxTarget("transition_timer", "gExitDelay", 0, 0x12F570C),
-    LinuxTarget("flags", "gGameState", 0xED, 0x9E792D),
-    LinuxTarget("item_pool", "gGameState", 0x79E990, 0x11861D0),
-    LinuxTarget("current_slot", "gCurrentSaveGame", 0, 0x14945A0),
+    LinuxTarget("map_grid", "gGameState", 0x14FFD, 0xA1BCFD),
+    LinuxTarget("cell_state", "gGameState", 0x15B61, 0xA1C861),
+    LinuxTarget("inventory", "gGameState", 0x1CD50 + 0x108E, 0xA24ADE),
+    LinuxTarget("pickup_counter", "gGameState", 0xAC8, 0xA077C8),
+    LinuxTarget("rando_blob", "gCurrentRando", 0, 0x1316340),
+    LinuxTarget("slot_array", "gSaveGames", 0, 0x14D5740),
+    LinuxTarget("menu_state", "gCursorMode", 0, 0x1318E41),
+    LinuxTarget("save_loaded", "gGameState", 0xACA, 0xA077CA),
+    LinuxTarget("rando_marker", "gGameState", 0x13738, 0xA1A438),
+    LinuxTarget("last_message", "gGameState", 0x13350, 0xA1A050),
+    LinuxTarget("transition_timer", "gExitDelay", 0, 0x1314C4C),
+    LinuxTarget("flags", "gGameState", 0xED, 0xA06DED),
+    LinuxTarget("item_pool", "gGameState", 0x79E990, 0x11A5690),
+    LinuxTarget("current_slot", "gCurrentSaveGame", 0, 0x14D5738),
 )
 
 

@@ -58,7 +58,12 @@ class GameNotFound(LinuxHelperError):
 
 
 class UnknownLinuxBuild(LinuxHelperError):
-    """Zexion runs, but as a binary of a build this client does not know."""
+    """Zexion runs, but as a binary of a build this client does not know. ``player`` is what the
+    client says of a build an earlier release supports (``retired_line``), "" for another."""
+
+    def __init__(self, message: str, player: str = "") -> None:
+        super().__init__(message)
+        self.player = player
 
 
 class HelperBusy(LinuxHelperError):
@@ -135,11 +140,26 @@ def identify(data: bytes) -> tuple[patterns.LinuxBuild | None, elf.Image]:
     return None, image
 
 
+def retired_line(build_id: str | None) -> str:
+    """What the client says of a Linux binary of a build an earlier release supports, by its GNU
+    build id, or "" for any other."""
+    for old in patterns.RETIRED_LINUX_BUILDS:
+        if old.build_id == build_id:
+            needs = " or ".join(b.version for b in patterns.KNOWN_LINUX_BUILDS)
+            return (
+                f"This version of the Zexion client and mod needs Zexion {needs}, and this is "
+                f"Zexion {old.version}: let Steam update the game, or use Zexion AP "
+                f"{old.release}, its APWorld included, for {old.version}."
+            )
+    return ""
+
+
 def find_game(proc: Path = PROC) -> LinuxGame:
     """The running Linux game, a known build; LinuxHelperError otherwise (none running, one of
     a build not known, or two of a known one)."""
     known: list[LinuxGame] = []
     other: list[str] = []
+    retired = ""
     for pid in procfs.find_pids(NAMES, proc, cmdline=False):
         try:
             data = (proc / str(pid) / "exe").read_bytes()
@@ -153,6 +173,7 @@ def find_game(proc: Path = PROC) -> LinuxGame:
             continue
         if build is None:
             other.append(f"pid {pid}: GNU build id {image.build_id() or 'none'}")
+            retired = retired or retired_line(image.build_id())
         else:
             known.append(LinuxGame(pid, inner, build, image, started))
     if len(known) == 1:
@@ -161,8 +182,9 @@ def find_game(proc: Path = PROC) -> LinuxGame:
         pids = ", ".join(str(g.pid) for g in known)
         raise LinuxHelperError(f"Zexion runs twice (pids {pids}); close one")
     if other:
+        listed = "; ".join(other)
         raise UnknownLinuxBuild(
-            f"Zexion is a build this client does not know ({'; '.join(other)}); check for an update"
+            f"Zexion is a build this client does not know ({listed}); check for an update", retired
         )
     raise GameNotFound("Zexion (the Linux build) is not running")
 

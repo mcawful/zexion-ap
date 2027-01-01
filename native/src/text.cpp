@@ -167,9 +167,10 @@ bool text_cut_patch(const BYTE (&game)[kTextCutSize], BYTE (&out)[kTextCutSize])
     return true;
 }
 #else
-// The Linux build's top cut (B1, setGameMessageStringClipping 0x569617; docs/re/linux.md,
-// `text_cut_code`), the window's top edge at [rbp-0x1c], the row's 10 x row at [rbp-0xc] (set
-// once a glyph, 0x5690DE), taken only while the edge is within the row's 7 (0x56954D):
+// The Linux build's top cut (setGameMessageStringClipping +0x661, as traced on 1.20 and the same
+// on 1.22; docs/re/linux.md, `text_cut_code`), the window's top edge at [rbp-0x1c], the row's
+// 10 x row at [rbp-0xc] (set once a glyph, +0x128), taken only while the edge is within the row's
+// 7 (+0x597):
 //   mov eax, [rbp-0x1c]; cdq; shr edx, 29; add eax, edx; and eax, 7; sub eax, edx
 //   (eax: the edge mod 8, signed; edx is loaded again before it is read, at 0x56962B)
 constexpr BYTE kTextCutGame[kTextCutSize] = {0x8B, 0x45, 0xE4, 0x99, 0xC1, 0xEA, 0x1D,

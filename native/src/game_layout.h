@@ -25,16 +25,9 @@ constexpr int kTextureSize = 2048;
 namespace rando {
 constexpr ptrdiff_t kItemTable = 0x26C, kStart = 0x310, kSettings = 0x87B;
 constexpr int kLocations = 154, kMaxLocations = 155, kSecretShuffle = 37, kStartSize = 6;
-// Scavenger Mode, setting t44, is Windows B4's: B1, the Linux helper's, reads no such setting.
+// Scavenger Mode, setting t44 (1.22's).
 constexpr int kScavenger = 44;
-#ifdef _WIN32
-constexpr bool kHasScavenger = true;
-#else
-constexpr bool kHasScavenger = false;
-#endif
-inline bool scavenger(const uint8_t* section) {
-    return kHasScavenger && section[kSettings + kScavenger] != 0;
-}
+inline bool scavenger(const uint8_t* section) { return section[kSettings + kScavenger] != 0; }
 // The start-with array: 1 for each item the new game starts with, in the order of the menu's
 // Starting Items (docs/re/randocells.md, "The randomizer menu's first screen: items and
 // amounts"; client/newgame.py, START_WITH_ORDER).
@@ -173,16 +166,13 @@ constexpr uint8_t kStandard[kCount] = {40, 34, 14, 20, 61, 42, 57, 54,
 // The fields every drawn object shares: glyphs, widgets, item objects (docs/re/memory.md, "The
 // game-mode panel", "Live item objects").
 namespace sprite {
-// Entries of `palette_table`, the objects a sprite's +0x198 and +0x1A0 name: 68 on Windows B4,
-// 65 on B1, both read from the code that fills it (docs/re/memory.md, "The palette table"), and on
-// Linux B1 (gSpriteDrawProcs, 0x208 bytes: docs/re/linux.md, `palette_table`). B4 appends 65 to 67
-// to B1's 65, which keep their numbers. A number past the table is read from nowhere: looks.cpp
-// refuses that look, and AssistLock::restore (menu.cpp) keeps the pointer saved at install.
-#ifdef _WIN32
+// Entries of `palette_table`, the objects a sprite's +0x198 and +0x1A0 name: 68 on B4, read from
+// the code that fills it (docs/re/memory.md, "The palette table") and on Linux 1.22 from its
+// symbol's size (gSpriteDrawProcs, 0x220 bytes: docs/re/linux.md, "Linux 1.22"). 1.22 appends 65
+// to 67 to 1.20's 65, which keep their numbers. A number past the table is read from nowhere:
+// looks.cpp refuses that look, and AssistLock::restore (menu.cpp) keeps the pointer saved at
+// install.
 constexpr int kPaletteCount = 68;
-#else
-constexpr int kPaletteCount = 65;
-#endif
 constexpr ptrdiff_t kTemplate = 0x30;  // the definition's template, null for none
 constexpr ptrdiff_t kX = 0x40, kY = 0x48;  // doubles, pixels
 constexpr ptrdiff_t kTint = 0x68;

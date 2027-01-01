@@ -327,27 +327,21 @@ void TextureCheck::look(unsigned texture, const GlFunctions& gl) {
     ++generation_;
     tries_ = 0;
     good_ = false;
-    if constexpr (kTextureRebuilt) {
-        gl.TexParameteri(kTexture2D, kTextureMaxLevel, kMark);
-        int level = 0;
-        gl.GetTexParameteriv(kTexture2D, kTextureMaxLevel, &level);
-        marked_ = level == kMark;  // one that takes no mark is told by its name alone
-    }
+    gl.TexParameteri(kTexture2D, kTextureMaxLevel, kMark);
+    int level = 0;
+    gl.GetTexParameteriv(kTexture2D, kTextureMaxLevel, &level);
+    marked_ = level == kMark;  // one that takes no mark is told by its name alone
 }
 
 uint64_t TextureCheck::generation(unsigned texture, const GlFunctions& gl) {
     if (texture == 0) return 0;
-    if constexpr (!kTextureRebuilt) {
-        look(texture, gl);  // the names alone: no GL calls
-    } else {
-        if (!gl.IsTexture(texture)) return 0;  // binding a name not in use would make one
-        int bound = 0;
-        gl.GetIntegerv(kTextureBinding2D, &bound);
-        gl.BindTexture(kTexture2D, texture);
-        look(texture, gl);
-        gl.BindTexture(kTexture2D, static_cast<unsigned>(bound));
-        drain(gl);
-    }
+    if (!gl.IsTexture(texture)) return 0;  // binding a name not in use would make one
+    int bound = 0;
+    gl.GetIntegerv(kTextureBinding2D, &bound);
+    gl.BindTexture(kTexture2D, texture);
+    look(texture, gl);
+    gl.BindTexture(kTexture2D, static_cast<unsigned>(bound));
+    drain(gl);
     return generation_;
 }
 
@@ -503,9 +497,7 @@ void ApItems::paint(BYTE* holder, const GlFunctions& gl, TextureCheck& check, ui
     int phase = static_cast<int>((now_ms / kFlashMs) % kArrowPhases);
     const unsigned texture = sprite_texture(holder);
     const uint64_t now = check.generation(texture, gl);
-    if constexpr (kTextureRebuilt) {
-        if (now != seen_) frames_to_paint_ = 0;  // a new texture is painted at once
-    }
+    if (now != seen_) frames_to_paint_ = 0;  // a new texture is painted at once
     seen_ = now;
     if (frames_to_paint_-- <= 0) {
         frames_to_paint_ = kRepaintFrames;

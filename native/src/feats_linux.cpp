@@ -18,7 +18,7 @@ using namespace feats_ending;
 
 // The Linux build's ending, as traced (docs/re/linux.md, the `ending_unlocks` and `ending_join`
 // rows): `mov edi, 13` (14Victory) and `call setTheAchievement` at the site, the six-byte `mov
-// word [rbp-0x26], 0` after them (the patch's last two bytes land in it: nothing jumps there);
+// word [rbp-0x2e], 0` after them (the patch's last two bytes land in it: nothing jumps there);
 // flag 251's store just before the join, flag 250's at it.
 namespace {
 constexpr BYTE kMovEdi13[] = {0xBF, 0x0D, 0x00, 0x00, 0x00};

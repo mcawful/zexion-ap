@@ -647,7 +647,7 @@ class Session:
         # Apart from the writes above, so that what was given before one failed still gets
         # its supplies.
         new = [item for item in granted if not snap.inventory[item]]
-        self.bring_up_supplies(g, new, plan.scavenger and not game.on_linux(g))
+        self.bring_up_supplies(g, new, plan.scavenger)
         if granted:
             time.sleep(gap)
             if g.state() != game.IN_PLAY or any(

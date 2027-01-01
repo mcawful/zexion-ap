@@ -4,7 +4,7 @@ the symbol versions a file needs of each library (the release's check of the Lin
 tools/build_apworld.py).
 
 Zexion's Linux binary is a position-dependent executable (``ET_EXEC``, loaded at its link
-addresses) that keeps its symbol table (``docs/re/builds.md``, "B1 on Linux"), so a global's
+addresses) that keeps its symbol table (``docs/re/builds.md``, "B4 on Linux"), so a global's
 address is its symbol's value: ``Image.symbol``.
 """
 

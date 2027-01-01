@@ -52,15 +52,6 @@ constexpr size_t kItemNameMax = 49;  // the record's 50 bytes, NUL-terminated
 constexpr int font_x(uint8_t code) { return (code % 16) * 8; }
 constexpr int font_y(uint8_t code) { return 976 + (code / 16) * 8; }
 
-// Whether the game replaces its sprite texture while it runs: B4 makes it anew for a custom sprite
-// or without one, maybe under the GL name it had (docs/re/memory.md, "The sprite texture's free
-// places"). Not B1, the Linux helper's build.
-#ifdef _WIN32
-constexpr bool kTextureRebuilt = true;
-#else
-constexpr bool kTextureRebuilt = false;
-#endif
-
 // The OpenGL 1.1 functions the painting uses, taken from opengl32.dll (the Linux build's
 // libGL.so.1, by dlsym) or a test's fakes.
 struct GlFunctions {
@@ -75,13 +66,13 @@ struct GlFunctions {
     void(WINAPI* GetTexImage)(unsigned target, int level, unsigned format, unsigned type,
                               void* pixels) = nullptr;
     unsigned char(WINAPI* IsTexture)(unsigned texture) = nullptr;
-    // For the mark TextureCheck leaves where kTextureRebuilt.
+    // For the mark TextureCheck leaves.
     void(WINAPI* TexParameteri)(unsigned target, unsigned name, int value) = nullptr;
     void(WINAPI* GetTexParameteriv)(unsigned target, unsigned name, int* value) = nullptr;
     bool loaded() const {
         return BindTexture && GetIntegerv && GetTexLevelParameteriv && PixelStorei &&
-               TexSubImage2D && GetError && GetTexImage && IsTexture &&
-               (!kTextureRebuilt || (TexParameteri && GetTexParameteriv));
+               TexSubImage2D && GetError && GetTexImage && IsTexture && TexParameteri &&
+               GetTexParameteriv;
     }
 };
 
@@ -113,14 +104,16 @@ GlFunctions load_gl();
 // game's art where Sprites.png has it, and the alpha of the font and the item frames, against
 // which each place is checked before the first paint. One unreadable or not as the PNG is read
 // up to 3 times, 5 s apart (it may still be loading), then not until the texture changes.
-// Where the game rebuilds its texture (kTextureRebuilt), the texture read is marked (its
-// GL_TEXTURE_MAX_LEVEL, which changes nothing drawn), so that a new one under its name is told
-// from it: a few GL calls each time a painter asks, and no readback until there is one.
+// The game makes its sprite texture anew for a custom sprite or without one, maybe under the GL
+// name it had (docs/re/memory.md, "The sprite texture's free places"; docs/re/linux.md, "Linux
+// 1.22"), so the texture read is marked (its GL_TEXTURE_MAX_LEVEL, which changes nothing drawn):
+// a new one under its name is told from it by a few GL calls each time a painter asks, and no
+// readback until there is one.
 class TextureCheck {
 public:
     // Game thread. A number for the texture now under GL name `texture`, 0 for none: another for
-    // another name, and where kTextureRebuilt another for a new texture under the same name.
-    // Painters keep the number of what they painted.
+    // another name, or for a new texture under the same name. Painters keep the number of what
+    // they painted.
     uint64_t generation(unsigned texture, const GlFunctions& gl);
 
     // Game thread, inside on_texture: whether the w x h place at (x, y) is blank as read, or
@@ -147,7 +140,7 @@ private:
 
     unsigned texture_ = 0;  // the name of the texture last seen
     uint64_t generation_ = 0;
-    bool marked_ = false;  // it took the mark (kTextureRebuilt)
+    bool marked_ = false;  // it took the mark
     bool good_ = false;    // read, with the game's art where expected
     int tries_ = 0;
     uint64_t tried_ms_ = 0;

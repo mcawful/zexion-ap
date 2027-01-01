@@ -1,32 +1,183 @@
 # The Linux build
 
-Zexion's Linux binary (`builds.md`, "B1 on Linux") against what `memory.md` records for the
-Windows exe. The Linux binary keeps its symbol table and loads at fixed addresses, so a global
-is found by its name and a field by its offset from that name; the Windows exe has neither, so
-its targets were found by byte pattern. Every address on this page is a link address of the
-Linux binary, which is where it is at run time (it is `ET_EXEC`; seen in the game: "Read from
-the running game").
+Zexion's Linux binary against what `memory.md` records for the Windows exe. The Linux binary
+keeps its symbol table and loads at fixed addresses, so a global is found by its name and a field
+by its offset from that name; the Windows exe has neither, so its targets were found by byte
+pattern. Every address on this page is a link address of the Linux binary, which is where it is at
+run time (it is `ET_EXEC`; seen in the game on 1.20: "Read from the running game").
 
-Every target of `client/patterns.py` is mapped but the four of a new game's sprite, which 1.20
-has no use for. Most facts here are from the binary on disk;
-"Read from the running game" records what has been read from the game itself on 2026-11-18 (through
-the Linux helper, `native/README.md`), "Seen in the running game, 2026-11-19" and "…, 2026-11-20"
-what the owner saw on the 19th and the 20th, "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test
-build)" what the owner reported of 2.0.0's test build, and "Reading the running game" is from the test PC and a stand-in
-game. The disassembly is GNU `objdump -d -C
--M intel` of a copy in `lab/linux-b1/` (`all.asm`), which names each rip-relative operand as
-`symbol+offset`.
+The page records two builds. "Lookup: targets" and "Linux 1.22" are of the 1.22 binary (`builds.md`,
+"B4 on Linux"), the one the helper and the client support: **from the binary on disk and stand-in
+tests only, not run in the game**. Everything under "B1's record (1.20)" is of the 1.20 binary
+(`builds.md`, "B1 on Linux"), whose support ended with Zexion AP 2.0.0: there "Read from the running
+game" records what was read from the game itself on 2026-11-18 (through the Linux helper,
+`native/README.md`), "Seen in the running game, 2026-11-19" and "…, 2026-11-20" what the owner saw,
+"Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test build)" what the owner reported of 2.0.0's test
+build, and "Reading the running game" is from the test PC and a stand-in game. B1's disassembly is
+GNU `objdump -d -C -M intel` of a copy in `lab/linux-b1/` (`all.asm`), which names each
+rip-relative operand as `symbol+offset`.
 
 ## Lookup: targets
+
+Each Windows target in `client/patterns.py`, where it is on Linux on 1.22 (B4), the symbol and offset
+there, and how sure. The symbols are read from the 1.22 binary's symbol table; an offset from a
+symbol is as on B1 unless "Linux 1.22" says otherwise, which also says how the offsets inside the
+symbols were checked on B4. `+0x...` under "Windows (B4)" is the Windows offset of `patterns.py`'s
+`Target.rvas`. `tests/test_patterns.py` fails while a target has no row here. The Linux helper's own
+table (`native/linux/src/helper.cpp`, `kConfigKeys`, with `kClientOnly`) is these rows' symbols and
+offsets: `tests/test_linux_targets.py` checks that each of its keys is a measured row, and that the
+client's `TARGETS` (what a client's `config` carries, for the helper to check) agree with it.
+
+| Target | Windows (B4) | Linux (B4) | Symbol and offset | Status |
+|---|---|---|---|---|
+| `map_grid` | `+0x31436D` | `0xA1BCFD` | `gGameState+0x14FFD` | measured (by disassembly) |
+| `cell_state` | `+0x314ED1` | `0xA1C861` | `gGameState+0x15B61` | measured (by disassembly) |
+| `inventory` | `+0x31D14E` | `0xA24ADE` | `*gMainCharacterSpriteP+0x108E` (the pointer reads `gGameState+0x1CD50`, so `gGameState+0x1DDDE`) | measured (by disassembly) |
+| `pickup_counter` | `+0x2FFE38` | `0xA077C8` | `gGameState+0xAC8` | measured (by disassembly) |
+| `pickup_list` | `+0x2FFE50` | `0xA077E0` | `gGameState+0xAE0` | measured (by disassembly) |
+| `rando_blob` | `+0xC0D3A0` | `0x1316340` | `gCurrentRando` | measured (by disassembly) |
+| `slot_array` | `+0xE00ED0` | `0x14D5740` | `gSaveGames` | measured (by disassembly) |
+| `menu_state` | `+0xBCCBD6` | `0x1318E41` | `gCursorMode` | measured (by disassembly) |
+| `save_loaded` | `+0x2FFE3A` | `0xA077CA` | `gGameState+0xACA` | measured (by disassembly) |
+| `rando_marker` | `+0x312AA8` | `0xA1A438` | `gGameState+0x13738` | measured (by disassembly) |
+| `message_fn` | `+0x1F31C0` | `0x65E1FD` | `createGameMessage()` | measured (by disassembly) |
+| `sound_fn` | `+0x246E70` | `0x4961FF` | `PlayGameSound()` | measured (by disassembly) |
+| `sound_system` | `+0x2900C0` | `0x6D2B20` | `gGameSoundManager` (`.data` on 1.22) | measured (by disassembly) |
+| `hud_number_fn` | `+0x2526D0` | `0x4BA351` | `updateNumberDisplay()` | measured (by disassembly) |
+| `hud_layout_fn` | `+0x232F60` | `0x51C158` | `updateNumberDisplayVisibility()` | measured (by disassembly) |
+| `energy_hud_fn` | `+0x234AE0` | `0x51D6CB` | `updateEnergyBar()` | measured (by disassembly) |
+| `weapon_strip_fn` | `+0x219AD0` | `0x4F498C` | `updateWeaponDisplay()` | measured (by disassembly) |
+| `suit_color_fn` | `+0x24A910` | `0x4AC86D` | `setSpritePalette()` | measured (by disassembly) |
+| `item_records` | `+0xC0CD38` | `0x171B238` | `gPowerUpDefs` | measured (by disassembly) |
+| `last_message` | `+0x3126C0` | `0xA1A050` | `gGameState+0x13350` | measured (by disassembly) |
+| `weapon_strip_gate` | `+0xC0FF9D` | `0x131511D` | `gPreferences+0x1DD` | measured (by disassembly) |
+| `transition_fn` | `+0xC10C30` | `0x1314C50` | `gExitActionP` | measured (by disassembly) |
+| `transition_timer` | `+0xD26550` | `0x1314C4C` | `gExitDelay` | measured (by disassembly) |
+| `flags` | `+0x2FF45D` | `0xA06DED` | `gGameState+0xED` | measured (by disassembly) |
+| `event_table` | `+0xD26560` | `0x171B190` | `gAreaEvents` | measured (by disassembly) |
+| `event_count` | `+0xE000B8` | `0x171B188` | `gAreaEventCount` | measured (by disassembly) |
+| `text_table` | `+0x2FF358` | `0x171B260` | `gSmallTexts` | measured (by disassembly) |
+| `equipment_fn` | `+0x15A4C0` | `0x6004C3` | `EquipmentMenu()` | measured (by disassembly) |
+| `equip_panel_fn` | `+0xBACB0` | `0x583730` | `EquipmentFrame()` | measured (by disassembly) |
+| `widget_move_fn` | `+0xB2CF0` | `0x57CCEE` | `moveGameMenuItem()` | measured (by disassembly) |
+| `text_place_fn` | `+0xAFD70` | `0x57928E` | `moveSpriteString()` | measured (by disassembly) |
+| `widget_new_fn` | `+0xB2B00` | `0x57CAE3` | `createGameMenuItem()` | measured (by disassembly) |
+| `sprite_sheet_fn` | `+0x77370` | `0x4ECB3B` | `SWChangeMasterSprite()` | measured (by disassembly) |
+| `panel_link_fn` | `+0xB4150` | `0x57DAC9` | `addGameMenu()` | measured (by disassembly) |
+| `text_set_fn` | `+0x98990` | `0x563F06` | `alterSpriteString()` | measured (by disassembly) |
+| `routine_table` | `+0x2FF2C0` | `0x1314C60` | `gExitActions` | measured (by disassembly) |
+| `fade` | `+0x3127B8` | `0xA1A148` | `gGameState+0x13448` | measured (by disassembly) |
+| `fade_level` | `+0x312C13` | `0xA1A5A3` | `gGameState+0x138A3` | measured (by disassembly) |
+| `keys_branch` | `+0x1D0DF7` | `0x643804` | `PauseGame()+0x9C` | measured (by disassembly) |
+| `options_back_fn` | `+0x1D0A90` | `0x6434FD` | `refreshPauseFromOption()` | measured (by disassembly) |
+| `rando_slots` | `+0xF18380` | `0x1700940` | `gSavedRandos` | measured (by disassembly) |
+| `text_new_fn` | `+0x9A040` | `0x565A76` | `newSpriteString()` | measured (by disassembly) |
+| `text_link_fn` | `+0xB09F0` | `0x57A3B9` | `addSpriteString()` | measured (by disassembly) |
+| `draw_layer` | `+0xC10C58` | `0x12D3B80` | `gStatsSpriteLayerP` | measured (by disassembly) |
+| `map_handler` | `+0xC0D2B0` | `0x13172A0` | `gMoveProcs+0x3C0` | measured (by disassembly) |
+| `seen_marker_code` | `+0x20D01F` | `0x54260F` | `PowerUpMoveProc()+0x788` | measured (by disassembly) |
+| `text_cut_code` | `+0xB09B2` | `0x57A37F` | `setGameMessageStringClipping()+0x661` | measured (by disassembly) |
+| `file_panel_fn` | `+0xBF440` | `0x587A9F` | `SaveGamePlayerCursor()` | measured (by disassembly) |
+| `file_entry_fn` | `+0x105200` | `0x5B7C97` | `SaveGameMenuAction()` | measured (by disassembly) |
+| `copy_entry_fn` | `+0x11A320` | `0x5CD9B6` | `CopyGameMenuAction()` | measured (by disassembly) |
+| `delete_entry_fn` | `+0x1195C0` | `0x5CC912` | `ClearGameMenuAction()` | measured (by disassembly) |
+| `malloc_slot` | `+0x268730` | `0x6D0640` | GOT slot of `malloc` | measured (by disassembly: the relocation); not used on Linux |
+| `free_slot` | `+0x268748` | `0x6D05E0` | GOT slot of `free` | measured (by disassembly: the relocation); not used on Linux |
+| `start_count` | `+0xF3330C` | `0x9F7580` | `rStartingLocationCount` | measured (by disassembly) |
+| `start_cells` | `+0xF35BD0` | `0x9F7480` | `rStartingLocations` | measured (by disassembly) |
+| `start_flags` | `+0xF33780` | `0x9F75A0` | `rStartingLocationCage` | measured (by disassembly) |
+| `sprite_texture` | `+0xC0CD30` | `0xA06CF0` | `gSpriteWorldP` | measured (by disassembly) |
+| `current_slot` | `+0xC0CD50` | `0x14D5738` | `gCurrentSaveGame` | measured (by disassembly) |
+| `newgame_fn` | `+0xA89F0` | `0x5740FB` | `StartNewGameExit()` | measured (by disassembly) |
+| `current_menu` | `+0xD28048` | `0x1314C40` | `gLastGameMenuP` | measured (by disassembly) |
+| `randomizer_menu` | `+0xD270A0` | `0x1316220` | `gRandoPreferences` | measured (by disassembly) |
+| `widget_handler_fn` | `+0xE7A10` | `0x5A495B` | `StandardMenuAction()` | measured (by disassembly) |
+| `panel_handler_fn` | `+0xB6EC0` | `0x57FBFF` | `FrameWrapOrArrow()` | measured (by disassembly) |
+| `rando_menu_fn` | `+0x1A7250` | `0x62CB3B` | `RandomizerMenu()` | measured (by disassembly) |
+| `placement_fn` | `+0x112DE0` | `0x5C7C02` | `generateRando()` | measured (by disassembly) |
+| `rando_newgame_fn` | `+0x117850` | `0x5CB3BC` | `forceSeed()` | measured (by disassembly) |
+| `popup_width_code` | `+0x1FA5B` | `0x671BBE` | `playerCollideProc()+0x251E` | measured (by disassembly) |
+| `item_pool` | `+0xA9DD00` | `0x11A5690` | `gGameState+0x79E990` | measured (by disassembly) |
+| `palette_table` | `+0xC0F290` | `0x1317380` | `gSpriteDrawProcs` | measured (by disassembly) |
+| `frame_clock` | `+0x2FF420` | `0xA06DB0` | `gGameState+0xB0` | measured (by disassembly) |
+| `sprite_templates` | `+0xD26DF0` | `0x14B2D28` | `gMasterSpritesP` | measured (by disassembly) |
+| `event_handlers` | `+0xC0CD60` | `0x1317CE0` | `gAreaEventProcs` | measured (by disassembly) |
+| `death_fn` | `+0x237AB0` | `0x520BA9` | `PlayerDestruction()` | measured (by disassembly) |
+| `assist_menu_fn` | `+0x1B1400` | `0x632E4E` | `AssistMenu()` | measured (by disassembly) |
+| `object_pool` | `+0x688110` | `0xD8FAA0` | `gGameState+0x388DA0` | measured (by disassembly) |
+| `halt_flag` | `+0x2FF2BD` | `0x12D3A2E` | `gEditorMode` | measured (by disassembly) |
+| `ailments` | `+0x312A94` | `0xA1A424` | `gGameState+0x13724` | measured (by disassembly) |
+| `ailments_hit_code` | `+0x229ADA` | `0x50C794` | `weaponCool()+0xAD5` | measured (by disassembly) |
+| `ailments_wave_code` | `+0x229B4E` | `0x50C824` | `weaponCool()+0xB65` | measured (by disassembly) |
+| `ending_unlocks` | `+0x9EB2E` | `0x568ED1` | `EndingCutscene()+0x3B` | measured (by disassembly) |
+| `ending_join` | `+0x9EF63` | `0x569313` | `EndingCutscene()+0x47D` (`+0x39C` on B1) | measured (by disassembly) |
+| `stats_context` | `+0x290D10` | `0x6D0B90` | `SteamUserStats()::s_CallbackCounterAndContext` (`.data`, 24 bytes) | measured (by disassembly) |
+| `context_init_slot` | `+0x268C40` | `0x6D05D0` | GOT slot of `SteamInternal_ContextInit` (its PLT entry `0x40CEF0`) | measured (by disassembly: the slot and its relocation); not used on Linux, which interposes the export |
+| `translation` | `+0xBCCBE0` | `0x12D3D80` | `gCurrentTranslation` | measured (by disassembly) |
+| `tr_flag` | `+0xBCCC71` | `0x12D3E11` | `gCurrentTranslation+0x91` | measured (by disassembly) |
+| `small_text` | `+0xBCCC10` | `0x12D3DB0` | `gCurrentTranslation+0x30` | measured (by disassembly) |
+| `small_offsets` | `+0xBCCC38` | `0x12D3DD8` | `gCurrentTranslation+0x58` | measured (by disassembly) |
+| `item_names` | `+0xBCCC28` | `0x12D3DC8` | `gCurrentTranslation+0x48` | measured (by disassembly) |
+| `item_name_offsets` | `+0xBCCC58` | `0x12D3DF8` | `gCurrentTranslation+0x78` | measured (by disassembly) |
+| `small_count` | `+0xF18068` | `0x171B258` | `gSmallTextCount` | measured (by disassembly) |
+| `large_count` | `+0xE00540` | `0x171B25A` | `gLargeTextCount` | measured (by disassembly) |
+| `item_name_count` | `+0xF16B70` | `0x171B22A` | `gPowerUpDefCount` | measured (by disassembly) |
+| `hd_messages` | `+0xE00550` | `0x1313EE0` | `gTranslationGameMessages` | measured (by disassembly) |
+| `message_slots` | `+0xBC5EB8` | `0x12CD848` | `gGameState+0x8C6B48` | measured (by disassembly) |
+| `hd_text_fn` | `+0x1F7970` | `0x6644D3` | `createTranslationGameMessage()` | measured (by disassembly) |
+| `hd_build_fn` | `+0x8AE30` | `0x555679` | `generateText()` | measured (by disassembly) |
+| `wstring_new_fn` | `+0x17E30` | `0x41E592` | `std::wstring(wchar_t const*, ...)` (weak), not the same function as Windows' | measured (by disassembly) as the role; not used on Linux |
+| `sprite_loadout` | `+0xD27010` | `0x12D3D00` | `gCurrentCustomSprite` | found by its name (scoping, 2027-01-01); the helper does not use it yet |
+| `sprite_random` | `+0xDFFF01` | `0x14B3B51` | `gCustomSpritePreferences+0x31` | found by its name (scoping, 2027-01-01); the helper does not use it yet |
+| `sprite_apply_fn` | `+0x94FD0` | `0x56134A` | `loadCustomSprite()` | found by its name (scoping, 2027-01-01); the helper does not use it yet |
+| `sprite_colors` | `+0xC0FFD8` | `0x1315158` | `gPreferences+0x218` | found by its name (scoping, 2027-01-01); the helper does not use it yet |
+
+The four `sprite_*` rows are what a new game's chosen character sprite takes: the Linux helper does
+not use them yet, and gives a new game no sprite (the game keeps the one it has).
+
+## Linux 1.22 (2027-01-01)
+
+What the 1.22 binary (`builds.md`, "B4 on Linux") changes for the helper and the client, against
+B1's. All of it was read **from the binary on disk** (disassembly with symbols, symbol sizes) or
+tried **on the stand-in game** (`native/linux/tests/`, `tests/test_native_linux.py`): **none of it
+has run in the game**. It is unoptimized GCC code as B1's was, so each site B1's code patches
+check has the same bytes at the same offset in its function; the ending's join moved.
+
+Method and evidence, for this section and for "Lookup: targets": the copy
+`lab/data/9bd413a27731/Zexion`, 2027-01-01; `client/elf.py` for the symbols, sections and
+versions; capstone over every function symbol, rip-relative operands named by symbol
+(`lab/v3/linux/zdis.py`, its output `all.asm`); the scoping report `lab/v3/linux/scope.md` (all
+local); and `tests/test_linux_scan.py`, which is in the repo and repeats the addresses and the
+patched bytes against a copy.
+
+| What | 1.22 | How established | Status |
+|---|---|---|---|
+| Keys and targets | Every symbol the helper's table and the client's targets name is in the binary, each offset inside its symbol ("Lookup: targets") | `tests/test_linux_scan.py` on the binary (`ZEXION_LINUX_EXE`) | measured (offline) |
+| Patched sites | The popup width (`BE 18 00 00 00`), `PauseGame`'s KEYS branch (`75 3C`), the text window's cut (14 bytes), the map mark's two tests (23 bytes each), `weaponCool`'s two AILMENTS tests (their loads reading `gGameState+0x13724`), the ending's first achievement call: each holds B1's bytes at B1's offset in its function | the same test compares each with the bytes the helper expects | measured (offline) |
+| `gGameSoundManager` | in `.data` (`0x6D2B20`, `0x8B8` bytes), where 1.20 had it in `.bss` (`0x8C8` bytes) | symbol table | measured |
+| The per-frame call | One call of `SDL_GL_SwapWindow` through the PLT in the whole binary, `SWHardwareEnd()+0x1B` (`0x4EA2C3`); 1.20 had a second, in `UpdatePalette`. `SWHardwareEnd` is called from `updateGame`, `advanceFrameAndUpdateSpriteWorld`, `UpdateKeys` and `loadState`, as on B1 | disassembly: every `call` of the PLT entry, and of `SWHardwareEnd` | measured (by disassembly) |
+| The word store after the ending's call | `mov word [rbp-0x2e], 0` (`[rbp-0x26]` on B1): the same opcode (`66 C7`), which is what the helper checks | disassembly, `0x568EDB` | measured (by disassembly) |
+| `.got.plt` | writable while the game runs, as on B1: `.dynamic` has no `BIND_NOW` flag, so nothing makes it read-only after relocation | the `.dynamic` section's tags | measured |
+| What the helper may read and write | A data address of the helper's own may lie anywhere in the binary's writable segments (`.data` or `.bss`); a client's `write` is still bounded by the `.bss` (each writable segment's zero-filled part) and the ranges the client writes. 1.22's `gGameState` is in the `.bss` | the stand-in game (`test_the_writable_data_the_helpers_own_addresses_lie_in_is_not_written`) | stand-in only |
+| The ending's join | `EndingCutscene()+0x47D` (`+0x39C` on B1): the store of flag 250. The jump from `+0x3B` skips what Windows B4's does (`memory.md`, "The ending: flag 250", "What the jump skips"): the 14Victory call, the egg count, the `gGameUnlocks+0x428` store, `setDatabaseUnlock(216)`, each Feat's test and store with flag 251, the randomizer ending's tests, the Data Disc, and the copy of the seed's settings into `gRandoPreferences`. Nothing after the join reads the locals the skipped code sets; the one branch to the join is the Data Disc test's `je`, and none lands inside the 12 patched bytes | disassembly of `EndingCutscene` (`0x568E96`, `0x8CE` bytes) | measured (by disassembly) |
+| The sprite palette table | 68 entries (`gSpriteDrawProcs`, `0x220` bytes; 65 on B1), 65 to 67 appended | symbol size; `setUpInterface` fills it | measured (by disassembly) |
+| Scavenger Mode | setting t44, read at section `+0x8A7`, as on Windows | the sites that read it (`0x44B4F6`, `0x5B9ECB`, `0x5BAB3D`) | measured (by disassembly) |
+| The sprite texture | Made anew, as on Windows B4: `loadCustomSprite` through `specialLoadTextureFromFile`, and without a custom sprite `reloadNormalCharacterTexture` (`glDeleteTextures`, `glGenTextures`, `glTexImage2D`), which `unloadCustomSprite` and `SetUpSpriteWorld` call. So the helper's mark on the texture it painted (`GL_TEXTURE_MAX_LEVEL`) applies to both builds | disassembly of those functions and their calls | measured (by disassembly); not seen in the game |
+| SDL3 | The game names `libSDL3.so.0`; its reference to `SDL_GL_SwapWindow` is versioned (`SDL3_0.0.0`) and the function returns `bool`. The helper's definition is unversioned and returns the real one's result; the stand-in library's symbol is versioned as SDL3's | `.dynstr`, `.gnu.version_r`; `test_the_helper_takes_the_games_versioned_swap` | stand-in only; open (that the preload takes it in the game) |
+| The layouts the helper reads | The menu, panel, widget, label and glyph objects; the file select, title lines, ASSIST, pause KEYS row, disk count, map cursor, RETURN HOME fade and prompt, Feats of Natu screen; the translation and message objects; the item records, object pools, sprite fields and templates, area events and their handlers; the player state, trap fields, pickups list, map grid, cell states, flags, save slots, the randomizer section and menu struct, start tables and default colors: **no offset or called function's signature differs** from what the helper assumes of B1, but for the rows above | read in the 1.22 disassembly, function by function; data-file facts relied on the Windows B4 copies, which Linux's files match (`builds.md`) | measured (by disassembly) |
+| Not read | `gCursorMode`'s writers beyond the exit menu's, that `SmallText` 66 to 72 are empty in the translations (the helper checks at run time), trap sound ids and arguments (from `Enemies`), the HD message's `+0x22C`, the item records' `+0x00` and `+0x04` (matched in the data only), which icons the major-item list takes, and the sprite loadout struct (the helper does not set a sprite yet) | - | open |
+
+## B1's record (1.20)
+
+Everything from here down is of the 1.20 binary (`builds.md`, "B1 on Linux"). Its addresses are
+not 1.22's, and where a section below says "the Lookup" it means "B1's lookup: targets".
+
+## B1's lookup: targets
 
 Each Windows target in `client/patterns.py`, where it is on Linux, and how sure (the "How" of a
 row naming a section: the evidence is that section's row for it). "Shift" means the Windows
 address less `0x3CF6A0`, plus `gGameState`'s address ("`gGameState` has the Windows layout");
 "refs" counts the instructions in `all.asm` whose operand is exactly that `gGameState+offset`.
-`tests/test_patterns.py` fails while a target has no row here. The Linux helper's own table
-(`native/linux/src/helper.cpp`, `kConfigKeys`, with `kClientOnly`) is these rows' symbols and offsets:
-`tests/test_linux_targets.py` checks that each of its keys is a measured row, and that the client's
-`TARGETS` (what a client's `config` carries, for the helper to check) agree with it.
 
 | Target | Windows (B1) | Linux (B1) | How | Status |
 |---|---|---|---|---|

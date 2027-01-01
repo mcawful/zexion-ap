@@ -7,8 +7,8 @@ namespace trap {
 
 namespace {
 
-// The bytes at each site (Windows B4's, Linux B1's), the loads' displacements left 0 (masked:
-// kHitJumps, kWaveJumps).
+// The bytes at each site (each build's B4; Linux's are also its 1.20 build's), the loads'
+// displacements left 0 (masked: kHitJumps, kWaveJumps).
 #ifdef _WIN32
 // B4, where r14w is 1 (REDUCED), r12w 2 (IMMUNE), bp 60 and si 0, `ax` the timer on entry:
 //   movzx edx, word [rip+d]; cmp dx, r14w; jne +0x14; sub ax, 3; mov [rbx+0xDC2], ax;
@@ -24,7 +24,7 @@ constexpr BYTE kWaveGame[kWavePatchSize] = {
     0x3B, 0xC5, 0x7E, 0x11, 0x66, 0x89, 0xAB, 0xC4, 0x0D, 0x00, 0x00, 0x0F, 0xB7, 0xC5,
     0x0F, 0xB7, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x66, 0x41, 0x3B, 0xCC, 0x75, 0x09};
 #else
-// The Linux build's (B1, `weaponCool`):
+// The Linux build's (`weaponCool`):
 //   movzx eax, word [rip+d]; cmp ax, 1; jne +0x1B; mov rax, [rbp-0x18];
 //   movzx eax, word [rax+0xDC2]; sub eax, 2; mov edx, eax; mov rax, [rbp-0x18];
 //   mov [rax+0xDC2], dx; movzx eax, word [rip+d]; cmp ax, 2; jne +0x0D

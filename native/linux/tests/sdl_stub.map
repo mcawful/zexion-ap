@@ -1,0 +1,5 @@
+/* The stand-in libSDL3.so.0's versioned export, as the real library has it. Its other symbols
+   (the counter, the stand-in for libsteam_api's) are not listed, so they stay unversioned. */
+SDL3_0.0.0 {
+  global: SDL_GL_SwapWindow;
+};

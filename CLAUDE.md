@@ -8,14 +8,15 @@ and translations only, and build B1 does not read the sprite ones
 Everything here comes from reverse engineering, hence the evidence rules below.
 
 **Status:** the released mod has been played on build B1 (Zexion 1.20) and supports it alone; the
-Windows game is now 1.22 (the Linux build is not checked). 3.0.0, for 1.22 only, is in progress
-and unreleased: on `develop` the world's data and logic, the client's and the Windows helper's
-known build and their byte patterns are 1.22's (B4), with Scavenger Mode as a Custom option, and
-the Windows helper hooks `SDL3.dll`; its code patches are in B4's bytes
-([`docs/re/memory.md`](docs/re/memory.md), "The helper's patches on B4"), and the Linux helper is
-still B1's. B4 was first played on 2026-12-31, and again on 2027-01-01: what those runs covered
-and what they did not is in [`docs/re/builds.md`](docs/re/builds.md), "B4 in the game". The rest
-on B4 was read offline.
+game is now 1.22. 3.0.0, for 1.22 only, is in progress and unreleased: on `develop` the world's
+data and logic, and the client's and both helpers' known build, are 1.22's (B4), with Scavenger
+Mode as a Custom option. The client's and the Windows helper's byte patterns are B4's, the Windows
+helper hooks `SDL3.dll`, and its code patches are in B4's bytes
+([`docs/re/memory.md`](docs/re/memory.md), "The helper's patches on B4"). B4 was first played on
+Windows on 2026-12-31, and again on 2027-01-01: what those runs covered and what they did not is
+in [`docs/re/builds.md`](docs/re/builds.md), "B4 in the game". The rest on B4 was read offline,
+and **nothing has run on Linux B4** (the binary and stand-in tests only:
+[`docs/re/linux.md`](docs/re/linux.md), "Linux 1.22").
 Releases (the version: "Releases and versions") are
 published from `main` on GitHub's
 [Releases page](https://github.com/mcawful/zexion-ap/releases); the version in the repo is
@@ -36,8 +37,9 @@ Where things are:
 - The long ones (`docs/re/memory.md`, `save-format.md`, `randocells.md`, `locations.md`,
   `linux.md` and `native/README.md`) are read by section, not whole: search for `^##` to find the
   heading (`native/README.md`'s sections are `###`; memory.md's "Lookup: targets" maps each target
-  to its heading, and linux.md's names the section in its "How" column where there is one), then
-  read just that range. memory.md alone is tens of thousands of tokens.
+  to its heading; linux.md's "Lookup: targets" gives each symbol and offset, with what 1.22
+  changed in "Linux 1.22", and "B1's lookup: targets" names the section of each of 1.20's rows),
+  then read just that range. memory.md alone is tens of thousands of tokens.
 
 ## Rules
 
@@ -53,10 +55,10 @@ Where things are:
   address in it). Struct offsets, and per-build offsets
   into an exe copy read offline, are allowed when `docs/re/memory.md` records them for that
   build. `Target.rvas` in `client/patterns.py` is for checks only. The Linux build is a
-  fixed-address executable that keeps its symbol table (`docs/re/builds.md`, "B1 on Linux"):
+  fixed-address executable that keeps its symbol table (`docs/re/builds.md`, "B4 on Linux"):
   there, live addresses come from that table, by name, once the binary's GNU build id matches a
   known build, plus offsets `docs/re/linux.md` records for that build; an address read from the
-  table is never written into code (the owner's decision, 2026-11-18), except `LinuxTarget.b1`
+  table is never written into code (the owner's decision, 2026-11-18), except `LinuxTarget.b4`
   in `client/linux_targets.py`, which is for checks only, as `Target.rvas` is: tests compare the
   resolved addresses with it and nothing live uses it.
 - **The game install and the real save folder are read-only to us.** Hooks block direct writes
@@ -115,8 +117,8 @@ folder on Windows; on Linux and macOS it is `.venv/bin/`, in every command in th
 supports the game's Windows and Linux builds. The Windows helper, `client/process.py` (the Windows
 API) and the live tools `memscan.py` and `helper.py load` and `unload` are Windows-only. The
 client also runs against the game's Linux build, which has a helper of its own that runs every
-part of the Windows helper's but unloading and a new game's sprite (1.20 has none), and so do `grant.py`, `check_patterns.py --live` and
-`helper.py status`. What has run in the game there and what has not:
+part of the Windows helper's but unloading and a new game's sprite (not yet), and so do `grant.py`,
+`check_patterns.py --live` and `helper.py status`. What has run in the game there and what has not:
 [`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Platforms".
 
 uv, either way: `python -m pip install --user uv`, then type `python -m uv` for `uv` below
@@ -353,8 +355,8 @@ rebuild 1.0.0's published message (the later ones carry an install guide that ha
   `version.dll`; in `linux/`, the Linux helper `libzexion_ap.so`, which also builds the sources of
   `src/` it shares (`Game`, through `src/platform.h`) and configures itself from the game's own
   symbols at every start, like the Windows helper from its scan (stand-in tests only, not yet run
-  in the game from a first start; it configured itself with no client on a Steam Deck, 2026-12-05,
-  whether as a first start not reported). The helpers share, in `src/`: the requests that act on the game
+  in the game from a first start; 2.0.0's, on 1.20, configured itself with no client on a Steam
+  Deck, 2026-12-05, whether as a first start not reported). The helpers share, in `src/`: the requests that act on the game
   and which of them set something a client's going puts back (`game_requests.cpp`), what the
   serving thread hands the game's thread of the seeds (`offline_inbox.cpp`), `Game::client_gone`
   and the frame's watch order (`Game::watch_rest`), and the seed files (`offline.cpp`, over a file
@@ -372,7 +374,7 @@ rebuild 1.0.0's published message (the later ones carry an install guide that ha
   `tools/versions.py` reads the release version and the versions the release tools are given.
 - `docs/re/`: the reverse-engineering record.
 - `docs/releases/`: each release's notes for players, the template and the style guide.
-- `tests/`: pytest, host-only. `fakes.py` holds the shared fakes (process, game, a binary of B1's
+- `tests/`: pytest, host-only. `fakes.py` holds the shared fakes (process, game, a binary of B4's
   symbols, a `/proc`, `Answering` for a helper that answers by script and keeps its requests,
   `LinuxPm` for the Linux helper's connection, the client's context on Archipelago's stand-ins:
   `zc`, `context`, `stepping`; a seed's plan, a fresh save). `test_ticks_linux.py` holds the
@@ -384,7 +386,9 @@ rebuild 1.0.0's published message (the later ones carry an install guide that ha
   font's punctuation, the item record count, the flags and layouts both read), and the world's
   `world_version`. `test_gen_native_patterns.py` fails while `native/src/findaddr_patterns.h` is out of
   date; `test_native_scan.py` (with `ZEXION_EXE`, locally) compares the helper's own scan of an exe
-  copy with the client's. `test_build_apworld.py`, `test_gen_world_data.py`, `test_release_check.py`,
+  copy with the client's, and `test_linux_scan.py` (with `ZEXION_LINUX_EXE`, locally) the Linux
+  helper's addresses and patch bytes with a copy of the game's Linux binary.
+  `test_build_apworld.py`, `test_gen_world_data.py`, `test_release_check.py`,
   `test_release_notes.py` and `test_release_footer.py` test the release builder, the data
   generator, the release gate, the release's message and the install guide in it.
 - Gitignored: `lab/` (save backups, working copies, snapshots), `private/` (notes that must not

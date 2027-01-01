@@ -80,17 +80,22 @@ zap_helper(zexion_ap zap_shared)  # libzexion_ap.so
 zap_helper(zexion_ap_hooktest zap_shared_test)
 target_compile_definitions(zexion_ap_hooktest PRIVATE ZAP_HOOKTEST)
 
-# The stand-in game: it calls SDL_GL_SwapWindow from a stand-in libSDL (a shared library, so the
-# preloaded helper comes first), and keeps a marker in its data for the memory read test.
+# The stand-in game: it calls SDL_GL_SwapWindow from a stand-in libSDL3.so.0 (a shared library,
+# so the preloaded helper comes first), its symbol versioned as the game's is, and keeps a marker
+# in its data for the memory read test.
 add_library(zap_sdl_stub SHARED tests/sdl_stub.cpp)
-set_target_properties(zap_sdl_stub PROPERTIES CXX_VISIBILITY_PRESET default)
+set_target_properties(zap_sdl_stub PROPERTIES CXX_VISIBILITY_PRESET default OUTPUT_NAME SDL3
+                      VERSION 0 SOVERSION 0
+                      LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdl_stub.map)
+target_link_options(zap_sdl_stub PRIVATE
+                    -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/tests/sdl_stub.map)
 # Another library's SDL_GL_SwapWindow, to preload ahead of the helper (a wrapper that calls it from
 # its own code, with no frame pointer kept: the unwinder finds its caller).
 add_library(zap_swap_wrapper SHARED tests/swap_wrapper.cpp)
 target_compile_options(zap_swap_wrapper PRIVATE -fomit-frame-pointer)
 add_executable(zap_fake_game tests/fake_game.cpp)
-# The same stand-in with one of the helper's addresses outside the game's .bss (ZAP_FAKE_BAD_KEY:
-# gCurrentRando in .data), for the helper's start-up check failing.
+# The same stand-in with one of the helper's addresses outside the game's writable data
+# (ZAP_FAKE_BAD_KEY: gCurrentRando in .rodata), for the helper's start-up check failing.
 add_executable(zap_fake_game_bad tests/fake_game.cpp)
 target_compile_definitions(zap_fake_game_bad PRIVATE ZAP_FAKE_BAD_KEY)
 foreach(game IN ITEMS zap_fake_game zap_fake_game_bad)

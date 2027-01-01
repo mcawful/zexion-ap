@@ -12,12 +12,13 @@
 #include <cwchar>
 #include <string>
 
-extern "C" void SDL_GL_SwapWindow(void*);
+extern "C" bool SDL_GL_SwapWindow(void*);  // SDL3's, from the stand-in libSDL3.so.0
 extern "C" unsigned long zap_stub_swaps();
 
 volatile char g_marker[] = "zexion-ap test marker";
 volatile unsigned char g_block[40000];  // byte i is i % 251, for reads of more than one piece
 volatile std::sig_atomic_t g_stop = 0;
+unsigned long g_failed_swaps = 0;  // calls that answered false: the helper must pass SDL's on
 
 // The game's own names, as the helper looks each up in this program's symbols (native/linux/src/
 // helper.cpp, kConfigKeys and the rest): each stand-in object and function below carries one (an
@@ -41,7 +42,7 @@ extern unsigned char zap_cursor asm("gCursorMode");
 extern void* zap_records asm("gPowerUpDefs");
 extern unsigned char zap_sounds[8] asm("gGameSoundManager");
 extern void* zap_sprite_world asm("gSpriteWorldP");
-extern void* zap_palettes[65] asm("gSpriteDrawProcs");
+extern void* zap_palettes[68] asm("gSpriteDrawProcs");
 extern void* zap_templates asm("gMasterSpritesP");
 extern void* zap_events asm("gAreaEvents");
 extern short zap_event_count asm("gAreaEventCount");
@@ -122,7 +123,10 @@ unsigned char (&zap_message_slots)[4 * 0x1628] = in_state<unsigned char, 4 * 0x1
 // tests/test_native_linux.py's new games.
 extern "C" {
 #ifdef ZAP_FAKE_BAD_KEY
-unsigned char zap_section[0x908] = {1};  // in .data, not the .bss the helper requires
+// In the read-only data, outside the writable data where a data address of the helper's may lie
+// (never written: the helper configures nothing with it, so no new game is started).
+asm(".pushsection .rodata\n.balign 16\n.globl gCurrentRando\n.type gCurrentRando, @object\n"
+    "gCurrentRando:\n.fill 0x908, 1, 0\n.size gCurrentRando, 0x908\n.popsection\n");
 #else
 unsigned char zap_section[0x908];
 #endif
@@ -204,7 +208,7 @@ void* zap_main_character;
 unsigned char zap_cursor;  // 0: no menu up
 void* zap_records;
 unsigned char zap_record_table[51 * 100];
-unsigned char zap_sounds[8];
+unsigned char zap_sounds[8] = {1};  // in .data, as 1.22's gGameSoundManager
 char zap_shown[256];  // the last message's text
 int zap_shown_count;
 int zap_sound_id = -1;
@@ -245,7 +249,7 @@ __attribute__((noinline, used)) void zap_suit_color(unsigned char, short) { asm 
 // playerCollideProc's `mov esi, 24` (BE 18 00 00 00) at +0x251E, as the game's (docs/re/linux.md,
 // `popup_width_code`), patched in place.
 void* zap_sprite_world;
-void* zap_palettes[65];
+void* zap_palettes[68];  // as many as 1.22's
 void* zap_templates;
 void* zap_events;
 short zap_event_count;
@@ -348,8 +352,15 @@ unsigned char zap_world[0x48];
 int zap_gl_uploads;
 unsigned zap_bound;
 unsigned char zap_no_texture;  // set: texture 7 is gone (glIsTexture false), nothing painted
+int zap_max_level = 1000;      // texture 7's GL_TEXTURE_MAX_LEVEL, the helper's mark
 #pragma GCC visibility push(default)  // exported: the helper's dlsym finds them
 void glBindTexture(unsigned, unsigned texture) { zap_bound = texture; }
+void glTexParameteri(unsigned, unsigned name, int value) {
+    if (name == 0x813D) zap_max_level = value;
+}
+void glGetTexParameteriv(unsigned, unsigned name, int* value) {
+    *value = name == 0x813D ? zap_max_level : 0;
+}
 void glGetIntegerv(unsigned name, int* value) {
     *value = name == 0x8069 ? static_cast<int>(zap_bound) : 0;
 }
@@ -387,15 +398,15 @@ asm(".text\n.globl _Z9PauseGamev\n.type _Z9PauseGamev, @function\n_Z9PauseGamev:
     ".fill 0x9C, 1, 0x90\n"
     ".byte 0x75, 0x3C\n  ret\n.size _Z9PauseGamev, .-_Z9PauseGamev\n");
 
-// EndingCutscene's first achievement call (at +0x3B) and its join (at +0x39C), as the Linux build
-// has them: `mov edi, 13; call setTheAchievement; mov word [rbp-0x26], 0`, then, before the join,
+// EndingCutscene's first achievement call (at +0x3B) and its join (at +0x47D), as the Linux build
+// has them: `mov edi, 13; call setTheAchievement; mov word [rbp-0x2e], 0`, then, before the join,
 // flag 251's store, and at the join flag 250's (the helper's patch jumps from the one to the
 // other). Flags are gGameState + 0xED + the flag.
 extern "C" void zap_set_the_achievement(int) {}
 asm(".text\n.globl _Z14EndingCutscenev\n.type _Z14EndingCutscenev, @function\n_Z14EndingCutscenev:\n"
     ".fill 0x3B, 1, 0x90\n"
-    "  movl $13, %edi\n  call _Z17setTheAchievementi\n  movw $0, -0x26(%rbp)\n"
-    ".fill 0x39C - 7 - 0x4B, 1, 0x90\n"
+    "  movl $13, %edi\n  call _Z17setTheAchievementi\n  movw $0, -0x2e(%rbp)\n"
+    ".fill 0x47D - 7 - 0x4B, 1, 0x90\n"
     "  movb $1, gGameState+0xED+251(%rip)\n"
     ".globl zap_ending_join\nzap_ending_join:\n"
     "  movb $1, gGameState+0xED+250(%rip)\n  ret\n.size _Z14EndingCutscenev, .-_Z14EndingCutscenev\n");
@@ -442,12 +453,12 @@ asm(".text\n.globl _Z10weaponCoolP12PlayerStruct\n.type _Z10weaponCoolP12PlayerS
     "  ret\n.size _Z10weaponCoolP12PlayerStruct, .-_Z10weaponCoolP12PlayerStruct\n");
 
 extern "C" __attribute__((noinline)) void draw_frame() {
-    SDL_GL_SwapWindow(nullptr);
+    if (!SDL_GL_SwapWindow(nullptr)) ++g_failed_swaps;
     asm volatile("");  // not a tail call: the call returns here
 }
 
 extern "C" __attribute__((noinline)) void draw_editor() {
-    SDL_GL_SwapWindow(nullptr);
+    if (!SDL_GL_SwapWindow(nullptr)) ++g_failed_swaps;
     asm volatile("");
 }
 
@@ -555,6 +566,6 @@ int main() {
         }
         nanosleep(&pause, nullptr);
     }
-    std::printf("swaps %lu\n", zap_stub_swaps());
+    std::printf("swaps %lu failed %lu\n", zap_stub_swaps(), g_failed_swaps);
     return 0;
 }

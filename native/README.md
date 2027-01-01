@@ -18,14 +18,17 @@ played (and its location list's size: 154, or 155 with Secret Shuffle, `src/game
 `rando::locations`). A **wrapper** is a helper function the game's menus are pointed at in place of their
 own; it calls the game's and adds the helper's part.
 
-**Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 the Windows
-helper knows B4 (Zexion 1.22) alone, finds its addresses there by pattern and hooks `SDL3.dll`;
-the Linux helper is still B1's (its pause row's disc moved with the Windows one's, and has not run at its new place). **B4 was first played on 2026-12-31**
+**Status:** the released helpers (up to 2.0.0) support B1 (Zexion 1.20) only. For 3.0.0 both
+helpers know B4 (Zexion 1.22) alone and hook SDL3's swap: the Windows helper finds its addresses
+there by pattern, the Linux helper by the game's own symbols. **The Windows helper was first played
+on B4 on 2026-12-31**
 ([`docs/re/builds.md`](../docs/re/builds.md), "B4 in the game", says what that covered and what it
-did not). The bytes of five code patches are
+did not). The bytes of five of its code patches are
 B4's own (the pause screen's KEYS branch, the map's on-screen item square, the two AILMENTS tests
 and the ending's Feats guard), each compared with its B1 site and tried on a copy of B4's exe
-offline ([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4"). Where a part
+offline ([`docs/re/memory.md`](../docs/re/memory.md), "The helper's patches on B4"). **The Linux
+helper has not run on B4:** what is known of it there is from the binary on disk and stand-in tests
+only ([`docs/re/linux.md`](../docs/re/linux.md), "Linux 1.22"). Where a part
 below says it is working in game, that is B1 unless it names B4: "Working in game" below gives the
 date of the run on B1 and the `docs/re/memory.md` heading that records it. The native tests ("Building") run most
 parts against a stand-in game.
@@ -787,7 +790,7 @@ dealt on the next load ("DeathLink").
     (`ailments_hit_code`, `ailments_wave_code`: each test's `jne` made a `jmp`, `trap::HitPatch`
     and `trap::WavePatch`), so it counts down as at NORMAL: REDUCED (1) would make the disruption
     a third as long and cut the disorientation to 60 frames, IMMUNE (2) would end either at once.
-    It patches only code that reads as the traced build's (B4's on Windows, B1's on Linux), but the loads' displacements, and whose loads lead to
+    It patches only code that reads as the traced build's (B4's; Linux's bytes are the same as its 1.20 build's), but the loads' displacements, and whose loads lead to
     the configured `ailments` (`trap::ailments_reads`), as a trap starts (before the game's next
     frame) and each frame call while the timer runs, and puts it back once the timer has run out,
     with no save loaded, and on an unload, which is refused while it is held (`a trap is running`,
@@ -1155,8 +1158,9 @@ While a plan is armed (`ap_newgame`), each frame call:
   nothing
   (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back (the game's own loads
   fill it too). Without those four addresses and
-  `sprite_texture` nothing is written; the Linux helper has none of the four (1.20 has no
-  character sprites). The first build, which wrote the name into the loadout and
+  `sprite_texture` nothing is written; the Linux helper has none of the four yet (a new game
+  there keeps the sprite the game has: [`docs/re/linux.md`](../docs/re/linux.md), "Lookup:
+  targets"). The first build, which wrote the name into the loadout and
   left the colors alone, ran on 2027-01-01 and drew Hunter X in the colors used last
   (`docs/re/builds.md`, "B4 in the game"). The call of the pick and the colors ran later that
   day (the same section): new saves as Nyatu, as Hunter X and with the default look started in
@@ -2686,6 +2690,10 @@ through it and asks it the language (`client/linux_helper.py`'s `LinuxMod`), and
 without a helper; `tools/helper.py status` talks to it too. Tested against a stand-in game
 (`tests/test_native_linux.py`).
 
+It knows B4's Linux build (1.22) alone. **Nothing of it has run in the game there**: every run
+below is on B1's Linux build (1.20), whose support ended with Zexion AP 2.0.0, and what 1.22
+changed is in [`docs/re/linux.md`](../docs/re/linux.md), "Linux 1.22".
+
 Working in game: 2026-11-18, B1 (Linux), Flatpak Steam on the test PC, the branch's build of
 that day (the helper of 647b3a2, then with `callers`, as committed in 6dfc54a) copied into the
 game's folder: loaded by the launch options, it served `hello` (`build=B1 hooked=1 folder=1`),
@@ -2811,7 +2819,7 @@ its folder or a save is the owner's, asked first (`CLAUDE.md`, "Ask first"):
 2. The owner closes the game, then copies `libzexion_ap.so` into the game's folder (the guard
    hook blocks Claude's writes into the install); under Flatpak's Steam on the test PC,
    `~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Zexion`
-   (`docs/re/builds.md`, "B1 on Linux"). Never over a copy a running game has mapped: the helper
+   (seen with 1.20: `docs/re/builds.md`, "B1 on Linux"). Never over a copy a running game has mapped: the helper
    can't be unloaded, so each build takes a fresh launch. It must be of the client's version: a
    client of another version refuses it (the client says it can't reach the running game, and its
    log names both versions).
@@ -2820,7 +2828,7 @@ its folder or a save is the owner's, asked first (`CLAUDE.md`, "Ask first"):
    full path in that folder (the same inside Steam's container).
 4. Start the game and read its stderr (Steam passes it on as its own: start Steam from a
    terminal; assumed, not tried here). Each of the helper's lines begins `zexion-ap <version>: `:
-   `serving build B1` once it is in; `not a known build of Zexion (build id <hex>)` for another
+   `serving build B4` once it is in; `not a known build of Zexion (build id <hex>)` for another
    build; `socket zexion-ap-<pid> not opened: <why>`, `no SDL_GL_SwapWindow after the helper's`
    or `the game's symbols were not found: no new games` for what failed, and `no token: <why>`
    (three kinds: the kernel's random bytes, no folder to put it in, the file not written),
@@ -2864,7 +2872,7 @@ What to try first, each before the next:
    "New games", below).
 4. The socket's token, with native Steam and with Flatpak Steam (with Flatpak Steam run in the
    game, 2026-11-20 (`docs/re/linux.md`, "Seen in the running game, 2026-11-20"); with native
-   Steam not yet): the stderr line `serving build B1` and no `no token`; `helper.py status`
+   Steam not yet): the stderr line `serving build B4` and no `no token`; `helper.py status`
    printing the game, the helper and `memory: readable`; the line `write: 5 ranges, 29222 bytes
    allowed` with no line saying a range is outside `gGameState` (else the layout is not the one
    recorded, and the client's writes there are refused); `ls -l` of the folder holding `token`
@@ -2914,12 +2922,15 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   runtime linked into it stays its own, never standing in for the game's `libstdc++` (a test
   reads the build's `.dynsym`).
 - **The frame call.** It defines `SDL_GL_SwapWindow`, which the game calls through its PLT
-  from two places (`docs/re/linux.md`, "The per-frame call": in the game the frame's swap was
-  `SWHardwareEnd`'s, once a frame, and `UpdatePalette`'s swaps another window), so the preloaded one is the game's; it counts the call and passes it on to the next
+  from one place on 1.22, `SWHardwareEnd` (`docs/re/linux.md`, "Linux 1.22"; 1.20 also called it
+  from `UpdatePalette`, which swaps another window, and in that game the frame's swap was
+  `SWHardwareEnd`'s, once a frame: "The per-frame call"), so the preloaded one is the game's; it counts the call and passes it on to the next
   one, SDL's or another preloaded library's (Steam's overlay, say), found by
   `dlsym(RTLD_NEXT)` before the game starts, and looked for again if it was missing then (said
-  on stderr). It returns the next one's result as an `int`: nothing for SDL2's callers, SDL3's
-  `bool` for a program of SDL3 in the same launch. It counts the calls by call site too (the
+  on stderr). The game's reference is versioned (`SDL3_0.0.0`) and the helper's definition is not,
+  which the dynamic loader takes (a test preloads it into a stand-in whose SDL3 versions the
+  symbol; not seen in the game). It returns the next one's result as an `int`: SDL3's `bool` for
+  the game, nothing for a program of SDL2 in the same launch. It counts the calls by call site too (the
   return address, in a lock-free table of eight; `callers`), which tells a frame's swap from
   another window's. In another program, or another build, it only passes the call on. Frame work
   runs one frame at a time, as the Windows helper's: a swap that a game function the work called
@@ -2933,7 +2944,7 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   is found with the unwinder on every library's `.eh_frame` (a wrapper built without frame
   pointers keeps none), only for a call that did not come from the frame function itself, so
   frame work still runs once for a call at most; a stack the unwinder cannot read, or a
-  wrapper called from anywhere but `SWHardwareEnd` (`UpdatePalette`'s swap, say), is only
+  wrapper called from anywhere but `SWHardwareEnd` (`UpdatePalette`'s swap on 1.20, say), is only
   passed on. That the wrapper has `.eh_frame` (the unwinder's one source) is assumed, not
   checked: without it the walk ends and the call is only passed on, as with no wrapper handling.
   A wrapper that passes a swap on more than once for one of its own calls (a frame-duplicating
@@ -3024,13 +3035,13 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
 
   | Request | Reply |
   |---|---|
-  | `hello` | `zexion-ap <version> build=<B1\|unknown> hooked=<0\|1> platform=linux folder=<0\|1>` (`folder=1`: the `.so` is in the game binary's own folder); from a connection that has shown the token, ` lang=<name>` too (frame): the language the game shows as the Windows helper's `hello`'s `lang` does (`-` the default English, else the translation's folder name, spaces as underscores; `?` unconfigured, with no name readable, or with no frame to ask on) |
+  | `hello` | `zexion-ap <version> build=<B4\|unknown> hooked=<0\|1> platform=linux folder=<0\|1>` (`folder=1`: the `.so` is in the game binary's own folder); from a connection that has shown the token, ` lang=<name>` too (frame): the language the game shows as the Windows helper's `hello`'s `lang` does (`-` the default English, else the translation's folder name, spaces as underscores; `?` unconfigured, with no name readable, or with no frame to ask on) |
   | `auth TOKEN` (first, after `hello` if the client likes) | `ok`, or `error auth refused` and the connection closed; every request below is `error auth required`, and the connection closed, before it |
   | `ping` | `pong frames=<calls since load>` |
   | `callers` | `callers` and `0x<return address>=<calls>` for each call site of the frame call, lowest first (eight at most; ` other=<calls>` for the calls from sites past that) |
   | `read ADDRESS SIZE` (hex after `0x`, or decimal; 1 to 32768 bytes) | `data ` and the bytes, or `error <why>` |
   | `write ADDRESS HEX` (1 to 16384 bytes, as hex) | `written <bytes>`, or `error <why>` (`error not_in_the_game's_writable_data` outside it, `error not_in_what_the_client_writes` inside it, outside the ranges the client writes ("Reading and writing the game")) |
-  | `config name=ADDRESS …` (frame) | `ok`, or `error <why>`: the client's own targets' addresses (`client/linux_targets.py`, `TARGETS`; `kClientKeys`), exactly those and no other (`error missing <key>`, `error unknown key <key>`), each the one the helper's own symbols give (`error <key> is not where the game's symbols put it`). It carries no address the helper uses: the helper's 90 (`linux/src/helper.cpp`, `kConfigKeys`) it found itself from the game's own symbols (read from `/proc/self/exe` at start-up) and checked there once, each data one inside the game's `.bss` at its full size (the inventory with the player state before it) and each function in its code (a game as not recorded fails every `config`, and the self-configuring start, with that reason), and `ok` makes the client the active one with those. All or none |
+  | `config name=ADDRESS …` (frame) | `ok`, or `error <why>`: the client's own targets' addresses (`client/linux_targets.py`, `TARGETS`; `kClientKeys`), exactly those and no other (`error missing <key>`, `error unknown key <key>`), each the one the helper's own symbols give (`error <key> is not where the game's symbols put it`). It carries no address the helper uses: the helper's 90 (`linux/src/helper.cpp`, `kConfigKeys`) it found itself from the game's own symbols (read from `/proc/self/exe` at start-up) and checked there once, each data one inside the game's writable data (`.data` or `.bss`: 1.22 has `gGameSoundManager` in `.data`) at its full size (the inventory with the player state before it) and each function in its code (a game as not recorded fails every `config`, and the self-configuring start, with that reason), and `ok` makes the client the active one with those. All or none |
   | `ap_newgame` and its lines (frame) | `armed`, `refused not configured`, `refused no frame`, `error <why>`: as the Windows helper's ("New games") |
   | `apply` and its lines (frame) | as the Windows helper's ("The pipe", "Grants"), traps among the popups ("Traps") |
   | `ap_labels` and its lines (frame) | as the Windows helper's ("The pipe", "Other players' items") |
@@ -3114,7 +3125,7 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   `p_filesz` to `p_memsz` of each `PT_LOAD` with `PF_W`, read at start-up), where `gGameState`
   and the other state the client writes live: never its code, its constants, its initialized
   data (`.data`'s function pointers) or its import slots (`.got.plt`, writable in a binary
-  without `BIND_NOW`, as B1's is), nor a library's memory, and within that `.bss` only the
+  without `BIND_NOW`, as the game's is), nor a library's memory, and within that `.bss` only the
   ranges the client writes (`client_write_ranges`, `src/core.cpp`: offsets from `gGameState`; the
   player's inventory bytes 0 to 49 and its six supply numbers, the map cells' whole 9-byte records
   (54 x 54 of them, 26244 bytes) and the map grid; `tests/test_linux_helper.py` checks them against `client/game.py`'s own), any other
@@ -3228,9 +3239,9 @@ connected: the helper serves one at a time, so `grant.py` (`set` too) waits whil
   procedure, put back in an open map when a client goes (`Game::put_back_client_menus`, as
   `put_back_game` does on Windows). What differs on Linux:
   - the on-screen write's patch: the Linux build tests the item's ID twice in
-    `PowerUpMoveProc`, once for each base of the square (`0x53DB6C` and `0x53DC7E`), so it is
+    `PowerUpMoveProc`, once for each base of the square (`+0x788` and `+0x89A`), so it is
     two patches (`src/mapmarks.h`, `SeenMarker`), each rewriting one 23-byte test as "48, or 3
-    to 35" (`cmp ax, 0x30; je`, `sub eax, 3; cmp ax, 0x20; ja`, a nop) where it reads as B1's,
+    to 35" (`cmp ax, 0x30; je`, `sub eax, 3; cmp ax, 0x20; ja`, a nop) where it reads as traced,
     each held and put back on its own; the code between them is never written;
   - the wrapper is called with the map's child alone, as the game calls its move procedures
     (`map_game` and `map_after`, wrapped by `Wrapper`, `linux/src/helper.cpp`).
@@ -3672,10 +3683,9 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
   - the ending's patch is made over the Linux ending's own first achievement call, not a call
     through the import slot: `mov edi, 13` (14Victory) and `call setTheAchievement` (the game's
     own function, from its symbols) at `ending_unlocks` (`EndingCutscene` + `0x3B`), the six-byte
-    `mov word [rbp-0x26], 0` after them, which the patch's last two bytes land in (nothing jumps
-    there); flag 251's store just before `ending_join` (`EndingCutscene` + `0x39C`), and flag
-    250's at it, not 3 bytes after (`docs/re/linux.md`, the `ending_unlocks` and `ending_join`
-    rows). The same 12 bytes, `mov byte [flag 251], 0` and `jmp ending_join`, put back as on
+    `mov word [rbp-0x2e], 0` after them, which the patch's last two bytes land in (nothing jumps
+    there); flag 251's store just before `ending_join` (`EndingCutscene` + `0x47D`), and flag
+    250's at it, not 3 bytes after (`docs/re/linux.md`, "Linux 1.22"). The same 12 bytes, `mov byte [flag 251], 0` and `jmp ending_join`, put back as on
     Windows;
   - an AP ending the patch did not jump over holds Steam blocked until a save loads, as on
     Windows ("Feats and achievements in AP saves");
@@ -3765,7 +3775,7 @@ the helper's own write: `CLAUDE.md`, "Rules"). Tested on the stand-in game
   `libpthread` too (`CMakeLists.txt` links both; `tools/build_apworld.py` also allows `librt`). A
   build on a newer glibc asks for its newer symbol versions and would fail to load under an older
   one, so a release builds it in the Steam Runtime's SDK, sniper, the runtime the game asks Steam
-  for (`docs/re/builds.md`, "B1 on Linux"), in CI too (`native-linux-runtime`, then
+  for (read with 1.20: `docs/re/builds.md`, "B1 on Linux"), in CI too (`native-linux-runtime`, then
   `native-linux-runtime-check`), and `tools/build_apworld.py` refuses one that needs a glibc
   newer than 2.31, a glibc version with no number (`GLIBC_PRIVATE`), or a version of any library
   but glibc's, libstdc++'s among them (its versions read from `.gnu.version_r`, `client/elf.py`).
@@ -3825,13 +3835,15 @@ ctest --test-dir native/build --output-on-failure
 That builds `native/build/libzexion_ap.so` (the Linux helper), the test build
 `libzexion_ap_hooktest.so`, which serves any program, and the stand-in game `zap_fake_game`, a
 fixed-address executable as the game is, calling `SDL_GL_SwapWindow` from a stand-in
-`libzap_sdl_stub.so`. The stand-in exports the game's own symbol names, the mangled ones as asm
+`libSDL3.so.0` (`linux/tests/sdl_stub.cpp`: the symbol versioned `SDL3_0.0.0` and returning
+`bool`, as SDL3's). The stand-in exports the game's own symbol names, the mangled ones as asm
 labels, at the game's own offsets (`gGameState` one array in `.bss` with the flags, the player state, the
 pools and the message slots at their offsets, and the code the helper patches at its real offsets
 within the functions that hold it: `fake_game.cpp`), so the helper's one table finds everything by
 the names `docs/re/linux.md` gives and the client's own `linux_targets.resolve` gives the stand-in's
-`config`. `zap_fake_game_bad` is the same program with `gCurrentRando` in `.data` instead of the
-`.bss`, for the helper's start-up check failing (a `config` refused with its reason, the
+`config`. The stand-in's `gGameSoundManager` is in `.data`, as the game's. `zap_fake_game_bad`
+is the same program with `gCurrentRando` in `.rodata`, outside the writable data, for the
+helper's start-up check failing (a `config` refused with its reason, the
 self-configuring start saying it once). ctest runs `tests/core_tests.cpp` (build ids, replies);
 `tests/test_native_linux.py` preloads both builds into the stand-in game ("The Linux helper"),
 `zap_newgame_tests` runs the shared new-game logic (`linux/tests/newgame_tests.cpp`), and

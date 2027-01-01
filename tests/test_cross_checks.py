@@ -19,7 +19,7 @@ import re
 import string
 
 import pytest
-from fakes import b1_like
+from fakes import b4_like
 from native_source import (
     LINUX_SRC,
     ROOT,
@@ -327,7 +327,7 @@ def test_every_request_the_client_sends_the_linux_helper_is_one_it_knows() -> No
         return request in known or request.split()[0] in known
 
     assert all(named(request) for request in sent), sorted(r for r in sent if not named(r))
-    assert named(linux_targets.config_request(b1_like()))
+    assert named(linux_targets.config_request(b4_like()))
     assert named(native.batch_text([], []))
     assert named(offline.put_request("config", ""))
     assert named(aplabels.labels_request({}))

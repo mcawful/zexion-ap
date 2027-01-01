@@ -20,7 +20,7 @@ struct KnownBuild {
 
 // Keep in step with KNOWN_LINUX_BUILDS in client/patterns.py; tests/test_cross_checks.py checks it.
 constexpr KnownBuild kKnownBuilds[] = {
-    {"B1", "4c4416eed9e8a1fa1b373ae3b1badec33510fc90"},
+    {"B4", "279aad225e9c6a4896d97d4ebccfd47f0515abd9"},
 };
 
 constexpr uint32_t kNtGnuBuildId = 3;

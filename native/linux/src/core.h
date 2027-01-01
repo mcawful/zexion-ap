@@ -80,7 +80,8 @@ struct SymbolSpan {
 };
 
 // The ranges of `wanted` to keep: each wholly inside the symbol `base` (its extent, when it has
-// one) and where `in_data` says the game's writable data is. The others are put in `dropped`,
+// one) and where `in_data` says a write may go (helper.cpp's: the game's .bss). The others are
+// put in `dropped`,
 // for the helper to say so: a range the client needs that is dropped makes every write there
 // refused. helper.cpp's set_client_writes calls this with the game's own symbol and segments.
 std::vector<Range> keep_ranges(const std::vector<Range>& wanted, const SymbolSpan& base,
@@ -149,7 +150,7 @@ struct State {
 using Reader = std::function<bool(uint64_t address, size_t size, std::string& out)>;
 
 // Writes `data` into this process's memory at `address`; false (with why in `out`) when it
-// isn't all written. helper.cpp's writes only the game binary's own writable data.
+// isn't all written. helper.cpp's writes only the game binary's .bss, in what the client writes.
 using Writer = std::function<bool(uint64_t address, const std::string& data, std::string& out)>;
 
 // The reply to one request.

@@ -71,6 +71,15 @@ OLD_DATA_BUILD = RETIRED_BUILDS[0].sha256[:12]
 
 
 @dataclass(frozen=True)
+class RetiredLinuxBuild:
+    """A Linux build an earlier release supports and this one does not."""
+
+    version: str
+    build_id: str  # its GNU build id, hex
+    release: str  # the last release of this mod that supports it
+
+
+@dataclass(frozen=True)
 class LinuxBuild:
     name: str  # the Windows build it is the Linux counterpart of
     sha256: str  # of the Linux binary, Zexion, on disk
@@ -79,17 +88,22 @@ class LinuxBuild:
     data_sha256: str  # of the Windows exe whose map data it shares (docs/re/builds.md)
 
 
-# Linux binaries docs/re/linux.md maps (docs/re/builds.md, "B1 on Linux"). Their addresses come
-# from the binary's own symbol table, never from here (CLAUDE.md, "Rules"). No version newer than
-# 1.20 has a Linux binary here yet.
+# Linux binaries docs/re/linux.md maps (docs/re/builds.md, "B4 on Linux"). Their addresses come
+# from the binary's own symbol table, never from here (CLAUDE.md, "Rules").
 KNOWN_LINUX_BUILDS = (
     LinuxBuild(
-        "B1",
-        "cd64cd9ec469b4f1c006ba381b5b1223fd9b47b51b8c8308adc5520d112670e7",
-        "4c4416eed9e8a1fa1b373ae3b1badec33510fc90",
-        "1.20",
-        RETIRED_BUILDS[0].sha256,
+        "B4",
+        "9bd413a277311dc6542f32487c4166863a441acdc4a5e2ae6b1c6740a3d8bba6",
+        "279aad225e9c6a4896d97d4ebccfd47f0515abd9",
+        "1.22",
+        KNOWN_BUILDS[0].sha256,
     ),
+)
+
+# Refused with its own message (client/linux_helper.py, find_game), as RETIRED_BUILDS' Windows
+# ones are.
+RETIRED_LINUX_BUILDS = (
+    RetiredLinuxBuild("1.20", "4c4416eed9e8a1fa1b373ae3b1badec33510fc90", "2.0.0"),
 )
 
 

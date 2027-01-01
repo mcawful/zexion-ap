@@ -31,11 +31,11 @@ Measured 2026-10-20 with `tools/build_id.py`, on the Steam install that was curr
 
 | Field | |
 |---|---|
-| Value | **Each Windows build's version number**, as the game shows it: B1 is Zexion 1.20, B2 and B3 are 1.21, B4 is 1.22. The Linux build of B1 is 1.20 too, by the same Steam build id (assumed). |
-| Status | measured (the `VERSION` string in each Windows exe copy; 1.22 also read on B4's OPTIONS screen in the game); assumed (the Linux build's) |
-| Method | a search of each exe copy for the string; the owner, on the OPTIONS screen |
+| Value | **Each Windows build's version number**, as the game shows it: B1 is Zexion 1.20, B2 and B3 are 1.21, B4 is 1.22. The Linux build of B1 is 1.20 too, by the same Steam build id (assumed); B4's Linux build reads 1.22. |
+| Status | measured (the `VERSION` string in each Windows exe copy and in B4's Linux binary; 1.22 also read on B4's OPTIONS screen in the game, on Windows); assumed (B1's Linux build) |
+| Method | a search of each exe copy and of the Linux binary for the string; the owner, on the OPTIONS screen |
 | Build | B1, B2, B3, B4 |
-| Evidence | 2026-12-31: "VERSION 1.20", "VERSION 1.21", "VERSION 1.21" and "VERSION 1.22" in the copies in `lab/data/6d8a94bd4d64/`, `b190ac719dd2/`, `7ce88aa1cbba/` and `ddf529305701/`; the owner's read of B4's OPTIONS screen, the same day. |
+| Evidence | 2026-12-31: "VERSION 1.20", "VERSION 1.21", "VERSION 1.21" and "VERSION 1.22" in the copies in `lab/data/6d8a94bd4d64/`, `b190ac719dd2/`, `7ce88aa1cbba/` and `ddf529305701/`; the owner's read of B4's OPTIONS screen, the same day. 2027-01-01: "VERSION 1.22" in `lab/data/9bd413a27731/Zexion`. |
 
 ## Engine and mod support (B1)
 
@@ -71,7 +71,7 @@ Status below; `../DEVELOPING.md`, "Platforms").
 | Field | |
 |---|---|
 | Value | **The same game as B1, built for Linux.** The data files are B1's (their fingerprints above), from depot 3392511 (that the Windows install takes the same depot is assumed: its depots were not read), and Steam's build id is B1's. The binary is a position-dependent executable (ELF `ET_EXEC`): its four `LOAD` segments go at their link addresses from `0x400000`, so the game's globals are at the same address on every run, with no ASLR for them (the libraries and the heap still move): in the game, its `.rodata` read back at its link address (`linux.md`, "Read from the running game"). It keeps its symbol table (5,480 `.symtab` symbols, 450 dynamic): the game's globals and functions have their source names (`gGameState`, `gSaveGames`, `gCurrentRando`). Built by GCC 9.4.0 (Ubuntu 20.04's, from `.comment`). It finds its libraries beside itself (`RUNPATH` `$ORIGIN`) and imports SDL2's `SDL_GL_SwapWindow` and `SDL_GetPrefPath` by name. Its save folder holds `Save Game N.sav` files of the Windows build's sizes, read by the Windows build's layout (`tools/save_lab.py slots`). |
-| | **Sizes that agree with what was measured on Windows** (by symbol size; each correspondence since shown by disassembly, `linux.md`, "Lookup: targets"): `gSaveGames` is 30 × 37,896 bytes, and 37,896 (`0x9408`) is the Windows slot block (`memory.md`, "Save data lives in Zexion.exe's static data"); `gRandoScreenCells` is 247,860 bytes, `Files/RandoCells`' size; `gSavedRandos` is 30 × 2,312 bytes, `gCurrentRando`'s size; `gCurrentSaveGame` is 4 bytes. |
+| | **Sizes that agree with what was measured on Windows** (by symbol size; each correspondence since shown by disassembly, `linux.md`, "B1's lookup: targets"): `gSaveGames` is 30 × 37,896 bytes, and 37,896 (`0x9408`) is the Windows slot block (`memory.md`, "Save data lives in Zexion.exe's static data"); `gRandoScreenCells` is 247,860 bytes, `Files/RandoCells`' size; `gSavedRandos` is 30 × 2,312 bytes, `gCurrentRando`'s size; `gCurrentSaveGame` is 4 bytes. |
 | | **The runtime Steam runs it in.** On the test PC (Flatpak Steam), Steam's `logs/compat_log.txt` maps app 3392510 to `SteamLinuxRuntime_sniper` (Steam Linux Runtime 3.0) at priority 90, as a "non-user mapping": Steam's own choice, not one made in the game's Properties, so there Steam runs this build in sniper by default, not under Proton. Sniper's glibc is 2.31, which a newer host glibc may stand in for (assumed for native Steam and the Steam Deck; under Flatpak's Steam the game ran on the Flatpak runtime's 2.44): `native/README.md`, "Its own runtime", where a release's Linux helper is built for 2.31: CI's build of it loaded and ran in the game on the test PC's Flatpak Steam, on the Flatpak runtime's glibc (2026-11-20). |
 | Status | measured (fingerprint, ELF type and segments, symbols, compiler string, imports, data files equal to B1's, the save folder's slots, read with `tools/save_lab.py slots`, 2026-11-18; the default runtime mapping, on the test PC's Flatpak Steam, 2026-11-20); measured in the game (that it runs at its link addresses, 2026-11-18); working in game (that this build runs on a Steam Deck: the Linux helper served the client there on 2026-12-05, the owner's report, and it serves only once the game's GNU build id is B1's, so the build id is inferred from the code, `start` in `native/linux/src/helper.cpp`, not read: `linux.md`, "Seen on a Steam Deck, 2026-12-05 (the 2.0.0 test build)"); assumed (that the Linux build's state matches the Windows build's layout in the fields `linux.md` does not name: those it names were checked one by one; that Steam runs this build by default with native Steam and on a Steam Deck too, from the store's platform list and a Deck's Properties showing "Steam Linux Runtime 3.0", 2026-11-16, not recorded here) |
 | Method | `tools/build_id.py` on the install; `readelf -h -l -d -p .comment` and `nm` on a copy in `lab/linux-b1/`; `sha256sum` of the data files; the app manifest's `InstalledDepots`; `tools/save_lab.py slots`; Steam's `logs/compat_log.txt` (the runtime mapping) |
@@ -219,6 +219,33 @@ The third run, 2027-01-01, on the colors a new save's sprite starts in.
 | Method | the owner's play and reports; reads of the running game, of the client's logs and of the save files by the session that ran the test |
 | Build | B4; the mod: CI run 53101793931's build of f5935c6 (`zexion_ap.dll` SHA-256 `93b466616f6c…`, `version.dll` `10aa0cdd38d6…`) |
 | Evidence | 2027-01-01: `lab/v3/live3/` (local): the notes, checklist, logs and scripts; the save folder's backup `lab/backups/20270101-090916` (before). |
+
+## B4 on Linux
+
+**The sources' Linux build; no release supports it yet.** Zexion 1.22 (`VERSION 1.22` in the
+binary). The Linux helper and the client know this build alone: 1.20's Linux build ("B1 on Linux")
+was supported up to Zexion AP 2.0.0. Looked at offline on 2027-01-01: **nothing has run in the
+game**.
+
+- Zexion (Linux) SHA-256: `9bd413a277311dc6542f32487c4166863a441acdc4a5e2ae6b1c6740a3d8bba6`
+- Size: 3,263,680 bytes
+- GNU build id: `279aad225e9c6a4896d97d4ebccfd47f0515abd9`
+- Machine: x86-64; type: EXEC (fixed addresses); symbol table: kept
+- Libraries beside the binary: libGLEW.so.2.1, libSDL3.so.0, libSDL3_image.so.0, libfmod.so.13,
+  libfreetype.so.6.20.2, libsteam_api.so, libz.so.1.3.1
+- Steam build id: 27802344 (Windows B4's)
+- Steam depots in the app manifest: 3392511 and 3392513, as "B1 on Linux"
+- Data files: `RandoCells`, `MapData`, `Objects`, `AreaEvents`, `Enemies`, `Text`, `Bosses`,
+  `Missiles`, `Palettes`, `Sprites` and `Sprites.png` have Windows B4's fingerprints; `Flags`
+  (not copied from Windows B4) is `cfde07e65e661bc9`, not compared.
+
+| Field | |
+|---|---|
+| Value | **Windows B4's game, built for Linux.** The same data files and Steam build id, so the world's data and logic are this build's too. A position-dependent executable (ELF `ET_EXEC`) that keeps its symbol table, built by GCC 9.4.0 (Ubuntu 20.04's, from `.comment`), unoptimized as B1's. It is on SDL3: it names `libSDL3.so.0` and `libSDL3_image.so.0`, and its reference to `SDL_GL_SwapWindow` is versioned (`SDL3_0.0.0`). What changed against B1's Linux build for the helper and the client: [`linux.md`](linux.md), "Linux 1.22". |
+| Status | measured offline (fingerprint, symbols, imports and symbol versions, compiler string, data hashes, app manifest); open (that it runs, and anything in it) |
+| Method | `sha256sum` of the binary and the data files of the owner's copy and of `lab/data/ddf529305701/`; `client/elf.py` over a copy in `lab/data/9bd413a27731/` (build id, sections, symbols, versions); the app manifest in the copy's `steamapps/` |
+| Build | B4 (Linux); B4 (Windows) and B1 (Linux) for the comparisons |
+| Evidence | Output read on screen, 2027-01-01. The copy was provided by the owner, from a Linux install. |
 
 ## Older builds
 

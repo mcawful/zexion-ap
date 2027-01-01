@@ -19,11 +19,11 @@ from native_source import linux_config_table
 from client import linux_helper, patterns
 
 STAND_IN = patterns.LinuxBuild(
-    "B1",
+    "B4",
     hashlib.sha256(elf_image()).hexdigest(),
     ELF_BUILD_ID.hex(),
-    "1.20",
-    patterns.RETIRED_BUILDS[0].sha256,
+    "1.22",
+    patterns.KNOWN_BUILDS[0].sha256,
 )
 
 
@@ -62,8 +62,22 @@ def test_steams_launch_wrappers_are_not_the_game(tmp_path: Path) -> None:
 
 def test_another_build_is_refused(tmp_path: Path) -> None:
     proc = _proc(tmp_path, exe=elf_image(build_id=bytes(20)))
-    with pytest.raises(linux_helper.LinuxHelperError, match="a build this client does not know"):
+    with pytest.raises(
+        linux_helper.UnknownLinuxBuild, match="a build this client does not know"
+    ) as refused:
         linux_helper.find_game(proc)
+    assert refused.value.player == ""
+
+
+def test_the_build_an_earlier_release_supports_is_told_to_update(tmp_path: Path) -> None:
+    (old,) = patterns.RETIRED_LINUX_BUILDS  # 1.20's
+    proc = _proc(tmp_path, exe=elf_image(build_id=bytes.fromhex(old.build_id)))
+    with pytest.raises(linux_helper.UnknownLinuxBuild) as refused:
+        linux_helper.find_game(proc)
+    assert refused.value.player == (
+        "This version of the Zexion client and mod needs Zexion 1.22, and this is Zexion 1.20: "
+        "let Steam update the game, or use Zexion AP 2.0.0, its APWorld included, for 1.20."
+    )
 
 
 def test_a_binary_edited_after_linking_is_not_the_known_build(tmp_path: Path) -> None:
