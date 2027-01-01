@@ -1050,8 +1050,8 @@ class ZexionWorld(World):
             # aplabels.py, trap_label). Older seeds lack it.
             "trap_looks": self.trap_looks(),
             # The sprite a new game starts with, by the name the player gave (client/
-            # sprites.py finds it among the installed ones), "" for the option's default.
-            # Older seeds lack it.
+            # sprites.py finds it among the installed ones), "" for the option's default, the
+            # game's standard look. Older seeds lack it, and the client then sets none.
             "player_sprite": self.options.player_sprite.sprite_name,
         }
 

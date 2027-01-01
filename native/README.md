@@ -1117,15 +1117,15 @@ While a plan is armed (`ap_newgame`), each frame call:
 
 - **The player's sprite** (`sprite HEX`: the name the game stores, 1 to 32 bytes, or `0x0A` and
   the 8 bytes of a Workshop item's id; `client/sprites.py` finds it, and sends `DEFAULT`, the
-  default look, for a name it does not find). In the frame that writes the
-  edits, by either route, the helper sets the RANDOMIZER menu's chosen character
+  standard look, at the option's default and for a name it does not find). In the frame that
+  writes the edits, by either route, the helper sets the RANDOMIZER menu's chosen character
   (`sprite_loadout`) to it, its pictures marked not loaded, and turns the menu's random choice
   (`sprite_random`) off: the game's new-game routine copies that name into the save and loads
-  its look. The random choice goes back once the routine has run; an unload is refused until then (`a new
-  game is starting`). The game saves that choice with its sprite settings
+  its look. The random choice goes back once the routine has run; an unload is refused until
+  then (`a new game is starting`). The game saves that choice with its sprite settings
   (`ColorLoadouts.sav`), at a save and as it closes: closing the game during the new game's
-  fade, under a second, saves it as off, and the player turns it on again. The save's
-  name is the game's own write; the helper writes it at no other time, so a change made in game
+  fade, under a second, saves it as off, and the player turns it on again. That goes for every
+  seed with the option, at its default too. The save's name is the game's own write; the helper writes it at no other time, so a change made in game
   is left to the game (`docs/re/memory.md`, "The player's sprite"). The loadout is not put back
   (the game's own loads fill it too); the player's saved CHANGE SPRITE choice, a preference, is
   not touched. Stand-in tests only, **not

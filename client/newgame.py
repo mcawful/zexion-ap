@@ -85,7 +85,8 @@ def plan_text(
     SHA-256 ``build_sha256``. With ``offer_choice`` ARCHIPELAGO is offered too; without, the
     seed is started from RANDOMIZER only. ``sprite``: the bytes the game stores for the sprite
     the new game starts with (client/sprites.py), which the helper sets before the game makes
-    it; None leaves the sprite to the game."""
+    it; None, no line (a seed from before the option, or on Linux), leaves the sprite to the
+    game."""
     wrong = plan.check_size()
     if wrong:
         raise NewGameError(wrong)

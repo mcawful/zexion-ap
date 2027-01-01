@@ -5,8 +5,9 @@ game stores the chosen sprite in the save by a name of its own (docs/re/memory.m
 sprite"), which for a sprite from the Steam Workshop is not the name CHANGE SPRITE shows. This
 looks for the asked name, ignoring case and outer spaces, among the sprites the game would list,
 and gives the bytes the game stores for it. First the sprites that come with the game, then the
-player's own, then the Workshop's, by item id. Where none has the name, the client sends
-DEFAULT_LOOK, so that the new game does not take whatever sprite the game last had on.
+player's own, then the Workshop's, by item id. At the option's default, and where none has the
+name, the client sends DEFAULT_LOOK, so that the new game does not take whatever sprite the game
+last had on.
 
 Only reads: the game's folder, the Mods/Local/Sprites folder beside the saves, and the
 Workshop's content folder in the game's Steam library. That a Workshop item's folder there means

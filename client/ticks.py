@@ -629,13 +629,16 @@ def sprite_folders(g) -> tuple[Path | None, Path | None]:
 
 
 async def seed_sprite(g, conn: state.Connection) -> bytes | None:
-    """The bytes to send for the seed's Player Sprite, looked for among the installed ones at
-    each arm: the sprite's, or where none has the name, or the lists can't be read in time, the
-    default look's (sprites.DEFAULT_LOOK), which is to be told once a connection
-    (Connection.sprite_line). None for a seed without one."""
+    """The bytes to send for the seed's Player Sprite, None for a seed made before the option.
+    At the option's default, the standard look's (sprites.DEFAULT_LOOK). A named sprite is
+    looked for among the installed ones at each arm: its bytes, or where none has the name, or
+    the lists can't be read in time, the standard look's, which is then to be told once a
+    connection (Connection.sprite_line)."""
     name = conn.plan.player_sprite
-    if not name:
+    if name is None:
         return None
+    if not name:
+        return sprites.DEFAULT_LOOK
     # In a thread, with a limit: a drive that doesn't answer would else hold up the poll, its
     # checks and items with it.
     look = asyncio.to_thread(lambda: sprites.find(name, *sprite_folders(g)))

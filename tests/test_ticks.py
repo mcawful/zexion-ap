@@ -1349,15 +1349,25 @@ def test_sprites_on_a_drive_that_does_not_answer_do_not_hold_up_the_poll(
     assert sprite_lines(ctx) == [DEFAULT_LOOK] and ctx.conn.newgame is state.NewGame.ARMED
 
 
-def test_a_seed_without_a_sprite_looks_for_none(monkeypatch, caplog) -> None:
-    def looked(g):
-        raise AssertionError("no sprite to look for")
+def looked_for_none(g):
+    raise AssertionError("no sprite to look for")
 
-    monkeypatch.setattr(ticks, "sprite_folders", looked)
+
+def test_a_seed_from_before_the_option_sets_no_sprite(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(ticks, "sprite_folders", looked_for_none)
     ctx = arming_ctx()
+    assert ctx.conn.plan.player_sprite is None
     with caplog.at_level(logging.INFO, logger="Client"):
         assert arm_and_say(ctx, caplog) == []
     assert sprite_lines(ctx) == []
+
+
+def test_the_options_default_is_the_standard_look_with_no_word(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(ticks, "sprite_folders", looked_for_none)
+    ctx = arming_ctx(player_sprite="")
+    with caplog.at_level(logging.INFO, logger="Client"):
+        assert arm_and_say(ctx, caplog) == []
+    assert sprite_lines(ctx) == [DEFAULT_LOOK]
 
 
 def test_once_the_new_game_is_made_the_sprite_is_sent_no_more(

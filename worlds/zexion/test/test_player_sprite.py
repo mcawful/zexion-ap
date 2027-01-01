@@ -17,7 +17,7 @@ def slot_name(value: object) -> str:
 
 
 class TestPlayerSprite(unittest.TestCase):
-    def test_the_default_asks_for_no_sprite(self) -> None:
+    def test_the_default_asks_for_the_standard_look(self) -> None:
         multiworld = generate([{"mode": "standard"}])
         self.assertEqual(multiworld.worlds[1].fill_slot_data()["player_sprite"], "")
         # None: a YAML value left blank, or null.

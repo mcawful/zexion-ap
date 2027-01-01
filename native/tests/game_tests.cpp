@@ -456,10 +456,14 @@ void test_newgame_sprite() {
         std::memcpy(g_sprite_loadout, "Hunter X", 9);
         g_sprite_loadout[0x38] = 1;
         g_sprite_loadout[0x48] = 1;
-        g_sprite_random = 0;
+        g_sprite_random = 1;  // skipped for this new game, and on again after it
         other.arm_newgame(unmatched);
         queue_new_game(1, 39);
         other.watch_newgame();
+        check(g_sprite_random == 0, "the default look: the random choice off too");
+        g_transition_timer = 0;
+        other.watch_newgame();
+        check(g_sprite_random == 1, "and on again once the game has run");
         char fallback[33] = "DEFAULT";
         check(std::memcmp(g_sprite_loadout, fallback, sizeof(fallback)) == 0 &&
                   g_sprite_loadout[0x38] == 1 && g_sprite_loadout[0x48] == 0,

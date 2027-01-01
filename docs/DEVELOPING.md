@@ -132,17 +132,19 @@ worlds/zexion/ → generation → slot data → client
   strand it. 2.0.0's client does not read the field: with a seed from a newer APWorld on 1.20 it
   starts a new game with no warning (from the code, not run).
 - **The player's sprite.** A YAML's `player_sprite` reaches the client as a name in the slot
-  data. Each time the client arms a new game it looks the name up among the installed sprites
-  (`client/sprites.py`: the game's two, the local ones and the Workshop's, matched with what
-  CHANGE SPRITE shows, ignoring case and outer spaces) and sends the helper the bytes the game
-  stores for it. The helper sets the game's character loadout just before the game builds the
-  new save, and nothing writes the sprite after that
-  ([`native/README.md`](../native/README.md), "New games"). With no match, or lists it can't
-  read (within 5 s), the client sends `DEFAULT`, the game's default look, and says so once:
-  with no line the new game would take the sprite the game last had on, which for ARCHIPELAGO
-  is the last loaded save's, not CHANGE SPRITE's saved choice. A seed without the option sends
-  nothing. The Linux build (1.20) has no character sprites: nothing is set, said once. **Not run
-  in the game** ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
+  data, `""` for the option's default, the game's standard look; a seed made before the option
+  has no such key, and gets no sprite set. Each time the client arms a new game it looks a name
+  up among the installed sprites (`client/sprites.py`: the game's two, the local ones and the
+  Workshop's, matched with what CHANGE SPRITE shows, ignoring case and outer spaces) and sends
+  the helper the bytes the game stores for it. The helper sets the game's character loadout just
+  before the game builds the new save, and nothing writes the sprite after that
+  ([`native/README.md`](../native/README.md), "New games"). At the default, with no match, or
+  with lists it can't read (within 5 s), the client sends `DEFAULT`, the game's name for its
+  standard look: with no line the new game would take the sprite the game last had on, which for
+  ARCHIPELAGO is the last loaded save's, not CHANGE SPRITE's saved choice. Only a name that gets
+  the standard look this way is said, once. The Linux build (1.20) has no character sprites:
+  nothing is set, and a seed that names one is told so once. **Not run in the game**
+  ([`docs/re/memory.md`](re/memory.md), "The player's sprite").
 - **The helper** does what the client cannot from outside: popups, new games from the seed,
   the look of other players' items, and the rest of the features below. It hooks the game's
   once-per-frame call, so its work runs on the game's own thread, between frames; its own

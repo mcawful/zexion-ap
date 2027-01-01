@@ -165,6 +165,15 @@ def test_on_linux_a_player_sprite_does_nothing_and_is_said_once(caplog, data_bui
     assert not any("sprite" in t for t in ctx.game_conn.pm.sent if t.startswith("ap_newgame"))
 
 
+@pytest.mark.parametrize("seed", [{}, {"player_sprite": ""}])
+def test_on_linux_no_named_sprite_says_nothing_of_sprites(caplog, seed) -> None:
+    ctx = linux_ctx({"ap_newgame": "armed"}, **seed)
+    with caplog.at_level("INFO"):
+        arm(ctx)
+    assert [x for x in said(caplog) if "Sprite" in x] == []
+    assert not any("sprite" in t for t in ctx.game_conn.pm.sent if t.startswith("ap_newgame"))
+
+
 def test_a_linux_build_takes_the_start_table_of_the_windows_build_whose_data_it_shares() -> None:
     linux = types.SimpleNamespace(build=patterns.KNOWN_LINUX_BUILDS[0])
     windows = types.SimpleNamespace(build=patterns.KNOWN_BUILDS[0])
