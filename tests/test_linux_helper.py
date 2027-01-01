@@ -13,10 +13,10 @@ import types
 from pathlib import Path
 
 import pytest
-from fakes import ELF_BUILD_ID, LinuxPm, elf_image, fake_proc, proc_entry
+from fakes import ELF_BUILD_ID, LinuxPm, elf_image, fake_proc, proc_entry, put
 from native_source import linux_config_table
 
-from client import linux_helper, patterns
+from client import ids, linux_helper, patterns, sprites
 
 STAND_IN = patterns.LinuxBuild(
     "B4",
@@ -184,6 +184,76 @@ def test_the_token_is_looked_for_in_the_games_own_data_folder_first(tmp_path: Pa
     assert len(linux_helper.token_paths(game, proc, {}, home)) == 3  # none of the game's
 
 
+@pytest.mark.parametrize(
+    ("library", "data"),
+    [
+        ("/home/x/.local/share/Steam", "/home/x/.local/share"),  # Steam's own package
+        (  # Flatpak's Steam, its data folder the sandbox's
+            "/home/x/.var/app/com.valvesoftware.Steam/.local/share/Steam",
+            "/home/x/.var/app/com.valvesoftware.Steam/.local/share",
+        ),
+        ("/run/media/deck/SD card", "/home/deck/.local/share"),  # a library on an SD card
+    ],
+    ids=["native", "flatpak", "sd-card"],
+)
+def test_the_games_folders_are_seen_through_the_games_own_root(
+    monkeypatch, tmp_path: Path, library: str, data: str
+) -> None:
+    # Its working directory and its data folder, as the game sees them: sprites are looked for
+    # there (client/sprites.py), the Workshop's beside "common" in the game's library.
+    proc = tmp_path / "proc"
+    (proc / "4242").mkdir(parents=True)
+    home = data.removesuffix("/.local/share")
+    (proc / "4242" / "environ").write_bytes(f"HOME={home}\0XDG_DATA_HOME={data}\0".encode())
+    cwd = f"{library}/steamapps/common/Zexion"
+    links = {proc / "4242" / "cwd": cwd}
+    monkeypatch.setattr(linux_helper.os, "readlink", lambda path: links[path])
+    game = linux_helper.LinuxGame(4242, 1, STAND_IN, None)
+    folder, data_home = linux_helper.game_folders(game, proc)
+    root = proc / "4242" / "root"
+    assert folder == root / cwd.lstrip("/") and data_home == root / data.lstrip("/")
+    assert sprites.workshop_folder(folder) == root / library.lstrip("/") / Path(
+        "steamapps", "workshop", "content", str(ids.STEAM_APP_ID)
+    )
+    # A sprite of each list, put where the game would find it.
+    put(folder / "Files" / "Alt Sprites" / "Nyatu", "coloring.txt", "normal.png")
+    saves = sprites.linux_save_folder(data_home)
+    put(saves / "Mods" / "Local" / "Sprites" / "Mine_Project" / "Content", "coloring.txt")
+    put(saves / "Mods" / "Local" / "Sprites" / "Mine_Project" / "Content", "normal.png")
+    item = put(sprites.workshop_folder(folder) / "7", "coloring.txt", "normal.png")
+    (item / "name.txt").write_bytes(b"Theirs")
+    for name, stored in (
+        ("Nyatu", b"Nyatu"),
+        ("Mine", b"Mine"),
+        ("Theirs", b"\x0a\x07" + bytes(7)),
+    ):
+        assert sprites.find(name, folder, saves, linux=True) == stored
+
+
+def test_the_games_folders_that_cannot_be_told_are_none(monkeypatch, tmp_path: Path) -> None:
+    proc = tmp_path / "proc"
+    (proc / "4242").mkdir(parents=True)  # no environ: nothing of the game's data folder
+    game = linux_helper.LinuxGame(4242, 1, STAND_IN, None)
+
+    def gone(path):
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(linux_helper.os, "readlink", gone)
+    assert linux_helper.game_folders(game, proc) == (None, None)
+    # What readlink says of a folder outside the caller's view is no path to follow.
+    monkeypatch.setattr(linux_helper.os, "readlink", lambda path: "(unreachable)/Zexion")
+    assert linux_helper.game_folders(game, proc) == (None, None)
+
+
+def test_zexion_save_dir_is_the_saves_folder_on_linux_too(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("ZEXION_SAVE_DIR", raising=False)
+    assert sprites.linux_save_folder(None) is None
+    assert sprites.linux_save_folder(tmp_path) == tmp_path / "Gallant Leaf" / "Zexion"
+    monkeypatch.setenv("ZEXION_SAVE_DIR", str(tmp_path / "other"))
+    assert sprites.linux_save_folder(None) == tmp_path / "other"
+    assert sprites.linux_save_folder(tmp_path) == tmp_path / "other"
+
+
 @linux_only
 def test_the_token_is_read_from_the_game_s_view_or_the_hosts(tmp_path: Path) -> None:
     proc = _proc(tmp_path)
@@ -259,11 +329,10 @@ def test_no_token_says_where_it_looked_and_what_to_do(tmp_path: Path) -> None:
 def test_the_linux_config_leaves_null_only_what_the_windows_build_alone_reads() -> None:
     # The helper's watch_* calls reach Game's addresses without a check of their own once
     # configured (helper.cpp's frame checks configured() first), so an address the Linux config
-    # leaves null must be one nothing reads on Linux, or one whose reader skips a null one: the
-    # four of a new game's sprite (newgame.cpp, set_sprite). Read by hand, 2026-11-19: the others
-    # are read only inside `#ifdef _WIN32` (equip.cpp's malloc and free slots, feats.cpp's
-    # patch_ending check, check_steam and hook_steam, translation.cpp's build); the Linux build
-    # has the helper's own malloc and free, the export for the Steam call, and its own string.
+    # leaves null must be one nothing reads on Linux. Read by hand, 2026-11-19: these are read
+    # only inside `#ifdef _WIN32` (equip.cpp's malloc and free slots, feats.cpp's patch_ending
+    # check, check_steam and hook_steam, translation.cpp's build); the Linux build has the
+    # helper's own malloc and free, the export for the Steam call, and its own string.
     root = Path(__file__).resolve().parent.parent
     fields = set(
         re.findall(
@@ -277,10 +346,6 @@ def test_the_linux_config_leaves_null_only_what_the_windows_build_alone_reads() 
         "stats_context",
         "context_init_slot",
         "wstring_new_fn",
-        "sprite_loadout",
-        "sprite_random",
-        "sprite_apply_fn",
-        "sprite_colors",
     }
     assert keys <= fields
 

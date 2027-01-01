@@ -278,6 +278,9 @@ B4_HELPER_SYMBOLS = [
     ("_Z18CopyGameMenuActionP12GameMenuItemi", 0x5CD9B6, 0x17EF, 2),
     ("_Z19ClearGameMenuActionP12GameMenuItemi", 0x5CC912, 0x10A4, 2),
     ("_Z28setGameMessageStringClippingP9SpriteRecii", 0x579D1E, 0x69B, 2),
+    ("gCurrentCustomSprite", 0x12D3D00, 0x78, 1),
+    ("gCustomSpritePreferences", 0x14B3B20, 0x1CC, 1),
+    ("_Z16loadCustomSpritePKcP18CustomSpriteStructc", 0x56134A, 0x24E9, 2),
 ]
 
 
@@ -570,6 +573,8 @@ class LinuxPm(Answering):
         self.connected = True
         self.disconnects = 0
         self.token_path: Path | None = None
+        # The game's folder and data folder (linux_helper.game_folders); None: not to be asked.
+        self.folders: tuple[Path | None, Path | None] | None = None
 
     @property
     def sent(self) -> list[str]:
@@ -578,6 +583,10 @@ class LinuxPm(Answering):
     def disconnect(self) -> None:  # closed, made again on use
         self.connected = False
         self.disconnects += 1
+
+    def game_folders(self) -> tuple[Path | None, Path | None]:
+        assert self.folders is not None, "the game's folders asked for"
+        return self.folders
 
     def alive(self) -> bool:
         return True

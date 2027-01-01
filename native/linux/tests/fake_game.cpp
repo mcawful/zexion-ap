@@ -104,9 +104,10 @@ void draw_frame() asm("_Z13SWHardwareEndP14SpriteWorldRec");
 // The game's state as one object (gGameState, 0x8D0000 bytes here): the parts the helper reads
 // lie in it at the game's own offsets (docs/re/linux.md, "Lookup: targets"), among them the flags
 // at +0xED, the player state at +0x1CD50, the item pool at +0x79E990 and the message slots at
-// +0x8C6B48. Zero but for what main() sets. gPreferences: the weapon strip's gate at +0x1DD.
+// +0x8C6B48. Zero but for what main() sets. gPreferences (the game's size): the weapon strip's
+// gate at +0x1DD, the color preference at +0x218.
 unsigned char gGameState[0x8D0000];
-unsigned char gPreferences[0x200];
+unsigned char gPreferences[0xE70];
 }
 
 // What the stand-in itself reads and writes of gGameState: the player state, the last message
@@ -308,6 +309,18 @@ __attribute__((noinline, used)) void zap_text_link(void*) { asm volatile(""); }
 unsigned char zap_save_games[30 * 0x9408];
 unsigned char zap_saved_randos[30 * 0x908];
 extern "C" void* SteamInternal_ContextInit(void* context);  // the stub library's (or the helper's)
+// A new game's sprite (native/src/newgame.cpp): the loadout in use (gCurrentCustomSprite),
+// CHANGE SPRITE's preferences (its RANDOM flag at +0x31) and its apply, which answers as the
+// game's does (docs/re/linux.md, "The player's sprite"): the standard look for an empty name,
+// DEFAULT or a coloring.txt that doesn't convert ("BrokenColors" here), nothing for the sprite
+// already on, else the sprite, with its colors in the preference (gPreferences + 0x218) and true.
+// "NoSheet" goes on with no sheet, as for a normal.png the game can't load. A pack's colors are
+// 63 down, the player's own Natu colors 20 up; each call's name and magnus are noted.
+unsigned char zap_loadout[0x78] asm("gCurrentCustomSprite");
+unsigned char zap_sprite_prefs[0x1CC] asm("gCustomSpritePreferences");
+struct CustomSpriteStruct;
+bool zap_load_sprite(const char*, CustomSpriteStruct*,
+                     char) asm("_Z16loadCustomSpritePKcP18CustomSpriteStructc");
 int zap_achievements;
 unsigned char zap_achieve;
 bool zap_set_achievement(void*, const char*) {
@@ -353,6 +366,36 @@ int zap_gl_uploads;
 unsigned zap_bound;
 unsigned char zap_no_texture;  // set: texture 7 is gone (glIsTexture false), nothing painted
 int zap_max_level = 1000;      // texture 7's GL_TEXTURE_MAX_LEVEL, the helper's mark
+int zap_sprite_picks;
+char zap_sprite_names[4][33];
+int zap_sprite_magnus;
+__attribute__((noinline, used)) bool zap_load_sprite(const char* name, CustomSpriteStruct* into,
+                                                      char magnus) {
+    auto* loadout = reinterpret_cast<unsigned char*>(into);
+    std::strncpy(zap_sprite_names[zap_sprite_picks++ % 4], name, 32);
+    zap_sprite_magnus = magnus;
+    unsigned char* colors = gPreferences + 0x218;
+    void* sheet = zap_texture_record;
+    const bool standard = name[0] == '\0' || std::strncmp(name, "DEFA", 4) == 0;
+    if (!standard && loadout[0x38] != 0 && loadout[0x48] != 0 &&
+        std::strncmp(reinterpret_cast<char*>(loadout), name, 32) == 0) {
+        return false;
+    }
+    if (standard || std::strcmp(name, "BrokenColors") == 0) {
+        if (loadout[0x38] != 0) {
+            for (int i = 0; i < 16; ++i) colors[i] = static_cast<unsigned char>(i + 20);
+            std::memcpy(zap_world + 0x40, &sheet, sizeof sheet);
+            loadout[0x38] = loadout[0x48] = 0;
+        }
+        return false;
+    }
+    std::strncpy(reinterpret_cast<char*>(loadout), name, 32);
+    loadout[0x38] = loadout[0x48] = 1;
+    for (int i = 0; i < 16; ++i) colors[i] = static_cast<unsigned char>(63 - i);
+    if (std::strcmp(name, "NoSheet") == 0) sheet = nullptr;
+    std::memcpy(zap_world + 0x40, &sheet, sizeof sheet);
+    return true;
+}
 #pragma GCC visibility push(default)  // exported: the helper's dlsym finds them
 void glBindTexture(unsigned, unsigned texture) { zap_bound = texture; }
 void glTexParameteri(unsigned, unsigned name, int value) {

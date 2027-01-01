@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import struct
 from pathlib import Path
 
@@ -54,6 +55,37 @@ def test_a_local_folder_the_game_would_not_list_or_load_is_not_matched(
     installed.local(folder, files)
     for asked in (folder, folder.removesuffix("_Project")):
         assert find(installed, asked) is None
+
+
+@pytest.mark.parametrize("folder", ["Hero_project", "Hero_PROJECT", "Hero_Project"])
+def test_where_case_matters_only_the_games_spelling_of_a_local_folder_is_taken(
+    installed, folder
+) -> None:
+    # Windows opens "<name>_Project" whatever the folder's case; Linux only that spelling.
+    installed.local(folder)
+    assert find(installed, "hero") == b"Hero"
+    linux = sprites.find("hero", installed.game, installed.save, linux=True)
+    assert linux == (b"Hero" if folder == "Hero_Project" else None)
+
+
+def test_a_read_only_coloring_txt_keeps_a_local_sprite_from_the_linux_game(installed):
+    coloring = installed.local("Hero_Project") / "coloring.txt"
+    coloring.chmod(0o444)
+    if os.access(coloring, os.W_OK):
+        pytest.skip("this user writes a read-only file")
+    assert sprites.find("Hero", installed.game, installed.save) == b"Hero"
+    with pytest.raises(sprites.BadSprite, match="read-only"):
+        sprites.find("Hero", installed.game, installed.save, linux=True)
+    coloring.chmod(0o644)
+    assert sprites.find("Hero", installed.game, installed.save, linux=True) == b"Hero"
+
+
+def test_a_local_sprite_in_a_folder_of_another_case_is_not_one_on_linux(installed) -> None:
+    content = installed.local("Hero_Project")
+    content.rename(content.with_name("content"))
+    if (content / "coloring.txt").is_file():
+        pytest.skip("this file system takes either case")
+    assert sprites.find("Hero", installed.game, installed.save, linux=True) is None
 
 
 def test_a_workshop_sprite_is_stored_as_its_item_id(installed) -> None:
