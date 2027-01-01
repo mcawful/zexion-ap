@@ -236,7 +236,7 @@ How the helper works: [`native/README.md`](../native/README.md).
   game's `SDL_GL_SwapWindow` call from `SWHardwareEnd`, which the preloaded library defines in
   SDL's place.
 - **B1**: Zexion 1.20 (Steam build 23943567), the build the released mod supports and every
-  in-game run so far was on. **B4**: Zexion 1.22 (Steam build 27802344), the build the
+  in-game run before 2026-12-31 was on. **B4**: Zexion 1.22 (Steam build 27802344), the build the
   sources know on Windows, first run in the game on 2026-12-31 ([`docs/re/builds.md`](re/builds.md),
   "B4 in the game").
 - **Working in game (date, B1)**: ran in the real game on that date and build and did the right
@@ -376,9 +376,11 @@ evidence are in the part of [`native/README.md`](../native/README.md) or the
   fits together", "The seed copies in the save folder"; `docs/re/save-format.md`, "The helpers keep
   the file of each seed a save uses here"). Linux's own writing of the copies, Linux to Windows
   and a Steam Deck's sync: not run.
-- The Windows helper's own scan of the game's addresses, so a first start needs no client: not
-  run in game (stand-in tests and an offline exe copy only: "How it fits together", "The helper's
-  own addresses").
+- The Windows helper's own scan of the game's addresses, so a first start needs no client: on
+  B4 it ran with no client on 2026-12-31, on a PC a client had run on before, and drew the title
+  lines ("How it fits together", "The helper's own addresses"). Not run: a PC no client has
+  ever run on, and the text window's repair, the Feats guard and the map markers from the scan
+  alone.
 
 ## Platforms
 

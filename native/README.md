@@ -186,10 +186,11 @@ the addresses (97 on B4, 95 on B1), at the RVAs the client's `locate_all` finds
 (`tests/test_native_scan.py`, with `ZEXION_EXE` naming the copy: skipped where there is none, so
 never in CI), and the rules' cases run on synthetic code in CI: exactly once, none, overlapping
 matches, wildcards, both kinds, the addend, disagreeing patterns, the ends of the code, texts the
-helper cannot read, an unknown build. **Not run in the game**: the helper configuring itself from
-its scan on a PC with no client's files, and the title lines, the text window's repair, the
-Feats guard and the map markers running from it, are stand-in tests only (the hook-test build
-checks `hello`'s fields).
+helper cannot read, an unknown build. **In the game:** on B4, 2026-12-31, with no client, on a
+PC a client had run on before, the helper configured itself from its scan and drew the title
+lines (`docs/re/builds.md`, "B4 in the game"). **Not run**: a PC no client has ever run on, and
+the text window's repair, the Feats guard and the map markers running from the scan alone, which
+are stand-in tests only (the hook-test build checks `hello`'s fields).
 
 ### The frame call
 
