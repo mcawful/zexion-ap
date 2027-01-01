@@ -313,7 +313,7 @@ TARGETS = (
         rip("44 88 0D ?? ?? ?? ?? 84 D2 79 04 32 C0 EB 54 41 80 F9 08", 3, 7),
         rip("0F B6 05 ?? ?? ?? ?? 38 87 93 00 00 00 7E 04 FE C0", 3, 7),
     )),
-    Target("keys_branch", "the pause screen's jne past its KEYS panel when flag 39 is set (75 35)", {"B4": 0x1D0DF7}, (
+    Target("keys_branch", "the pause screen's jne to its KEYS panel's code, taken when flag 39 is set (75 35)", {"B4": 0x1D0DF7}, (
         at("80 3D ?? ?? ?? ?? 00 ?? 35 80 BB A9 10 00 00 00 75 2C 80 BB AA 10 00 00 00 75 23", 0x7),
         rip("4C 8D 0D ?? ?? ?? ?? 0F B6 0D ?? ?? ?? ?? 4C 8B 05 ?? ?? ?? ?? 48 89 B4 24 ?? ?? ?? ?? 4C 89 74 24 ??", 3, 7, 0xB7),
     )),

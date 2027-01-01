@@ -137,11 +137,16 @@ constexpr ptrdiff_t kGlyphs = 0x228;
 // The fields every drawn object shares: glyphs, widgets, item objects (docs/re/memory.md, "The
 // game-mode panel", "Live item objects").
 namespace sprite {
-// Entries of `palette_table`, the objects a sprite's +0x198 and +0x1A0 name: 65 on Linux B1
-// (gSpriteDrawProcs, 0x208 bytes: docs/re/linux.md, `palette_table`). On Windows the same size
-// is an assumption, not measured: AssistLock::restore (menu.cpp) is the only reader that uses it
-// as a bound, and a number past it keeps the pointer saved at install.
+// Entries of `palette_table`, the objects a sprite's +0x198 and +0x1A0 name: 68 on Windows B4,
+// 65 on B1, both read from the code that fills it (docs/re/memory.md, "The palette table"), and on
+// Linux B1 (gSpriteDrawProcs, 0x208 bytes: docs/re/linux.md, `palette_table`). B4 appends 65 to 67
+// to B1's 65, which keep their numbers. A number past the table is read from nowhere: looks.cpp
+// refuses that look, and AssistLock::restore (menu.cpp) keeps the pointer saved at install.
+#ifdef _WIN32
+constexpr int kPaletteCount = 68;
+#else
 constexpr int kPaletteCount = 65;
+#endif
 constexpr ptrdiff_t kTemplate = 0x30;  // the definition's template, null for none
 constexpr ptrdiff_t kX = 0x40, kY = 0x48;  // doubles, pixels
 constexpr ptrdiff_t kTint = 0x68;

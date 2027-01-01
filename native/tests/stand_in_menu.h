@@ -173,7 +173,7 @@ struct OptionsMenu {
     BYTE palette_objects[2][16] = {};
     // The palette table by number, as the game's: 0 the locked look's, 26 the menu's own; the
     // rest empty, so a lookup reads the table and nothing past it.
-    BYTE* palettes[65] = {palette_objects[0]};
+    BYTE* palettes[zap::sprite::kPaletteCount] = {palette_objects[0]};
 
     zap::GameAddresses addresses() {
         zap::GameAddresses a;

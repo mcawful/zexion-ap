@@ -537,25 +537,22 @@ void test_the_cursor_name_in_a_translation() {
     stand_in::reset_translation();
 }
 
-// The item update's write of an on-screen item's square as on B1 (mapmarks.h).
+// The item update's write of an on-screen item's square as on B4 (mapmarks.h).
 constexpr BYTE kSeenGame[zap::kSeenMarkerSize] = ZAP_SEEN_MARKER_GAME;
 
-// The write run on its own: run(value, id, out) sets dl = value, r9 = id and r14 so that the
-// store (its disp32 the game's, in both) lands on *out (rcx 0), runs the 50 bytes, and returns
-// r9 as they leave it.
-//   mov r11, r14; mov r14, r8; sub r14, disp32; mov r9, rdx; mov rdx, rcx; xor ecx, ecx;
-//   mov al, 0x77; <the write>; mov rax, r9; mov r14, r11; ret
+// The write run on its own: run(value, id, out) sets dl = value and r9 = id (rcx 0, r8 `out`, so
+// that the store `mov [rcx+r8], al` lands on *out), runs the 46 bytes, and returns r9 as they
+// leave it.
+//   mov r9, rdx; mov rdx, rcx; xor ecx, ecx; mov al, 0x77; <the write>; mov rax, r9; ret
 // No stack is touched, so it needs no unwind information.
 class Runner {
 public:
     explicit Runner(const BYTE (&write)[zap::kSeenMarkerSize]) {
         page_ = static_cast<BYTE*>(
             VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-        const BYTE before[] = {0x4D, 0x89, 0xF3, 0x4D, 0x89, 0xC6, 0x49, 0x81, 0xEE, 0, 0, 0,
-                               0,    0x49, 0x89, 0xD1, 0x48, 0x89, 0xCA, 0x31, 0xC9, 0xB0, 0x77};
-        const BYTE after[] = {0x4C, 0x89, 0xC8, 0x4D, 0x89, 0xDE, 0xC3};
+        const BYTE before[] = {0x49, 0x89, 0xD1, 0x48, 0x89, 0xCA, 0x31, 0xC9, 0xB0, 0x77};
+        const BYTE after[] = {0x4C, 0x89, 0xC8, 0xC3};
         std::memcpy(page_, before, sizeof(before));
-        std::memcpy(page_ + 9, kSeenGame + 46, 4);  // the store's disp32
         std::memcpy(page_ + sizeof(before), write, zap::kSeenMarkerSize);
         std::memcpy(page_ + sizeof(before) + zap::kSeenMarkerSize, after, sizeof(after));
         FlushInstructionCache(GetCurrentProcess(), page_, 4096);
@@ -575,7 +572,7 @@ private:
 void test_the_seen_marker_runs_as_the_games() {
     BYTE ours[zap::kSeenMarkerSize] = {};
     check(zap::seen_marker_patch(kSeenGame, ours), "built from the game's bytes");
-    check(std::memcmp(ours + 35, kSeenGame + 42, 8) == 0, "the game's store, as it is");
+    check(std::memcmp(ours + 35, kSeenGame + 42, 4) == 0, "the game's store, as it is");
     const Runner game(kSeenGame), patched(ours);
     int differ = 0, wrong = 0;
     for (int value = 0; value < 256; ++value) {
@@ -605,7 +602,7 @@ void test_the_seen_marker_runs_as_the_games() {
 
 void test_the_seen_marker_refuses_other_bytes() {
     BYTE game[zap::kSeenMarkerSize], out[zap::kSeenMarkerSize] = {};
-    for (size_t i = 0; i < 46; ++i) {
+    for (size_t i = 0; i < zap::kSeenMarkerSize; ++i) {
         std::memcpy(game, kSeenGame, sizeof(game));
         game[i] ^= 0x01;
         if (zap::seen_marker_patch(game, out)) {
@@ -613,9 +610,6 @@ void test_the_seen_marker_refuses_other_bytes() {
             break;
         }
     }
-    std::memcpy(game, kSeenGame, sizeof(game));
-    game[47] = 0x12;  // another grid: the store copied as it is
-    check(zap::seen_marker_patch(game, out) && out[35 + 5] == 0x12, "the store's disp32 kept");
 }
 
 void test_the_seen_marker_patched_and_put_back() {

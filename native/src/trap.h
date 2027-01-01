@@ -51,25 +51,25 @@ constexpr Sound kContactSound = {26, 1.0f, 8, 16};
 constexpr Sound kWaveSound = {82, 1.0f, 8, 16};
 constexpr float kPitch = -1.0f;
 
-// AILMENTS left out while a trap's timer runs. The per-frame player update (0x1CC5C4 to
-// 0x1CC661 on B1) tests the AILMENTS word twice for each timer: at 1 (REDUCED) the disruption
-// counts down 3 a frame and the disorientation is cut to 60, at 2 (IMMUNE) each is set to 0.
-// Each test ends in a `jne` (75) past what it does; the patch makes each a `jmp` (EB), so the
-// timer counts down as at NORMAL. Two patches, one per timer (`ailments_hit_code` and
+// AILMENTS left out while a trap's timer runs. The per-frame player update (0x229ADA to
+// 0x229B77 on Windows B4) tests the AILMENTS word twice for each timer: at 1 (REDUCED) the
+// disruption counts down 3 a frame and the disorientation is cut to 60, at 2 (IMMUNE) each is set
+// to 0. Each test ends in a `jne` (75) past what it does; the patch makes each a `jmp` (EB), so
+// the timer counts down as at NORMAL. Two patches, one per timer (`ailments_hit_code` and
 // `ailments_wave_code`), each from its first test's load of the word to its second test's jump.
-// The bytes it checks are B1's but the loads' 32-bit displacements, which the helper checks
+// The bytes it checks are B4's but the loads' 32-bit displacements, which the helper checks
 // lead to the configured `ailments` instead (trap.cpp, ailments_reads). The Linux build's
 // unoptimized code has the same tests in another shape (`weaponCool`, 0x507FCB and 0x50805B:
 // docs/re/linux.md, `ailments_hit_code`, `ailments_wave_code`).
 struct Jumps {
     size_t first, second;  // the two jne's opcode bytes
-    size_t loads[2];       // each `movzx ecx|eax, word [rip+d]` of AILMENTS (0F B7 0D|05 d32)
+    size_t loads[2];       // each `movzx r32, word [rip+d]` of AILMENTS (0F B7 /r d32)
 };
 #ifdef _WIN32
-constexpr size_t kHitPatchSize = 0x2B;   // 0x1CC5C4 to 0x1CC5EE
-constexpr size_t kWavePatchSize = 0x2C;  // 0x1CC62C to 0x1CC657
-constexpr Jumps kHitJumps = {0x0B, 0x29, {0x00, 0x1A}};
-constexpr Jumps kWaveJumps = {0x0B, 0x2A, {0x00, 0x1F}};
+constexpr size_t kHitPatchSize = 0x2A;   // 0x229ADA to 0x229B04
+constexpr size_t kWavePatchSize = 0x29;  // 0x229B4E to 0x229B77
+constexpr Jumps kHitJumps = {0x0B, 0x28, {0x00, 0x18}};
+constexpr Jumps kWaveJumps = {0x0B, 0x27, {0x00, 0x1C}};
 #else
 constexpr size_t kHitPatchSize = 0x35;   // 0x507FCB to 0x507FFF
 constexpr size_t kWavePatchSize = 0x38;  // 0x50805B to 0x508092

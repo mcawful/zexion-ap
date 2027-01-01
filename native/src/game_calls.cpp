@@ -1555,7 +1555,7 @@ void Game::watch_ap_items() {
     // OpenGL): the records are restyled only while the logos are in the texture the game draws
     // from (painted below, a frame call before), else the stand-ins would draw their frames,
     // empty in the game's art. Unpainted, they look and read as the game's own.
-    restyle = world && ap_items_.logo_shown(at_.sprite_texture);
+    restyle = world && ap_items_.logo_shown(at_.sprite_texture, gl_, texture_check_);
 #endif
     // One read of the item pool a frame, shared by naming and dressing (world only).
     BYTE* base = ItemLooks::item_frame_base(at_);

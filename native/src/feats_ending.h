@@ -1,5 +1,6 @@
-// The ending's patch, which both builds make (feats_win.cpp, feats_linux.cpp): the stores and
-// the jump around the join, as traced on B1 (docs/re/memory.md, "Feats and achievements").
+// The ending's patch, which both builds make (feats_win.cpp, feats_linux.cpp): a store of flag
+// 251 and a jump to the join (docs/re/memory.md, "Feats and achievements"). What each build
+// checks at the call and the join is in its own file: Windows B4's and Linux B1's differ.
 #pragma once
 
 #include <cstdint>
@@ -9,10 +10,6 @@
 
 namespace zap::feats_ending {
 
-// The code around the ending's join, as traced on B1 (docs/re/memory.md, "Feats and
-// achievements"): `call [rip+slot]` then `mov rdx, [rip+...]` at the call; `mov byte [rip+flag
-// 251], 1` just before the join, `movsxd rdx, [rip+...]` at it, and `mov byte [rip+flag 250], 1`
-// 0x11 bytes after it.
 inline constexpr ptrdiff_t kMaxStretch = 0x1000;  // the join lies after the call, within the routine
 inline constexpr BYTE kStoreByte[] = {0xC6, 0x05};  // mov byte [rip+rel32], imm8: 7 bytes
 inline constexpr size_t kStoreSize = 7;

@@ -1874,11 +1874,11 @@ void in_play_since(zap::Game& game, uint64_t now) { game.note_play(now - 1000); 
 // The stand-in's AILMENTS tests, each jne as the game has it (75) or patched (EB).
 bool hit_jumps_are(BYTE opcode) {
     return code_byte(g_ailments_hit_code, 0x0B) == opcode &&
-           code_byte(g_ailments_hit_code, 0x29) == opcode;
+           code_byte(g_ailments_hit_code, 0x28) == opcode;
 }
 bool wave_jumps_are(BYTE opcode) {
     return code_byte(g_ailments_wave_code, 0x0B) == opcode &&
-           code_byte(g_ailments_wave_code, 0x2A) == opcode;
+           code_byte(g_ailments_wave_code, 0x27) == opcode;
 }
 
 // Frame calls as dllmain.cpp makes them (pump_traps, then pump_popups) until the next popup is

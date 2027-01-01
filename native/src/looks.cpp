@@ -18,7 +18,6 @@ constexpr int kStandInPalette = kStandInOwnPalette;  // Scrap Energy's and Scrap
 // display option (docs/re/memory.md, "Other players' items").
 constexpr int kOwnPalette = 26;
 constexpr int32_t kOwnStyle = 34;
-constexpr int kPalettes = 65;       // the table's filled entries in a live B1 game, 0 to 64
 constexpr int kScanFrames = 30;     // frames between scans of the general pool
 constexpr int16_t kMarkerFirstState = 8210;  // type 1146's first state (Enemies, B1)
 // Type 2026's first state (Enemies, B1): the general object that draws the item in a
@@ -76,7 +75,7 @@ bool look_of(const BYTE* palette_table, const BYTE* records, int item, int64_t c
         palette = static_cast<int8_t>(r[record::kPalette]);
     }
     if (ticks <= 0 || frames <= 0 || first < 0 || first + frames > count || palette < 0 ||
-        palette >= kPalettes) {
+        palette >= sprite::kPaletteCount) {
         return false;
     }
     out.palette_object = pointer_at(palette_table, palette * 8);

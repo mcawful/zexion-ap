@@ -18,15 +18,17 @@ using namespace feats_ending;
 
 constexpr BYTE kCallIndirect[] = {0xFF, 0x15};  // call [rip+rel32]: 6 bytes
 constexpr ptrdiff_t kCallSize = 6;
-constexpr BYTE kMovRdx[] = {0x48, 0x8B, 0x15};
-constexpr BYTE kMovsxdRdx[] = {0x48, 0x63, 0x15};
-constexpr ptrdiff_t kFlag250Store = 0x11;  // from the join
+constexpr BYTE kLeaRdx[] = {0x48, 0x8D, 0x15};  // lea rdx, [rip+rel32]: 7 bytes
+constexpr size_t kLeaSize = 7;
+// The ending's join, as traced on B4 (docs/re/memory.md, "The helper's patches on B4"):
+// `mov byte [rip+flag 251], 1` just before it, `xorps xmm0, xmm0` at it, and
+// `mov byte [rip+flag 250], 1` right after.
+constexpr BYTE kXorps[] = {0x0F, 0x57, 0xC0};
+constexpr ptrdiff_t kFlag250Store = 3;  // from the join
 
 // The stats context's init function loads this interface's name within its first bytes.
 constexpr char kStatsInterface[] = "STEAMUSERSTATS_INTERFACE_VERSION";
 constexpr size_t kInitScan = 32;
-constexpr BYTE kLeaRdx[] = {0x48, 0x8D, 0x15};  // lea rdx, [rip+rel32]: 7 bytes
-constexpr size_t kLeaSize = 7;
 
 // The stub's two pages (feats.h): code, then data, adjacent.
 constexpr size_t kPage = 0x1000;
@@ -59,10 +61,10 @@ void FeatsGuard::patch_ending(const GameAddresses& a) {
         return;
     }
     if (ending_patched_ && site == site_ && std::memcmp(now, written_, sizeof(now)) == 0) return;
-    // The call as traced: through the configured import slot, then the mov after it.
+    // The call as traced: through the configured import slot, then the lea after it.
     if (std::memcmp(now, kCallIndirect, sizeof(kCallIndirect)) != 0 ||
         site + kCallSize + field<int32_t>(now, 2) != a.context_init_slot ||
-        std::memcmp(now + kCallSize, kMovRdx, sizeof(kMovRdx)) != 0) {
+        std::memcmp(now + kCallSize, kLeaRdx, sizeof(kLeaRdx)) != 0) {
         ending_error_ = "the ending's call reads otherwise";
         return;
     }
@@ -77,7 +79,7 @@ void FeatsGuard::patch_ending(const GameAddresses& a) {
     BYTE* flag251 = a.flags + flag::kFeat;
     const BYTE* at_join = around + kStoreSize;
     if (store_target(join - kStoreSize, around, 1) != flag251 ||
-        std::memcmp(at_join, kMovsxdRdx, sizeof(kMovsxdRdx)) != 0 ||
+        std::memcmp(at_join, kXorps, sizeof(kXorps)) != 0 ||
         store_target(join + kFlag250Store, at_join + kFlag250Store, 1) != flag250) {
         ending_error_ = "the ending's join reads otherwise";
         return;

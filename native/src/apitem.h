@@ -52,6 +52,15 @@ constexpr size_t kItemNameMax = 49;  // the record's 50 bytes, NUL-terminated
 constexpr int font_x(uint8_t code) { return (code % 16) * 8; }
 constexpr int font_y(uint8_t code) { return 976 + (code / 16) * 8; }
 
+// Whether the game replaces its sprite texture while it runs: B4 makes it anew for a custom sprite
+// or without one, often under the GL name it had (docs/re/memory.md, "The sprite texture's free
+// places"). Not B1, the Linux helper's build.
+#ifdef _WIN32
+constexpr bool kTextureRebuilt = true;
+#else
+constexpr bool kTextureRebuilt = false;
+#endif
+
 // The OpenGL 1.1 functions the painting uses, taken from opengl32.dll (the Linux build's
 // libGL.so.1, by dlsym) or a test's fakes.
 struct GlFunctions {
@@ -66,9 +75,13 @@ struct GlFunctions {
     void(WINAPI* GetTexImage)(unsigned target, int level, unsigned format, unsigned type,
                               void* pixels) = nullptr;
     unsigned char(WINAPI* IsTexture)(unsigned texture) = nullptr;
+    // For the mark TextureCheck leaves where kTextureRebuilt.
+    void(WINAPI* TexParameteri)(unsigned target, unsigned name, int value) = nullptr;
+    void(WINAPI* GetTexParameteriv)(unsigned target, unsigned name, int* value) = nullptr;
     bool loaded() const {
         return BindTexture && GetIntegerv && GetTexLevelParameteriv && PixelStorei &&
-               TexSubImage2D && GetError && GetTexImage && IsTexture;
+               TexSubImage2D && GetError && GetTexImage && IsTexture &&
+               (!kTextureRebuilt || (TexParameteri && GetTexParameteriv));
     }
 };
 
@@ -100,8 +113,16 @@ GlFunctions load_gl();
 // game's art where Sprites.png has it, and the alpha of the font and the item frames, against
 // which each place is checked before the first paint. One unreadable or not as the PNG is read
 // up to 3 times, 5 s apart (it may still be loading), then not until the texture changes.
+// Where the game rebuilds its texture (kTextureRebuilt), the texture read is marked (its
+// GL_TEXTURE_MAX_LEVEL, which changes nothing drawn), so that a new one under its name is told
+// from it: a few GL calls each time a painter asks, and no readback until there is one.
 class TextureCheck {
 public:
+    // Game thread. A number for the texture now under GL name `texture`, 0 for none: another for
+    // another name, and where kTextureRebuilt another for a new texture under the same name.
+    // Painters keep the number of what they painted.
+    uint64_t generation(unsigned texture, const GlFunctions& gl);
+
     // Game thread, inside on_texture: whether the w x h place at (x, y) is blank as read, or
     // already the helper's (`ours(px, py)`: where the helper's pixels are opaque).
     template <typename Ours>
@@ -119,22 +140,25 @@ public:
 
 private:
     bool ready(unsigned texture, const GlFunctions& gl);
+    void look(unsigned texture, const GlFunctions& gl);  // with `texture` bound
     void read(const GlFunctions& gl);
     static bool kept(int x, int y, int w, int h);
     uint8_t alpha(int x, int y) const;
 
-    unsigned texture_ = 0;  // the texture last read
-    bool good_ = false;     // read, with the game's art where expected
+    unsigned texture_ = 0;  // the name of the texture last seen
+    uint64_t generation_ = 0;
+    bool marked_ = false;  // it took the mark (kTextureRebuilt)
+    bool good_ = false;    // read, with the game's art where expected
     int tries_ = 0;
     uint64_t tried_ms_ = 0;
-    std::vector<uint8_t> alpha_;  // the kept rectangle's alpha, as read
+    std::vector<uint8_t> alpha_;  // the kept rectangles' alpha, as read
 };
 
 // A pixel's color: '#' white, or the logo's (k outline; r y g b p o circles); false otherwise.
 bool glyph_rgb(char c, uint8_t (&rgb)[3]);
 
 // An 8 x 8 font glyph painted into a slot empty in the game's art (the logo glyph, the padlock,
-// the disk glyphs), or an image in the texture check's kept rectangle (pause.h, files.h). Painted
+// the disk glyphs), or an image in a rectangle the texture check keeps (pause.h, files.h). Painted
 // while wanted, again now and then and on a texture change; cleared when no longer wanted.
 class FontGlyph {
 public:
@@ -148,7 +172,7 @@ public:
     // Game thread (the GL context current); `texture_holder` holds the sprite data's pointer.
     void paint(BYTE* texture_holder, const GlFunctions& gl, TextureCheck& check);
     void clear(BYTE* texture_holder, const GlFunctions& gl, TextureCheck& check);
-    bool painted() const { return painted_ != 0; }
+    bool painted() const { return painted_in_ != 0; }
     // How far toward white the image is painted (0 to 255); a change is painted at once (files.h).
     void set_white(int level) { white_ = level < 0 ? 0 : level > 255 ? 255 : level; }
 
@@ -165,8 +189,8 @@ private:
     }
     int x_, y_, w_, h_;
     const char* rows_;  // h_ NUL-terminated strings of w_, back to back
-    unsigned painted_ = 0;
-    unsigned failed_ = 0;  // a texture it could not paint into: tried again only now and then
+    uint64_t painted_in_ = 0;  // the texture painted (TextureCheck::generation), 0 none
+    uint64_t failed_in_ = 0;   // one it could not paint into: tried again only now and then
     int frames_to_paint_ = 0;
     int white_ = 0, painted_white_ = 0;
 };
@@ -253,8 +277,8 @@ public:
 
     bool restyled() const { return records_[0] != nullptr || records_[1] != nullptr; }
     unsigned painted_texture() const { return painted_; }
-    // Whether the logos are painted into the texture [texture_holder] names now.
-    bool logo_shown(BYTE* texture_holder) const;
+    // Game thread: whether the logos are painted into the texture [texture_holder] names now.
+    bool logo_shown(BYTE* texture_holder, const GlFunctions& gl, TextureCheck& check) const;
 
 private:
     // Paints (or clears) the logos and the glyph where the texture check allows. `arrow_only`:
@@ -267,7 +291,9 @@ private:
     std::map<int, Label> labels_;
     BYTE* records_[kStandInCount] = {};
     FontGlyph glyph_{kApItemGlyph, kApItemRows};
-    unsigned painted_ = 0;
+    unsigned painted_ = 0;      // the name of the texture painted, 0 none
+    uint64_t painted_in_ = 0;   // and which texture that was (TextureCheck::generation)
+    uint64_t seen_ = 0;         // the texture there at the last paint
     int frames_to_paint_ = 0;
     int arrow_phase_ = 0;
 };

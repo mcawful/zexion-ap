@@ -11,8 +11,7 @@ Everything here comes from reverse engineering, hence the evidence rules below.
 build is not checked), and the released mod supports 1.20 only. 3.0.0, for 1.21 only, is in
 progress: on `develop` the world's data and logic, the client's and the Windows helper's known
 build and their byte patterns are 1.21's (B4), with Scavenger Mode as a Custom option, and the
-Windows helper hooks `SDL3.dll`; the helper's byte constants at five code sites are still B1's, so
-it refuses those patches on B4
+Windows helper hooks `SDL3.dll`; its code patches are in B4's bytes
 ([`docs/re/memory.md`](docs/re/memory.md), "The helper's patches on B4"), and the Linux helper is
 still B1's. Everything on B4 was read offline and **nothing has run on 1.21**, so `develop` is not
 ready to release. Releases (the version: "Releases and versions") are
