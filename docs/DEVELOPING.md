@@ -30,8 +30,7 @@ again on 2027-01-01 ([`docs/re/builds.md`](re/builds.md), "B4 in the game": what
 covered, and what they did not). On Linux, `develop`'s helper and client know 1.22's build alone
 too (its addresses from its own symbol table), and a 1.20 game is told to update or to use 2.0.0:
 **nothing has run in the game on Linux 1.22** (read from the binary and tried on stand-ins only,
-[`docs/re/linux.md`](re/linux.md), "Linux 1.22"), and a new game there gets no chosen sprite
-yet.
+[`docs/re/linux.md`](re/linux.md), "Linux 1.22"), a new game's chosen sprite among it.
 
 **2.0.0**, released 2026-12-05, added, on top of 1.2.0, the mod for Linux and the Steam Deck (the
 Linux helper, `libzexion_ap.so`: "Platforms"); the Windows helper's own scan of the
@@ -152,8 +151,12 @@ worlds/zexion/ → generation → slot data → client
   the client sends `DEFAULT`, the game's name for its standard look: with no line the new game
   would take the sprite the game last had on, which for ARCHIPELAGO is the last loaded save's,
   not CHANGE SPRITE's saved choice. Only a name that gets the standard look this way is said,
-  once. The Linux helper sets no sprite yet: nothing is set there, and a seed that names one is
-  told so once. The first build, which wrote the name into the game's loadout itself, ran
+  once. On Linux it is the same: the helper calls the game's own pick, and the client looks in
+  the folders the running game itself uses (its working directory, and its data folder as its own
+  environment names it, `ZEXION_SAVE_DIR` still overriding the saves' folder; the Workshop's in
+  the game's library), taking a local sprite's folder only with `_Project` spelled as the game
+  opens it ([`docs/re/linux.md`](re/linux.md), "The player's sprite"): **not run in the game
+  there**. On Windows, the first build, which wrote the name into the game's loadout itself, ran
   in the game on 2027-01-01 and drew Hunter X in the wrong colors. With the call of the game's
   pick, new saves as Nyatu, as Hunter X and with the default look started in their own colors
   later that day ([`docs/re/builds.md`](re/builds.md), "B4 in the game"). Not run: putting back
@@ -394,8 +397,8 @@ evidence are in the part of [`native/README.md`](../native/README.md) or the
 ## Platforms
 
 The mod is for both of the game's builds: Windows, and the native Linux build (below), with a
-helper of its own that runs every part of the Windows helper's but unloading and a new game's
-sprite (not yet), run in the game, on 1.20's Linux build, on
+helper of its own that runs every part of the Windows helper's but unloading (a new game's
+sprite has not run in the game there), run in the game, on 1.20's Linux build, on
 2026-11-18 and 2026-11-19 (what ran, and what has not yet: below; run 3 (2026-11-20) then checked,
 in the game, the attach with the socket's token, the look's gate on the client's seed (#162), the
 file select's fixes, DeathLink's death count and the client's seed file and labels, and a release's
@@ -460,8 +463,8 @@ there is:
   the client's items with their popups, scrap's drops and Energy Shields, deals DeathLink's
   deaths, names Intel Chips, locks ASSIST, with the Windows helper's own `Game`
   (`native/src/game_calls.h`, built for both through `native/src/platform.h` and the Linux parts
-  of the memory layer; it runs every part but unloading and a new game's sprite), shows other
-  players' items as
+  of the memory layer; it runs every part but unloading; a new game's sprite has run on stand-ins
+  only), shows other players' items as
   Archipelago items (on the map too), sets off traps, shows its text in a translation's font, and
   runs the OS Install Disks goal (its count, this world's own disks counted at their pickup with
   no client, and RETURN HOME); it keeps the seeds' files (under `$XDG_DATA_HOME`) and, with no

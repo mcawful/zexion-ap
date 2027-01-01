@@ -593,8 +593,8 @@ class PlayerSprite(TextChoice):
     of your own. Put a name of only digits, or yes, no, on, off, true or false, in quotes. CHANGE
     SPRITE's random choice is passed over for the new save and left as you had it. CHANGE SPRITE
     works as ever in the game, but a change made there is currently lost at the next save, teleport
-    or load, which put back the save's first sprite (the game's own bug, with the mod or without).
-    Does nothing on Linux or the Steam Deck, where the game has no sprites to choose."""
+    or load, which put back the save's first sprite (the game's own bug, with the mod or
+    without)."""
 
     display_name = "Player Sprite"
     option_default = 0

@@ -117,7 +117,8 @@ folder on Windows; on Linux and macOS it is `.venv/bin/`, in every command in th
 supports the game's Windows and Linux builds. The Windows helper, `client/process.py` (the Windows
 API) and the live tools `memscan.py` and `helper.py load` and `unload` are Windows-only. The
 client also runs against the game's Linux build, which has a helper of its own that runs every
-part of the Windows helper's but unloading and a new game's sprite (not yet), and so do `grant.py`,
+part of the Windows helper's but unloading (a new game's sprite not yet run in the game there),
+and so do `grant.py`,
 `check_patterns.py --live` and `helper.py status`. What has run in the game there and what has not:
 [`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Platforms".
 
@@ -200,7 +201,7 @@ Nothing in `tests/` needs the game, and CI never runs it.
   "Getting in"; `ZEXION_DLL` names a build). Without a usable helper, items are written directly
   with no popup and no seed can be started. On Linux it attaches to the game's Linux build through
   the Linux helper (preloaded by the game's launch options) and runs that way, with the Windows
-  helper's features but unloading and a new game's sprite; what the Linux helper does, and what has run in the game:
+  helper's features but unloading; what the Linux helper does, and what has run in the game:
   [`docs/DEVELOPING.md`](docs/DEVELOPING.md), "Platforms". `/reload_mod` unloads it and loads it
   again a few seconds later (for a misbehaving mod; popups still queued are lost); on Linux, where
   the Linux helper stays for the game's run, it says to restart Zexion instead.
